@@ -16,7 +16,7 @@
 // reading never starts while the microphone is open.
 
 import AVFoundation
-import Observation
+import Perception
 import SwiftUI
 import UIKit
 
@@ -216,7 +216,7 @@ struct MacVoice: VoiceSource {
 
 // MARK: - The reader
 
-@MainActor @Observable
+@MainActor @Perceptible
 final class VoiceOut {
     enum Phase: Equatable {
         case idle
@@ -246,23 +246,23 @@ final class VoiceOut {
 
     func phase(of id: String) -> Phase { activeId == id ? phase : .idle }
 
-    @ObservationIgnored private let sink: any VoiceSink
-    @ObservationIgnored var micBusy: @MainActor () -> Bool = { Dictation.anyActive }
-    @ObservationIgnored var autoRead: @MainActor () -> Bool = { VoiceOut.autoReadSetting }
-    @ObservationIgnored var phoneFirst: @MainActor () -> Bool = { UserDefaults.standard.bool(forKey: VoiceOut.phoneFirstKey) }
-    @ObservationIgnored var now: () -> Date = Date.init
+    @PerceptionIgnored private let sink: any VoiceSink
+    @PerceptionIgnored var micBusy: @MainActor () -> Bool = { Dictation.anyActive }
+    @PerceptionIgnored var autoRead: @MainActor () -> Bool = { VoiceOut.autoReadSetting }
+    @PerceptionIgnored var phoneFirst: @MainActor () -> Bool = { UserDefaults.standard.bool(forKey: VoiceOut.phoneFirstKey) }
+    @PerceptionIgnored var now: () -> Date = Date.init
     /// How long one piece may take on the Mac before the phone reads it.
-    @ObservationIgnored var pieceTimeout: Duration = .seconds(12)
+    @PerceptionIgnored var pieceTimeout: Duration = .seconds(12)
     /// Pieces fetched ahead of the one playing.
-    @ObservationIgnored var lookahead = 2
+    @PerceptionIgnored var lookahead = 2
     /// After the Mac fails, how long to go straight to the phone's voice
     /// instead of waiting on it again.
-    @ObservationIgnored var macCooldown: TimeInterval = 120
-    @ObservationIgnored private(set) var macQuietUntil: Date?
-    @ObservationIgnored private var job: Task<Void, Never>?
-    @ObservationIgnored private var generation = 0
-    @ObservationIgnored private var awaiting: [String: Awaiting] = [:]
-    @ObservationIgnored nonisolated(unsafe) private var observers: [NSObjectProtocol] = []
+    @PerceptionIgnored var macCooldown: TimeInterval = 120
+    @PerceptionIgnored private(set) var macQuietUntil: Date?
+    @PerceptionIgnored private var job: Task<Void, Never>?
+    @PerceptionIgnored private var generation = 0
+    @PerceptionIgnored private var awaiting: [String: Awaiting] = [:]
+    @PerceptionIgnored nonisolated(unsafe) private var observers: [NSObjectProtocol] = []
 
     private struct Awaiting {
         var known: Set<String>
@@ -580,7 +580,8 @@ struct SpeakButton: View {
     @Environment(AppModel.self) private var app: AppModel?
     private let voice = VoiceOut.shared
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let phase = voice.phase(of: id)
         Button {
             Haptics.selection()
@@ -604,4 +605,7 @@ struct SpeakButton: View {
         .buttonStyle(.plain)
         .accessibilityLabel(phase == .idle ? "Read Aloud" : "Stop Reading")
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

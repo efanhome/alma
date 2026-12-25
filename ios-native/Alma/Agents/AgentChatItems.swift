@@ -2,13 +2,17 @@
 // reply, its thinking, a tool call, or a notice such as a slash command.
 
 import SwiftUI
+import Perception
 
 struct AgentChatItemView: View, Equatable {
     let item: HerdrChatItem
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         content.environment(\.rowFoldKey, item.id)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     @ViewBuilder
     private var content: some View {
@@ -129,7 +133,8 @@ struct AgentChatGroupView: View, Equatable {
     var held = false
     var liveThought = false
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         if group.isSteps {
             AgentStepsGroup(items: group.items, prevTime: group.prevTime, span: group.span, held: held, liveThought: liveThought)
                 .environment(\.rowFoldKey, group.id)
@@ -141,6 +146,9 @@ struct AgentChatGroupView: View, Equatable {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// Deterministic readable fallback classifier and labeler for a run of Herdr
@@ -282,7 +290,8 @@ private struct AgentStepsGroup: View {
 
     private var tools: [HerdrToolCall] { items.compactMap(\.tool) }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         #if DEBUG
         let _ = DevPerf.row(0)
         #endif
@@ -417,6 +426,8 @@ private struct AgentStepsGroup: View {
         }
     }
 
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
     /// How many of the latest steps show while they run.
     private static let liveTail = 4
 }
@@ -427,7 +438,8 @@ private struct InlineStepThinkingView: View {
     let open: Bool
     let onToggle: () -> Void
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if !trimmed.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
@@ -461,6 +473,9 @@ private struct InlineStepThinkingView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 extension HerdrChatItem {
@@ -580,13 +595,17 @@ private struct AssistantText: View {
         } } preview: {
             MessagePreview(text: text, user: false)
         }
-        .sheet(isPresented: $selecting) { SelectTextSheet(text: text, onQuote: (id.isEmpty ? nil : quote).map { quote in { s in
-            // The context from the occurrence selected, in the text as the sheet showed it.
-            let shown = SelectableText.styled(text).string
-            if let cite = Cite(quoting: s.text, in: shown, selected: s.range, messageId: id, threadId: paneID ?? "") {
-                quote(AgentQuote(cite: cite, text: s.text.trimmingCharacters(in: .whitespacesAndNewlines)))
+        .sheet(isPresented: $selecting) {
+            WithPerceptionTracking {
+                SelectTextSheet(text: text, onQuote: (id.isEmpty ? nil : quote).map { quote in { s in
+                            // The context from the occurrence selected, in the text as the sheet showed it.
+                            let shown = SelectableText.styled(text).string
+                            if let cite = Cite(quoting: s.text, in: shown, selected: s.range, messageId: id, threadId: paneID ?? "") {
+                                quote(AgentQuote(cite: cite, text: s.text.trimmingCharacters(in: .whitespacesAndNewlines)))
+                            }
+                        } })
             }
-        } }) }
+        }
     }
 }
 
@@ -695,12 +714,14 @@ private struct UserBubble: View {
                             MessagePreview(text: text, user: true)
                         }
                         .sheet(isPresented: $selecting) {
-                            SelectTextSheet(text: bodyText, onQuote: (item.id.hasPrefix("sending-") ? nil : quote).map { quote in { s in
-                                let shown = SelectableText.styled(bodyText).string
-                                if let c = Cite(quoting: s.text, in: shown, selected: s.range, messageId: item.id, threadId: paneID ?? "") {
-                                    quote(AgentQuote(cite: c, text: s.text.trimmingCharacters(in: .whitespacesAndNewlines)))
-                                }
-                            } })
+                            WithPerceptionTracking {
+                                SelectTextSheet(text: bodyText, onQuote: (item.id.hasPrefix("sending-") ? nil : quote).map { quote in { s in
+                                    let shown = SelectableText.styled(bodyText).string
+                                    if let c = Cite(quoting: s.text, in: shown, selected: s.range, messageId: item.id, threadId: paneID ?? "") {
+                                        quote(AgentQuote(cite: c, text: s.text.trimmingCharacters(in: .whitespacesAndNewlines)))
+                                    }
+                                } })
+                            }
                         }
                 }
                 if let boardContext { BoardContextFold(context: boardContext) }
@@ -721,7 +742,8 @@ private struct BoardContextFold: View {
     let context: String
     @KeptFold("board") private var open = false
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(alignment: .trailing, spacing: 6) {
             Button {
                 withAnimation(Motion.snappy) { open.toggle() }
@@ -753,6 +775,9 @@ private struct BoardContextFold: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// Messages waiting for the agent to finish its turn, stacked above the
@@ -764,7 +789,8 @@ struct AgentQueuedStack: View {
     var sendNow: (() async -> Void)? = nil
     @State private var sending = false
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(alignment: .trailing, spacing: 6) {
             HStack(spacing: 6) {
                 Label(queued.count == 1 ? "Queued" : "\(queued.count) queued", systemImage: "clock")
@@ -812,6 +838,8 @@ struct AgentQueuedStack: View {
         .animation(Motion.snappy, value: queued)
     }
 
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
     /// Bracketed-paste prompts come back from Claude Code wrapped in
     /// `<pasted_content ...>` tags (including attributes on the closing tag);
     /// strip them for display, matching desktop's `hdcDisplayQueued` (Discord: Ian).
@@ -825,7 +853,8 @@ private struct ThinkingView: View {
     let text: String
     @KeptFold("thinking") private var open = false
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(alignment: .leading, spacing: 6) {
             Button {
                 withAnimation(Motion.snappy) { open.toggle() }
@@ -857,13 +886,17 @@ private struct ThinkingView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 private struct NoticeView: View {
     let item: HerdrChatItem
     @Environment(\.commandRuns) private var runs
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let text = (item.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         if let command = SlashCommand(text) {
             let run = runs.run[item.id] ?? 1
@@ -887,6 +920,9 @@ private struct NoticeView: View {
                 .frame(maxWidth: .infinity)
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// Claude Code's word that something it left running is done:
@@ -1084,7 +1120,8 @@ private struct BackgroundEventCard: View {
         return Duration.seconds(seconds).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .narrow, maximumUnitCount: 2))
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
         VStack(alignment: .leading, spacing: 12) {
             Button {
@@ -1130,6 +1167,9 @@ private struct BackgroundEventCard: View {
         .accessibilityElement(children: .contain)
         .accessibilityHint(long ? (open ? "Shows less" : "Shows it all") : "")
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// A slash command the user ran: `/loop every 10m check Slack`.
@@ -1209,7 +1249,8 @@ private struct CommandCard: View {
     /// The loop's task, when this card can run it now: an open /loop card in a pane's chat.
     private var runNow: String? { open && sendPrompt != nil ? command.runNow : nil }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
         VStack(alignment: .leading, spacing: 0) {
             header
@@ -1239,6 +1280,8 @@ private struct CommandCard: View {
             Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = command.text }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private var header: some View {
         Button {
@@ -1298,7 +1341,8 @@ private struct CommandRerunLine: View {
     let time: Date?
     @KeptFold("rerun") private var open = false
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(spacing: 8) {
             Button {
                 withAnimation(Motion.snappy) { open.toggle() }
@@ -1329,13 +1373,17 @@ private struct CommandRerunLine: View {
         }
         .frame(maxWidth: .infinity)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// Claude Code's recap of an idle session: where things stand and what's next.
 private struct RecapView: View {
     let text: String
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(alignment: .leading, spacing: 4) {
             Label("Recap", systemImage: "clock.arrow.circlepath")
                 .font(.caption.weight(.medium))
@@ -1347,6 +1395,9 @@ private struct RecapView: View {
         .padding(.vertical, 10)
         .background(Theme.Surface.code, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// A message an agent-teams teammate sent to this session: one line until
@@ -1361,7 +1412,8 @@ private struct TeammateView: View {
         return text.split(separator: "\n", maxSplits: 1).first.map(String.init) ?? ""
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(alignment: .leading, spacing: 0) {
             Button {
                 withAnimation(Motion.snappy) { open.toggle() }
@@ -1398,6 +1450,9 @@ private struct TeammateView: View {
         }
         .background(Theme.Surface.code, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// A tool call and its result, folded to one line until tapped.
@@ -1460,7 +1515,9 @@ struct AgentToolCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .sheet(isPresented: $showSubagent) {
-            if let subagentPane { AgentSubagentSheet(paneID: subagentPane, tool: tool) }
+            WithPerceptionTracking {
+                if let subagentPane { AgentSubagentSheet(paneID: subagentPane, tool: tool) }
+            }
         }
     }
 
@@ -1495,7 +1552,8 @@ struct AgentToolCard: View {
 private struct ToolDetail: View {
     let tool: HerdrToolCall
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(alignment: .leading, spacing: 10) {
             switch tool.name {
             case "Bash":
@@ -1554,6 +1612,9 @@ private struct ToolDetail: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// Removed lines in red, added lines in green, trimmed to what changed.
@@ -1561,7 +1622,8 @@ struct EditDiff: View {
     let old: String
     let new: String
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let lines = Self.diff(old: old, new: new)
         ScrollView(.horizontal, showsIndicators: false) {
             VStack(alignment: .leading, spacing: 0) {
@@ -1578,6 +1640,8 @@ struct EditDiff: View {
         }
         .background(Theme.Surface.code, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     struct Line { var prefix: String; var text: String }
 
@@ -1601,7 +1665,8 @@ struct EditDiff: View {
 private struct TodoList: View {
     let steps: [AgentPlan.Step]
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(alignment: .leading, spacing: 6) {
             ForEach(Array(steps.enumerated()), id: \.offset) { _, step in
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -1615,6 +1680,9 @@ private struct TodoList: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// A small leading icon on a caption line, tight to its text.
@@ -1648,7 +1716,8 @@ private struct AgentJobDetail: View {
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(alignment: .leading, spacing: 12) {
             if let metaLine {
                 Text(metaLine)
@@ -1679,6 +1748,9 @@ private struct AgentJobDetail: View {
         }
         .padding(.top, 2)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// Where a finished turn ends: its last reply's id, all its replies'
@@ -1786,7 +1858,7 @@ struct AgentTurnFooter: View {
                 } label: {
                     Image(systemName: copied ? "checkmark" : "doc.on.doc")
                         .foregroundStyle(copied ? Theme.Status.done : Theme.Text.tertiary)
-                        .contentTransition(.symbolEffect(.replace))
+                        .compatSymbolReplaceTransition()
                         .frame(width: 28, height: 28)
                         .contentShape(Rectangle())
                 }
@@ -1850,7 +1922,11 @@ struct AgentTurnFooter: View {
         .font(.caption)
         .foregroundStyle(Theme.Text.tertiary)
         .padding(.top, -6)
-        .sheet(isPresented: $showingChanges) { AgentTurnChangesSheet(changes: AgentTurnChanges.of(end.edits)) }
+        .sheet(isPresented: $showingChanges) {
+            WithPerceptionTracking {
+                AgentTurnChangesSheet(changes: AgentTurnChanges.of(end.edits))
+            }
+        }
     }
 
     static func duration(_ t: TimeInterval) -> String {
@@ -1937,7 +2013,8 @@ struct AgentPlanPill: View {
     let plan: AgentPlan
     @Binding var expanded: Bool
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Button {
             Haptics.selection()
             withAnimation(Motion.settle) { expanded.toggle() }
@@ -1958,6 +2035,9 @@ struct AgentPlanPill: View {
         .buttonStyle(.pressable)
         .accessibilityLabel("Plan, \(plan.done) of \(plan.steps.count) done")
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// Reusable bounded checklist rows for `AgentPlanCard` and `AgentTodoBar`.
@@ -1992,7 +2072,8 @@ private struct AgentPlanStepsList: View {
         }
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         ViewThatFits(in: .vertical) {
             rows
             ScrollView(.vertical, showsIndicators: true) {
@@ -2001,6 +2082,9 @@ private struct AgentPlanStepsList: View {
             .frame(maxHeight: maxHeight)
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// The plan's steps, unfolded from its pill.
@@ -2008,11 +2092,15 @@ struct AgentPlanCard: View {
     let plan: AgentPlan
     var working: Bool = false
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         AgentPlanStepsList(plan: plan, working: working, maxHeight: 240)
             .padding(14)
             .floatingChrome(RoundedRectangle(cornerRadius: 22, style: .continuous), interactive: false)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// Global collapsible todo bar pinned in the Herdr chat bottom band.
@@ -2029,7 +2117,8 @@ struct AgentTodoBar: View {
         return plan.nextStep?.text ?? String(localized: "Tasks")
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 6) {
                 Button {
@@ -2099,6 +2188,9 @@ struct AgentTodoBar: View {
         }
         .floatingChrome(RoundedRectangle(cornerRadius: 18, style: .continuous), interactive: false)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// What the agent printed instead of a reply, drawn as Alma's own chats
@@ -2118,7 +2210,8 @@ struct AgentFailureRow: View {
         return base
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let s = split
         HStack(alignment: .top, spacing: 8) {
             Image(systemName: "exclamationmark.circle").foregroundStyle(Theme.Text.destructive)
@@ -2175,9 +2268,12 @@ struct AgentFailureRow: View {
         }
         .padding(12)
         .background(Theme.Surface.code, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .onChange(of: failure.message) { _, _ in expanded = false; copied = false }
+        .onChangeCompat(of: failure.message) { _, _ in expanded = false; copied = false }
         .accessibilityIdentifier("agentScreenFailure")
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// The pictures a tool call got back (a Read of a screenshot): one takes
@@ -2185,7 +2281,8 @@ struct AgentFailureRow: View {
 struct ToolResultImages: View {
     let urls: [String]
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         if urls.count == 1, let url = urls.first {
             RemoteImage(url: url, maxHeight: 200)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -2197,4 +2294,7 @@ struct ToolResultImages: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

@@ -9,11 +9,13 @@
 import AVFoundation
 import AVKit
 import SwiftUI
+import Perception
 
 struct ChatFilePart: View {
     let part: Part
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let name = Self.name(part)
         if (part.url ?? "").isEmpty {
             FileChip(name: name, mediaType: part.mediaType ?? "")
@@ -24,6 +26,8 @@ struct ChatFilePart: View {
                 .accessibilityIdentifier("chat.file")
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     /// The file's name: as sent, else the url's last path segment, given the
     /// media type's extension when it has none (the preview goes by it).
@@ -91,7 +95,8 @@ struct ChatVideoCard: View {
 
     private let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         ZStack {
             Button(action: play) {
                 ZStack {
@@ -134,6 +139,8 @@ struct ChatVideoCard: View {
         .frame(maxWidth: 300, maxHeight: 380)
         .clipShape(shape)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func play() {
         guard !loading else { return }

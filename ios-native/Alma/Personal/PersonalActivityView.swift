@@ -4,8 +4,9 @@
 // (routines, work dispatched from the chat, routed messages).
 
 import SwiftUI
+import Perception
 
-@MainActor @Observable
+@MainActor @Perceptible
 final class PersonalActivityModel {
     var overview: PersonalOverview?
     var runs: [BackgroundRun] = []
@@ -68,9 +69,11 @@ struct PersonalActivitySection: View {
                 if !model.runs.isEmpty { runsCard }
             }
             .sheet(isPresented: $showRules) {
-                PersonalRulesView(model: model)
-                    .presentationDetents([.large])
-                    .presentationBackground(Theme.Personal.page)
+                WithPerceptionTracking {
+                    PersonalRulesView(model: model)
+                        .presentationDetents([.large])
+                        .compatPresentationBackground(Theme.Personal.page)
+                }
             }
             #if DEBUG
             .task { if ProcessInfo.processInfo.environment["ALMA_DEV_SCREEN"] == "rules" { showRules = true } }
@@ -253,7 +256,8 @@ struct PersonalRulesView: View {
     @State private var budget = ""
     @FocusState private var budgetFocused: Bool
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let rules = model.overview?.rules ?? PersonalRules(nil)
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
@@ -361,7 +365,7 @@ struct PersonalRulesView: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .onAppear { budget = model.overview?.rules.dailyBudgetUsd.map { Self.trim($0) } ?? "" }
-        .onChange(of: budgetFocused) { _, focused in if !focused { commitBudget() } }
+        .onChangeCompat(of: budgetFocused) { _, focused in if !focused { commitBudget() } }
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
@@ -369,6 +373,8 @@ struct PersonalRulesView: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private static func trim(_ v: Double) -> String {
         v == v.rounded() ? String(Int(v)) : String(format: "%.2f", v)

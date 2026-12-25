@@ -11,6 +11,7 @@
 // picture, which keeps its size (drag to see what they cover).
 
 import SwiftUI
+import Perception
 
 struct ScreenFullView: View {
     let live: ScreenLiveModel
@@ -228,7 +229,7 @@ struct ScreenFullView: View {
     /// "Fit to phone screen" is on and the Mac can make the display.
     private var fitsPhone: Bool { fitPhone && live.phoneDisplayOffered }
 
-    var body: some View {
+    var _observedBody: some View {
         ZStack {
             Color.black.ignoresSafeArea()
                 .modifier(ScreenLaptopReach(progress: progress, reach: reach))
@@ -351,7 +352,7 @@ struct ScreenFullView: View {
             }
         }
         .animation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.2), value: gameRaw)
-        .onChange(of: game == .controller && live.bound, initial: true) { _, on in
+        .onChangeCompat(of: game == .controller && live.bound, initial: true) { _, on in
             if on { gameController.start(live) } else { gameController.stop() }
         }
         .onDisappear { gameController.stop() }
@@ -365,10 +366,10 @@ struct ScreenFullView: View {
                     [g.size.width, g.size.height, g.safeAreaInsets.top, g.safeAreaInsets.leading, g.safeAreaInsets.trailing]
                 } action: { _ in housing = ScreenHousing.read(Self.keyWindow) }
         }
-        .onChange(of: flat) { _, now in if !now { chromeShown = false } }
+        .onChangeCompat(of: flat) { _, now in if !now { chromeShown = false } }
         // The Control picker covers the page: the bar goes away under it,
         // not left standing over the dimmed picture when it closes.
-        .onChange(of: live.targetPickerOn) { _, on in
+        .onChangeCompat(of: live.targetPickerOn) { _, on in
             if on != nil, flat, live.hasPicture { withAnimation(Motion.snappy) { chromeShown = false } }
         }
         .onScreenLaptopPosture { now in
@@ -384,12 +385,12 @@ struct ScreenFullView: View {
             // it was at the hand's last move (an older posture).
             handIdle += 1
         }
-        .onChange(of: handIdle) { letGo() }
-        .onChange(of: restTick) { rest(restEnd) }
-        .onChange(of: hostFolded) { _, now in
+        .onChangeCompat(of: handIdle) { letGo() }
+        .onChangeCompat(of: restTick) { rest(restEnd) }
+        .onChangeCompat(of: hostFolded) { _, now in
             if now != nil { laptopChoice = DevFlags.screenLaptop ? true : nil }
         }
-        .onChange(of: laptop, initial: true) { old, on in
+        .onChangeCompat(of: laptop, initial: true) { old, on in
             enterLaptop(on, changed: old != on)
             guard old != on else { return }
             if settled { postureChanged(on) } else { snap(on) }
@@ -421,7 +422,7 @@ struct ScreenFullView: View {
         .animation(Motion.snappy, value: live.locked)
         .animation(Motion.snappy, value: live.unlockAtComputer)
         .animation(Motion.snappy, value: live.mouseHintShown)
-        .onChange(of: live.hasPicture, initial: true) { _, has in if has { live.offerHint() } }
+        .onChangeCompat(of: live.hasPicture, initial: true) { _, has in if has { live.offerHint() } }
         .animation(Motion.snappy, value: live.dictation.state != .idle)
         // The Control picker, drawn over the page (see ScreenTargetPanel),
         // above both bars.
@@ -495,6 +496,8 @@ struct ScreenFullView: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     /// The rotate button, for a phone with its rotation lock on (it never
     /// turns by itself then). Sideways pins landscape until it is pressed
@@ -678,7 +681,7 @@ struct ScreenFullView: View {
             // out while it was laid out as one).
             withTransaction(Self.still) { shownLaptop = false }
         }
-        withAnimation(M.enter.animation(duration)) { progress = end } completion: {
+        withCompatAnimation(M.enter.animation(duration), duration: Double(duration)) { progress = end } completion: {
             guard run == motion else { return }
             running = false
             restLater(end)
@@ -712,7 +715,7 @@ struct ScreenFullView: View {
             let from = progress
             let duration = M.fold * max(1 - from, 0.4)
             lightUp(after: M.move.time(at: (rooms.clearAt - from) / max(1 - from, 0.001)) * duration, run: run)
-            withAnimation(M.move.animation(duration)) { progress = 1 } completion: {
+            withCompatAnimation(M.move.animation(duration), duration: Double(duration)) { progress = 1 } completion: {
                 guard run == motion else { return }
                 running = false
                 restLater(1)
@@ -720,7 +723,7 @@ struct ScreenFullView: View {
         } else {
             lit = false
             withTransaction(Self.still) { shownLaptop = false }
-            withAnimation(M.move.animation(M.unfold * max(progress, 0.4), delay: M.unfoldDelay)) { progress = 0 } completion: {
+            withCompatAnimation(M.move.animation(M.unfold * max(progress, 0.4), delay: M.unfoldDelay), duration: Double(M.unfold * max(progress, 0.4)), delay: Double(M.unfoldDelay)) { progress = 0 } completion: {
                 guard run == motion else { return }
                 running = false
                 restLater(0)
@@ -1125,7 +1128,11 @@ struct ScreenFullView: View {
         .foregroundStyle(Theme.Text.primary)
         .floatingChrome(Circle(), interactive: false, when: !rail)
         .popover(isPresented: $sessionShown, arrowEdge: rail ? .trailing : .top) {
-            ScreenSessionSheet(live: live, onDisconnect: close)
+            WithPerceptionTracking {
+
+                ScreenSessionSheet(live: live, onDisconnect: close)
+            }
+
         }
         .accessibilityLabel("Session")
         .accessibilityIdentifier("screen.more")
@@ -1269,30 +1276,32 @@ struct ScreenFullView: View {
 
     @ViewBuilder private var content: some View {
         if !live.connected, let err = live.lastError, live.frame == nil {
-            ContentUnavailableView {
+            CompatContentUnavailableView {
                 Label("Couldn't reach the computer", systemImage: "wifi.exclamationmark")
             } description: { Text(err) } actions: {
                 Button("Try Again") { live.reconnect() }
             }
         } else if live.connected, live.unlockAtComputer, !live.hasPicture {
             // Windows' lock screen: say so and wait, no Try Again to spin on.
-            ContentUnavailableView {
+            CompatContentUnavailableView {
                 Label("The computer is locked", systemImage: "lock.fill")
             } description: { Text(live.unlockHint) }
         } else if live.connected, !live.bound, let err = live.lastError {
-            ContentUnavailableView {
+            CompatContentUnavailableView {
                 Label("Screen unavailable", systemImage: "display.trianglebadge.exclamationmark")
             } description: { Text(err) }
         } else if live.connected, !live.hasPicture, let err = live.lastError {
             // Streaming began but no picture came: say why, not spin.
-            ContentUnavailableView {
+            CompatContentUnavailableView {
                 Label("No picture yet", systemImage: "display.trianglebadge.exclamationmark")
             } description: { Text(err) } actions: {
                 Button("Try Again") { live.reconnect() }
             }
         } else if live.hasPicture {
             GeometryReader { g in
-                let frame = g.frame(in: .global)
+                WithPerceptionTracking {
+
+                    let frame = g.frame(in: .global)
                 let barRoom = barTop == nil ? 0 : barHeight
                 // The bar's top comes a pass late: as the keyboard rises it
                 // still says where the bar was, below the page's new end.
@@ -1390,13 +1399,13 @@ struct ScreenFullView: View {
                 .animation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.25), value: orbShown)
                 .animation(Motion.snappy, value: split)
                 // The proxy read in the body: in an action it can be gone.
-                .onChange(of: split ?? fitted, initial: true) { [size = g.size] _, now in
+                .onChangeCompat(of: split ?? fitted, initial: true) { [size = g.size] _, now in
                     Log.view.info("screen picture area: \(now.map { "picture \(Self.text($0.picture)) pad \($0.below.map(Self.text) ?? "none")" } ?? "page") in \(VideoLog.text(size)) top \(String(format: "%.1f", top)) bottom \(String(format: "%.1f", bottom)) lift \(String(format: "%.1f", steadyBottom - bottom))\(fitsPhone ? " fitted" : "")")
                 }
                 // All four in one line, each time one changes: the room told
                 // the Mac, the display it made, the picture drawn in the
                 // container, the container.
-                .onChange(of: Self.probe(told: live.phoneCanvasTold, display: live.displaySize, container: area.picture), initial: true) { [picture = area.picture] _, _ in
+                .onChangeCompat(of: Self.probe(told: live.phoneCanvasTold, display: live.displaySize, container: area.picture), initial: true) { [picture = area.picture] _, _ in
                     guard fitsPhone else { return }
                     let drawn = ScreenStage.pictureRect(aspect, in: picture, scale: 1)
                     // The five in the order they follow from each other:
@@ -1406,6 +1415,8 @@ struct ScreenFullView: View {
                     // picture: one rect, ScreenStage's).
                     Log.view.info("screen fit: container \(Self.text(picture)) told \(live.phoneCanvasTold.map(VideoLog.text) ?? "-") mac \(VideoLog.text(live.displaySize)) frames \(live.drawnPictureSize.map(VideoLog.text) ?? "-") picture \(Self.text(drawn)) touch \(Self.text(drawn))")
                 }
+                }
+
             }
         } else {
             ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)

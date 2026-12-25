@@ -13,6 +13,7 @@
 
 import SwiftUI
 import UIKit
+import Perception
 
 struct ThinkingOrb: View {
     /// Displayed size in points. The dots are tuned for 16 beside body text.
@@ -22,12 +23,16 @@ struct ThinkingOrb: View {
     /// Visual effects off (or Reduce Motion): one still frame.
     @PlainEffects private var plain
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         OrbLoop(look: .init(side: size, dark: colorScheme == .dark), still: plain)
             .frame(width: size, height: size)
             .opacity(0.8)
             .accessibilityHidden(true)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// Plays the orb.

@@ -3,6 +3,7 @@
 // The phone had no way to see either (Discord: Taichi94).
 
 import SwiftUI
+import Perception
 
 struct ManagedSkill: Identifiable, Sendable, Equatable {
     let id: String
@@ -57,7 +58,8 @@ struct SkillsSettings: View {
     @State private var prefs: SkillExtractionPrefs?
     @State private var failure: String?
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         List {
             if let prefs {
                 Section {
@@ -100,6 +102,8 @@ struct SkillsSettings: View {
         .task { await load() }
         .refreshable { await load() }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func load() async {
         guard let api = app.api else { failure = RelayError.notConnected.localizedDescription; return }

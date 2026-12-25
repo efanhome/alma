@@ -44,7 +44,7 @@ struct AgentComposerField: UIViewRepresentable {
         view.smartQuotesType = .no
         view.smartDashesType = .no
         view.smartInsertDeleteType = .no
-        view.inlinePredictionType = .no
+        if #available(iOS 17.0, *) { view.inlinePredictionType = .no }
         view.onPasteImages = onPasteImages
         view.onEscape = onEscape
         view.placeholder.text = placeholder
@@ -209,8 +209,12 @@ final class PastingTextView: UITextView, UITextPasteDelegate {
         ])
         pasteDelegate = self
         updatePasteConfiguration()
-        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: PastingTextView, _) in view.marks.draw() }
-        registerForTraitChanges([UITraitPreferredContentSizeCategory.self, UITraitLegibilityWeight.self]) { (view: PastingTextView, _) in view.fits = [:] }
+        if #available(iOS 17.0, *) {
+            registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: PastingTextView, _) in view.marks.draw() }
+        }
+        if #available(iOS 17.0, *) {
+            registerForTraitChanges([UITraitPreferredContentSizeCategory.self, UITraitLegibilityWeight.self]) { (view: PastingTextView, _) in view.fits = [:] }
+        }
         // Typing, a paste, a word being composed, a badge's drawing: all of
         // them go through the storage.
         edits = NotificationCenter.default.addObserver(forName: NSTextStorage.didProcessEditingNotification, object: textStorage, queue: nil) { [weak self] _ in
@@ -219,6 +223,13 @@ final class PastingTextView: UITextView, UITextPasteDelegate {
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        if #unavailable(iOS 17.0) {
+            marks.draw()
+            fits = [:]
+        }
+    }
 
     deinit { edits.map(NotificationCenter.default.removeObserver) }
 

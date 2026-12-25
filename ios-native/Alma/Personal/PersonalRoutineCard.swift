@@ -4,6 +4,7 @@
 // (`alma cron add` prints "✅ Job created: <id> "<name>" [<type>:<schedule>]").
 
 import SwiftUI
+import Perception
 
 struct RoutineMade: Equatable {
     let id: String
@@ -113,10 +114,12 @@ struct PersonalRoutineCard: View {
         .accessibilityElement(children: .combine)
         .accessibilityHint(routine == nil ? "" : "Opens the routine")
         .task(id: app.connectionGeneration) { await model.load(app.api) }
-        .sheet(item: $open) { r in
-            RoutineDetailView(routine: r, model: model)
-                .presentationDetents([.medium, .large])
-                .presentationBackground(Theme.Personal.page)
+        .sheet(item: $open) {r in
+            WithPerceptionTracking {
+                RoutineDetailView(routine: r, model: model)
+                    .presentationDetents([.medium, .large])
+                    .compatPresentationBackground(Theme.Personal.page)
+            }
         }
     }
 
@@ -184,7 +187,8 @@ struct PersonalRoutineReply: View {
     let text: String
     let at: Date?
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let routine = Routine(made: RoutineMade(id: notice.jobId ?? "", name: notice.title ?? "", kind: .at, schedule: ""))
         let look = RoutineLook.of(routine)
         VStack(alignment: .leading, spacing: 8) {
@@ -213,4 +217,7 @@ struct PersonalRoutineReply: View {
         .padding(.trailing, 40)
         .accessibilityElement(children: .combine)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

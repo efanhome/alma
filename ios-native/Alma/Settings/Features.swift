@@ -4,6 +4,7 @@
 // unchecked one only loses its button here (X: @Ecc1esia_).
 
 import SwiftUI
+import Perception
 
 /// A feature the phone can leave out, by its id on the desktop.
 enum Feature: String, CaseIterable, Identifiable {
@@ -64,7 +65,8 @@ extension AlmaAPI {
 struct FeaturesSettings: View {
     @AppEnvironment private var app
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Form {
             ForEach(Array(Feature.groups.enumerated()), id: \.offset) { _, group in
                 Section(group.title) {
@@ -82,4 +84,7 @@ struct FeaturesSettings: View {
         .navigationTitle("Features to Show")
         .navigationBarTitleDisplayMode(.inline)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

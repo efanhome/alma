@@ -153,7 +153,7 @@ final class DuoHomeController: UIViewController, UISplitViewControllerDelegate, 
         super.viewDidLayoutSubviews()
         // Only from the screen: under a full-screen page this controller is
         // off it, and may read the compact width an iPhone has by default.
-        if view.window != nil {
+        if view.window != nil, #available(iOS 17.0, *) {
             primary.traitOverrides.horizontalSizeClass = traitCollection.horizontalSizeClass
             secondary.traitOverrides.horizontalSizeClass = traitCollection.horizontalSizeClass
         }

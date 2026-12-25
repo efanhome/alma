@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import Perception
 import XCTest
 @testable import Alma
 
@@ -499,13 +500,17 @@ final class RowsAheadTests: XCTestCase {
         XCTAssertLessThan(cell.bounds.height, height - 20)
     }
 
-    @Observable final class Tall {
+    @Perceptible final class Tall {
         var height: CGFloat = 120
     }
 
     private struct TallRow: View {
         let tall: Tall
-        var body: some View { Color.red.frame(height: tall.height).modifier(CellTopAnchored()) }
+        @ViewBuilder
+        var _observedBody: some View { Color.red.frame(height: tall.height).modifier(CellTopAnchored()) }
+
+        var body: some View { WithPerceptionTracking { _observedBody } }
+
     }
 
     /// A picture or a widget loads while its row waits, or a fold closes

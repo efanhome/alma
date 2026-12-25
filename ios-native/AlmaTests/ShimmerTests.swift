@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import XCTest
+import Perception
 @testable import Alma
 
 /// The band over a working label is moved by the render server, and looks as
@@ -45,9 +46,13 @@ final class ShimmerTests: XCTestCase {
 
     /// One colour, so a soft edge can't pass for the inside of a letter.
     private struct Label: View {
-        var body: some View {
+        @ViewBuilder
+        var _observedBody: some View {
             Text(verbatim: "Running xcodebuild test -scheme Alma").font(.subheadline).foregroundStyle(Theme.Text.secondary)
         }
+
+        var body: some View { WithPerceptionTracking { _observedBody } }
+
     }
 
     func testTheBandLooksAsTheShaderDrewIt() throws {

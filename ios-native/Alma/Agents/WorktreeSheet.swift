@@ -1,4 +1,5 @@
 import SwiftUI
+import Perception
 
 /// A workspace's worktree: whether its new chats each open in a worktree of
 /// their own (in a git repository), and the branch they start from. The
@@ -22,7 +23,8 @@ struct WorktreeSheet: View {
     @State private var error: String?
     @FocusState private var baseFocused: Bool
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         NavigationStack {
             Form {
                 Section {
@@ -63,6 +65,8 @@ struct WorktreeSheet: View {
         .interactiveDismissDisabled(saving)
         .presentationDetents([.medium])
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func finish() {
         guard !saving else { return }

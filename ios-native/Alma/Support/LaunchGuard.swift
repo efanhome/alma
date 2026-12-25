@@ -7,10 +7,10 @@
 // a new build tries normally again, since it may carry the fix.
 
 import Foundation
-import Observation
+import Perception
 
 @MainActor
-@Observable
+@Perceptible
 final class LaunchGuard {
     static let shared = LaunchGuard()
 
@@ -28,9 +28,9 @@ final class LaunchGuard {
     /// A word to the reader about safe mode is due (once per launch).
     var alertPending: Bool
 
-    @ObservationIgnored private let defaults: UserDefaults
-    @ObservationIgnored private var settled = false
-    @ObservationIgnored private var settleTask: Task<Void, Never>?
+    @PerceptionIgnored private let defaults: UserDefaults
+    @PerceptionIgnored private var settled = false
+    @PerceptionIgnored private var settleTask: Task<Void, Never>?
 
     init(defaults d: UserDefaults = .standard,
          build: String = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "") {

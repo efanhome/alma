@@ -1,4 +1,5 @@
 import SwiftUI
+import Perception
 
 /// How the Agents home shows its workspaces above the list: the chips it
 /// always had, a two-column grid of cards, or a deck of one card at a time.
@@ -170,12 +171,15 @@ struct WorkspaceCards<Menu: View>: View {
         WorkspaceCardOrder.shown(faces, head: head, selected: selected, expanded: expanded)
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         switch placement {
         case .header: stack
         case let .rows(sidebar): rows(sidebar: sidebar)
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private var rowStarts: [Int] { Array(stride(from: 0, to: shown.count, by: 2)) }
 
@@ -234,7 +238,7 @@ struct WorkspaceCards<Menu: View>: View {
         }
         .padding(.horizontal, inset)
         .padding(.vertical, 2)
-        .onChange(of: faces.filter(\.pinned).map(\.id)) { _, _ in
+        .onChangeCompat(of: faces.filter(\.pinned).map(\.id)) { _, _ in
             head = []
         }
         .modifier(DevToggle(toggle: toggle))
@@ -250,7 +254,7 @@ struct WorkspaceCards<Menu: View>: View {
                 .padding(.horizontal, inset)
                 .modifier(CardRow(sidebar: sidebar))
         }
-        .onChange(of: faces.filter(\.pinned).map(\.id)) { _, _ in
+        .onChangeCompat(of: faces.filter(\.pinned).map(\.id)) { _, _ in
             head = []
         }
         footer
@@ -400,7 +404,7 @@ private struct OwnHost<Content: View>: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> UIHostingController<Content> {
         let host = UIHostingController(rootView: content)
         host.view.backgroundColor = .clear
-        host.safeAreaRegions = []
+        if #available(iOS 16.4, *) { host.safeAreaRegions = [] }
         return host
     }
 
@@ -420,13 +424,18 @@ private struct TileMenu<Menu: View, Preview: View>: ViewModifier {
     let menu: (HerdrWorkspace) -> Menu
     @ViewBuilder let preview: () -> Preview
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         if let ws {
             content.contextMenu { menu(ws) } preview: { preview() }
         } else {
             content
         }
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
 }
 
 /// Another page the agents list opens: the boards, the legion.
@@ -448,7 +457,8 @@ struct ListLink: Identifiable {
 struct ListLinkStrip: View {
     let links: [ListLink]
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         ForEach(links) { link in
             Button {
                 Haptics.selection()
@@ -485,6 +495,9 @@ struct ListLinkStrip: View {
             .accessibilityIdentifier(link.accessibilityID)
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// The room around a link's tile, taps included: most of it below, so the
@@ -492,18 +505,24 @@ struct ListLinkStrip: View {
 private struct ListLinkLine: ViewModifier {
     static let tile: CGFloat = 30
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         content
             .padding(.top, 3)
             .padding(.bottom, 7)
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
 }
 
 /// "N More", on the tiles' line when it has some.
 private struct MoreLine: ViewModifier {
     let beside: Bool
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         if beside {
             content
                 .frame(height: ListLinkLine.tile)
@@ -512,6 +531,10 @@ private struct MoreLine: ViewModifier {
             content.padding(.vertical, 4)
         }
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
 }
 
 /// The links as a row of their own, where no cards' line takes them.
@@ -520,7 +543,8 @@ struct ListLinkStripRow: View {
     let inset: CGFloat
     let placement: WorkspaceCardsPlacement
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HStack(spacing: 6) {
             ListLinkStrip(links: links)
             Spacer(minLength: 0)
@@ -528,6 +552,9 @@ struct ListLinkStripRow: View {
         .padding(.horizontal, inset)
         .modifier(CardRow(sidebar: placement == .rows(sidebar: true)))
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// A row of cards in the agents list: no fill, no separator, 6pt between
@@ -536,17 +563,22 @@ struct ListLinkStripRow: View {
 private struct CardRow: ViewModifier {
     let sidebar: Bool
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         content
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
             .modifier(Insets(sidebar: sidebar))
     }
 
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
     private struct Insets: ViewModifier {
         let sidebar: Bool
 
-        func body(content: Content) -> some View {
+        @ViewBuilder
+        func _observedBody(content: Content) -> some View {
             if sidebar {
                 content.listRowInsets(EdgeInsets(top: 3, leading: 0, bottom: 3, trailing: 0))
             } else if #available(iOS 26.0, *) {
@@ -555,6 +587,10 @@ private struct CardRow: ViewModifier {
                 content
             }
         }
+
+        func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+        
+
     }
 }
 
@@ -563,7 +599,8 @@ private struct CardRow: ViewModifier {
 private struct DevToggle: ViewModifier {
     let toggle: () -> Void
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         #if DEBUG
         content.task {
             guard ProcessInfo.processInfo.environment["ALMA_DEV_HERDR_CARDS_TOGGLE"] == "1" else { return }
@@ -576,6 +613,10 @@ private struct DevToggle: ViewModifier {
         content
         #endif
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
 }
 
 /// One workspace at a time, lifted like the chosen card, the others stacked
@@ -593,7 +634,8 @@ struct WorkspaceDeck<Menu: View>: View {
 
     private var index: Int { faces.firstIndex { $0.id == selected } ?? 0 }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(spacing: 10) {
             ZStack(alignment: .top) {
                 if faces.count > 2 { edge(inset: 16, offset: 10, fill: Ink.rest) }
@@ -613,6 +655,8 @@ struct WorkspaceDeck<Menu: View>: View {
         .padding(.horizontal, inset)
         .padding(.vertical, 2)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func edge(inset: CGFloat, offset: CGFloat, fill: Color) -> some View {
         RoundedRectangle(cornerRadius: 10, style: .continuous)

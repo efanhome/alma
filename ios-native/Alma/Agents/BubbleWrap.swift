@@ -3,6 +3,7 @@ import CoreMotion
 import ImageIO
 import SwiftUI
 import UIKit
+import Perception
 
 /// The games offered while an agent works.
 enum AgentGame: String, CaseIterable {
@@ -79,7 +80,8 @@ struct BubbleWrapSheet: View {
     @State private var devAsk = false
     #endif
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(spacing: 0) {
             HStack(alignment: .center) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -213,7 +215,7 @@ struct BubbleWrapSheet: View {
         }
         #endif
         .onDisappear { sound.stop() }
-        .onChange(of: game) { showKept = false; viewing = nil }
+        .onChangeCompat(of: game) { showKept = false; viewing = nil }
         #if DEBUG
         .onAppear {
             // ALMA_DEV_BUBBLES=kept: a few sheets kept already, for a still.
@@ -222,13 +224,15 @@ struct BubbleWrapSheet: View {
             kept = BubbleKeepsakes.load()
         }
         #endif
-        .onChange(of: working) { was, now in
+        .onChangeCompat(of: working) { was, now in
             if was && !now && !needsYou { Haptics.notify(status == .blocked ? .warning : .success) }
         }
-        .onChange(of: needsYou) { was, now in
+        .onChangeCompat(of: needsYou) { was, now in
             if !was && now { Haptics.notify(.warning) }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     static let fade = Animation.timingCurve(0.23, 1, 0.32, 1, duration: 0.2)
 
@@ -270,7 +274,7 @@ struct BubbleWrapSheet: View {
             }
             .contentShape(Rectangle())
         }
-        .onChange(of: game) { Haptics.selection() }
+        .onChangeCompat(of: game) { Haptics.selection() }
         .accessibilityIdentifier("agentGameSwitcher")
     }
 
@@ -362,7 +366,8 @@ struct BubbleWrapTip: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.displayScale) private var scale
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HStack(spacing: 0) {
             Button(action: open) {
                 HStack(spacing: 6) {
@@ -403,6 +408,9 @@ struct BubbleWrapTip: View {
         }
         .accessibilityIdentifier("bubbleWrapTip")
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// A capsule with a small tail under its leading end, pointing down at Alma.
@@ -591,10 +599,12 @@ final class BubbleFilmView: UIView {
         hold.cancelsTouchesInView = false
         hold.delaysTouchesEnded = false
         addGestureRecognizer(hold)
-        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (self: BubbleFilmView, _: UITraitCollection) in
+        if #available(iOS 17.0, *) {
+            registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (self: BubbleFilmView, _: UITraitCollection) in
             self.finishRefill()
             self.art = nil
             self.redraw()
+        }
         }
         isAccessibilityElement = true
         accessibilityTraits = .allowsDirectInteraction
@@ -609,6 +619,14 @@ final class BubbleFilmView: UIView {
     }
 
     required init?(coder: NSCoder) { fatalError() }
+override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+    super.traitCollectionDidChange(previousTraitCollection)
+    if #unavailable(iOS 17.0) {
+finishRefill()
+art = nil
+redraw()
+    }
+}
 
     override func layoutSubviews() {
         super.layoutSubviews()
@@ -1459,7 +1477,8 @@ private struct BubbleKeepsakesView: View {
     @State private var art: BubbleArt?
     @State private var shown = false
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         ZStack {
             Theme.Surface.background
             if let art {
@@ -1483,36 +1502,40 @@ private struct BubbleKeepsakesView: View {
         }
     }
 
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
     private func grid(_ art: BubbleArt) -> some View {
         ScrollView {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 136), spacing: 14, alignment: .top)], spacing: 20) {
-                ForEach(Array(kept.indices.reversed().enumerated()), id: \.element) { pair in
-                    let k = pair.offset, i = pair.element
-                    Button {
-                        Haptics.selection()
-                        withAnimation(BubbleWrapSheet.fade) { viewing = i }
-                    } label: {
-                        VStack(spacing: 6) {
-                            Image(uiImage: BubbleKeepsakes.picture(kept[i], art: art, scale: displayScale / 2))
-                                .resizable()
-                                .scaledToFit()
-                                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                            VStack(spacing: 1) {
-                                Text("Sheet \(i + 1)")
-                                    .font(.footnote.weight(.semibold))
-                                    .foregroundStyle(Theme.Text.primary)
-                                Text(kept[i].at.formatted(date: .abbreviated, time: .omitted))
-                                    .font(.caption.monospacedDigit())
-                                    .foregroundStyle(Theme.Text.tertiary)
+                WithPerceptionTracking {
+                    ForEach(Array(kept.indices.reversed().enumerated()), id: \.element) { pair in
+                        let k = pair.offset, i = pair.element
+                        Button {
+                            Haptics.selection()
+                            withAnimation(BubbleWrapSheet.fade) { viewing = i }
+                        } label: {
+                            VStack(spacing: 6) {
+                                Image(uiImage: BubbleKeepsakes.picture(kept[i], art: art, scale: displayScale / 2))
+                                    .resizable()
+                                    .scaledToFit()
+                                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                VStack(spacing: 1) {
+                                    Text("Sheet \(i + 1)")
+                                        .font(.footnote.weight(.semibold))
+                                        .foregroundStyle(Theme.Text.primary)
+                                    Text(kept[i].at.formatted(date: .abbreviated, time: .omitted))
+                                        .font(.caption.monospacedDigit())
+                                        .foregroundStyle(Theme.Text.tertiary)
+                                }
                             }
                         }
+                        .buttonStyle(.pressable)
+                        .accessibilityIdentifier("bubbleKeepsake")
+                        // They come onto the shelf one after another.
+                        .opacity(shown ? 1 : 0)
+                        .offset(y: shown || reduce ? 0 : 6)
+                        .animation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.22).delay(Double(min(k, 12)) * 0.025), value: shown)
                     }
-                    .buttonStyle(.pressable)
-                    .accessibilityIdentifier("bubbleKeepsake")
-                    // They come onto the shelf one after another.
-                    .opacity(shown ? 1 : 0)
-                    .offset(y: shown || reduce ? 0 : 6)
-                    .animation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.22).delay(Double(min(k, 12)) * 0.025), value: shown)
                 }
             }
             .padding(14)

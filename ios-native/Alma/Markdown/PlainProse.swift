@@ -1,5 +1,6 @@
 import MarkdownUI
 import SwiftUI
+import Perception
 
 /// A paragraph, a heading or a list of text, read once and drawn straight
 /// from it (PM-453), as PlainTable is for tables.
@@ -224,7 +225,8 @@ struct PlainProseView: View {
     /// How many icons came after it was first drawn.
     @State private var came = 0
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         if prose.sites.isEmpty {
             page
         } else {
@@ -236,6 +238,8 @@ struct PlainProseView: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private var page: some View {
         SwiftUI.Group {

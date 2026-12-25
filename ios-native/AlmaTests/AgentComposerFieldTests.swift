@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import XCTest
+import Perception
 @testable import Alma
 
 /// Past its line cap the composer must scroll: text beyond the cap was cut
@@ -12,7 +13,8 @@ final class AgentComposerFieldTests: XCTestCase {
     private struct Host: View {
         @ObservedObject var box: Box
         var maxHeight: CGFloat? = nil
-        var body: some View {
+        @ViewBuilder
+        var _observedBody: some View {
             VStack {
                 Spacer()
                 AgentComposerField(text: $box.text, placeholder: "Message", onPasteImages: { _ in })
@@ -20,6 +22,9 @@ final class AgentComposerFieldTests: XCTestCase {
                     .padding(.horizontal, 14)
             }
         }
+
+        var body: some View { WithPerceptionTracking { _observedBody } }
+
     }
 
     private func longText(_ lines: Int) -> String {

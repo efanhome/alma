@@ -5,6 +5,7 @@
 // accent only for what is about the person.
 
 import SwiftUI
+import Perception
 
 enum SwarmTab: String, CaseIterable, Identifiable {
     case overview, board, members, graph
@@ -33,7 +34,8 @@ struct AgentSwarmSheet: View {
         _tab = State(initialValue: tab)
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         NavigationStack {
             Group {
                 if let snap = model.snap {
@@ -54,7 +56,7 @@ struct AgentSwarmSheet: View {
                         }
                     }
                 } else {
-                    ContentUnavailableView(String(localized: "swarm.over", defaultValue: "This swarm is over"), systemImage: "circle.hexagongrid")
+                    CompatContentUnavailableView(String(localized: "swarm.over", defaultValue: "This swarm is over"), systemImage: "circle.hexagongrid")
                 }
             }
             .background(Theme.Surface.background)
@@ -69,6 +71,8 @@ struct AgentSwarmSheet: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func header(_ snap: SwarmSnapshot) -> some View {
         VStack(spacing: 1) {
@@ -108,7 +112,8 @@ private struct SwarmOverview: View {
     let open: (SwarmSnapshot.Member) -> Void
     @State private var armedAt: Date?
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 goal
@@ -139,6 +144,8 @@ private struct SwarmOverview: View {
             .readableColumn()
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private var goal: some View {
         VStack(alignment: .leading, spacing: 5) {
@@ -188,12 +195,14 @@ private struct SwarmOverview: View {
                     .font(.footnote.monospacedDigit())
                     .foregroundStyle(Theme.Text.secondary)
             }
-            GeometryReader { g in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Theme.Palette.muted)
-                    Capsule()
-                        .fill(Theme.Text.primary)
-                        .frame(width: fraction > 0 ? max(5, g.size.width * fraction) : 0)
+            GeometryReader {g in
+                WithPerceptionTracking {
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Theme.Palette.muted)
+                        Capsule()
+                            .fill(Theme.Text.primary)
+                            .frame(width: fraction > 0 ? max(5, g.size.width * fraction) : 0)
+                    }
                 }
             }
             .frame(height: 5)
@@ -271,30 +280,32 @@ private struct SwarmOverview: View {
     }
 
     private var endButton: some View {
-        TimelineView(.periodic(from: .now, by: 0.5)) { tl in
-            let armed = armedAt.map { tl.date.timeIntervalSince($0) < 3 } ?? false
-            HStack {
-                Spacer()
-                Button {
-                    if armed {
-                        armedAt = nil
-                        Haptics.impact(.medium)
-                        Task { await model.end() }
-                    } else {
-                        Haptics.selection()
-                        withAnimation(Swarm.enter) { armedAt = .now }
+        TimelineView(.periodic(from: .now, by: 0.5)) {tl in
+            WithPerceptionTracking {
+                let armed = armedAt.map { tl.date.timeIntervalSince($0) < 3 } ?? false
+                HStack {
+                    Spacer()
+                    Button {
+                        if armed {
+                            armedAt = nil
+                            Haptics.impact(.medium)
+                            Task { await model.end() }
+                        } else {
+                            Haptics.selection()
+                            withAnimation(Swarm.enter) { armedAt = .now }
+                        }
+                    } label: {
+                        Text(armed ? String(localized: "swarm.endConfirm", defaultValue: "Tap again to end") : String(localized: "swarm.end", defaultValue: "End swarm"))
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(armed ? Theme.Text.destructive : Theme.Text.primary)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 8)
+                            .overlay { Capsule().strokeBorder(armed ? Theme.Text.destructive : Theme.Surface.separator, lineWidth: 1) }
+                            .contentShape(Capsule())
                     }
-                } label: {
-                    Text(armed ? String(localized: "swarm.endConfirm", defaultValue: "Tap again to end") : String(localized: "swarm.end", defaultValue: "End swarm"))
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(armed ? Theme.Text.destructive : Theme.Text.primary)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 8)
-                        .overlay { Capsule().strokeBorder(armed ? Theme.Text.destructive : Theme.Surface.separator, lineWidth: 1) }
-                        .contentShape(Capsule())
+                    .buttonStyle(.pressable)
+                    .disabled(model.sending)
                 }
-                .buttonStyle(.pressable)
-                .disabled(model.sending)
             }
         }
         .padding(.top, 4)
@@ -324,49 +335,53 @@ private struct SwarmBoard: View {
         let posts = posts
         VStack(spacing: 0) {
             if !extraChannels.isEmpty { chips }
-            ScrollViewReader { proxy in
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 2) {
-                        if posts.isEmpty {
-                            Text(String(localized: "swarm.noPosts", defaultValue: "Nothing on the board yet"))
-                                .font(.subheadline)
-                                .foregroundStyle(Theme.Text.secondary)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 60)
-                        }
-                        if let first = posts.first, first.seq > 1, snap.total > snap.posts.count {
-                            Text(String(localized: "swarm.older", defaultValue: "Earlier posts are on the computer: alma swarm read --since 0"))
-                                .font(.caption)
-                                .foregroundStyle(Theme.Text.tertiary)
-                                .frame(maxWidth: .infinity)
-                                .multilineTextAlignment(.center)
-                                .padding(.vertical, 6)
-                        }
-                        ForEach(Array(posts.enumerated()), id: \.element.seq) { i, p in
-                            SwarmPostRow(snap: snap, post: p, grouped: grouped(posts, i), expanded: expanded.contains(p.seq)) {
-                                withAnimation(Swarm.enter) { _ = expanded.insert(p.seq) }
+            ScrollViewReader {proxy in
+                WithPerceptionTracking {
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 2) {
+                            WithPerceptionTracking {
+                                if posts.isEmpty {
+                                    Text(String(localized: "swarm.noPosts", defaultValue: "Nothing on the board yet"))
+                                        .font(.subheadline)
+                                        .foregroundStyle(Theme.Text.secondary)
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.vertical, 60)
+                                }
+                                if let first = posts.first, first.seq > 1, snap.total > snap.posts.count {
+                                    Text(String(localized: "swarm.older", defaultValue: "Earlier posts are on the computer: alma swarm read --since 0"))
+                                        .font(.caption)
+                                        .foregroundStyle(Theme.Text.tertiary)
+                                        .frame(maxWidth: .infinity)
+                                        .multilineTextAlignment(.center)
+                                        .padding(.vertical, 6)
+                                }
+                                ForEach(Array(posts.enumerated()), id: \.element.seq) { i, p in
+                                    SwarmPostRow(snap: snap, post: p, grouped: grouped(posts, i), expanded: expanded.contains(p.seq)) {
+                                        withAnimation(Swarm.enter) { _ = expanded.insert(p.seq) }
+                                    }
+                                    .transition(reduceMotion ? .opacity : .asymmetric(insertion: .opacity.combined(with: .offset(y: 8)), removal: .opacity))
+                                }
+                                Color.clear
+                                    .frame(height: 1)
+                                    .id("end")
+                                    .onAppear { atBottom = true }
+                                    .onDisappear { atBottom = false }
                             }
-                            .transition(reduceMotion ? .opacity : .asymmetric(insertion: .opacity.combined(with: .offset(y: 8)), removal: .opacity))
                         }
-                        Color.clear
-                            .frame(height: 1)
-                            .id("end")
-                            .onAppear { atBottom = true }
-                            .onDisappear { atBottom = false }
+                        .padding(.horizontal, 10)
+                        .padding(.top, 6)
+                        .padding(.bottom, 10)
+                        .animation(Swarm.enter, value: posts.last?.seq)
+                        .readableColumn()
                     }
-                    .padding(.horizontal, 10)
-                    .padding(.top, 6)
-                    .padding(.bottom, 10)
-                    .animation(Swarm.enter, value: posts.last?.seq)
-                    .readableColumn()
+                    .scrollDismissesKeyboard(.interactively)
+                    .compatDefaultScrollAnchorBottom()
+                    .onChangeCompat(of: posts.last?.seq) {
+                        guard atBottom else { return }
+                        withAnimation(reduceMotion ? nil : Swarm.enter) { proxy.scrollTo("end", anchor: .bottom) }
+                    }
+                    .onChangeCompat(of: channel) { proxy.scrollTo("end", anchor: .bottom) }
                 }
-                .scrollDismissesKeyboard(.interactively)
-                .defaultScrollAnchor(.bottom)
-                .onChange(of: posts.last?.seq) {
-                    guard atBottom else { return }
-                    withAnimation(reduceMotion ? nil : Swarm.enter) { proxy.scrollTo("end", anchor: .bottom) }
-                }
-                .onChange(of: channel) { proxy.scrollTo("end", anchor: .bottom) }
             }
             composer
         }
@@ -471,7 +486,8 @@ struct SwarmAvatar: View {
     let name: String
     var size: CGFloat = 26
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let (bg, fg): (Color, Color) = switch name {
         case Swarm.coordinator: (Theme.Text.primary, Theme.Surface.background)
         case Swarm.you: (Theme.accent, Theme.Palette.primaryForeground)
@@ -497,6 +513,9 @@ struct SwarmAvatar: View {
         }
         .accessibilityHidden(true)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 private struct SwarmPostRow: View {
@@ -510,7 +529,8 @@ private struct SwarmPostRow: View {
     private var quiet: Bool { ["stall", "nudge", "system"].contains(post.kind) }
     private var long: Bool { post.text.filter { $0 == "\n" }.count > 8 || post.text.count > 900 }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HStack(alignment: .top, spacing: 10) {
             Group {
                 if grouped { Color.clear } else { SwarmAvatar(snap: snap, name: post.agent) }
@@ -542,6 +562,8 @@ private struct SwarmPostRow: View {
         .padding(.top, grouped ? 0 : 6)
         .accessibilityElement(children: .combine)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private var head: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -670,14 +692,18 @@ private struct SwarmMembers: View {
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .alert(killing.map { String(localized: "swarm.killAsk", defaultValue: "Kill \($0.name)?") } ?? "",
-               isPresented: Binding(get: { killing != nil }, set: { if !$0 { killing = nil } }), presenting: killing) { m in
-            Button(String(localized: "swarm.killConfirm", defaultValue: "Kill"), role: .destructive) {
-                Haptics.impact(.medium)
-                Task { await model.kill(m.name) }
+               isPresented: Binding(get: { killing != nil }, set: { if !$0 { killing = nil } }), presenting: killing) {m in
+            WithPerceptionTracking {
+                Button(String(localized: "swarm.killConfirm", defaultValue: "Kill"), role: .destructive) {
+                    Haptics.impact(.medium)
+                    Task { await model.kill(m.name) }
+                }
+                Button(String(localized: "Cancel"), role: .cancel) {}
             }
-            Button(String(localized: "Cancel"), role: .cancel) {}
-        } message: { _ in
-            Text(String(localized: "swarm.killMessage", defaultValue: "Its pane closes and it leaves the swarm."))
+        }message: {_ in
+            WithPerceptionTracking {
+                Text(String(localized: "swarm.killMessage", defaultValue: "Its pane closes and it leaves the swarm."))
+            }
         }
     }
 }
@@ -686,7 +712,8 @@ private struct SwarmMemberRow: View {
     let snap: SwarmSnapshot
     let member: SwarmSnapshot.Member
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let m = member
         HStack(alignment: .top, spacing: 11) {
             SwarmAvatar(snap: snap, name: m.name, size: 30)
@@ -753,6 +780,9 @@ private struct SwarmMemberRow: View {
         }
         .opacity(m.isKilled ? 0.45 : 1)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 private struct SwarmCountLabel: LabelStyle {

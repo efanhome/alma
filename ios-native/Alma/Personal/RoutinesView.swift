@@ -4,8 +4,9 @@
 // that, not a form.
 
 import SwiftUI
+import Perception
 
-@MainActor @Observable
+@MainActor @Perceptible
 final class RoutinesModel {
     var routines: [Routine] = []
     var loaded = false
@@ -89,11 +90,13 @@ struct RoutinesView: View {
                     }
                 } else {
                     LazyVStack(spacing: 8) {
-                        ForEach(model.routines) { r in
-                            RoutineCard(routine: r) { on in
-                                Haptics.selection()
-                                Task { await model.set(r, enabled: on, api: app.api) }
-                            } open: { open = r }
+                        WithPerceptionTracking {
+                            ForEach(model.routines) { r in
+                                RoutineCard(routine: r) { on in
+                                    Haptics.selection()
+                                    Task { await model.set(r, enabled: on, api: app.api) }
+                                } open: { open = r }
+                            }
                         }
                     }
                 }
@@ -127,10 +130,12 @@ struct RoutinesView: View {
             if ProcessInfo.processInfo.environment["ALMA_DEV_SCREEN"] == "routine" { open = model.routines.first }
             #endif
         }
-        .sheet(item: $open) { r in
-            RoutineDetailView(routine: r, model: model)
-                .presentationDetents([.medium, .large])
-                .presentationBackground(Theme.Personal.page)
+        .sheet(item: $open) {r in
+            WithPerceptionTracking {
+                RoutineDetailView(routine: r, model: model)
+                    .presentationDetents([.medium, .large])
+                    .compatPresentationBackground(Theme.Personal.page)
+            }
         }
     }
 
@@ -183,7 +188,8 @@ private struct RoutineCard: View {
     let toggle: @MainActor (Bool) -> Void
     let open: @MainActor () -> Void
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let look = RoutineLook.of(routine)
         HStack(spacing: 12) {
             Button(action: open) {
@@ -214,6 +220,9 @@ private struct RoutineCard: View {
         .frame(minHeight: 76)
         .personalGlass(RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// What a routine is about, guessed from its name: a glyph and a colour,
@@ -518,8 +527,10 @@ struct RoutineDetailView: View {
         }
         .task { runs = (try? await app.api?.routineRuns(current.id)) ?? [] }
         .confirmationDialog("Delete “\(current.name)”?", isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button("Delete", role: .destructive) {
-                Task { await model.delete(current, api: app.api); dismiss() }
+            WithPerceptionTracking {
+                Button("Delete", role: .destructive) {
+                    Task { await model.delete(current, api: app.api); dismiss() }
+                }
             }
         }
     }

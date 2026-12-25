@@ -10,6 +10,7 @@ import PDFKit
 import SwiftUI
 import UIKit
 import WebKit
+import Perception
 
 struct FilePreviewView: View {
     let ws: any FileSource
@@ -60,7 +61,7 @@ struct FilePreviewView: View {
             if loading, content == nil, image == nil, document == nil {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if let error {
-                ContentUnavailableView {
+                CompatContentUnavailableView {
                     Label("Couldn't open", systemImage: "doc.questionmark")
                 } description: { Text(error) } actions: {
                     Button("Try Again") { Task { await load() } }
@@ -75,7 +76,7 @@ struct FilePreviewView: View {
                 } else if !FileKind.isDocument(name) {
                     // A zip or other bytes: nothing to draw, so the card
                     // names it and hands it on whole.
-                    ContentUnavailableView {
+                    CompatContentUnavailableView {
                         Label(name, systemImage: "doc.zipper")
                     } description: {
                         Text(ByteCountFormatter.string(fromByteCount: Int64((try? document.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0), countStyle: .file))
@@ -101,7 +102,7 @@ struct FilePreviewView: View {
                         .id("\(pageRevision)-\(desktopSite)")
                         .ignoresSafeArea(edges: .bottom)
                 } else if content.tooLarge {
-                    ContentUnavailableView("Too large to preview", systemImage: "doc.zipper",
+                    CompatContentUnavailableView("Too large to preview", systemImage: "doc.zipper",
                                            description: Text(ByteCountFormatter.string(fromByteCount: Int64(content.size), countStyle: .file)))
                 } else if isMarkdown && !showSource {
                     MarkdownPage(text: content.content)
@@ -114,8 +115,14 @@ struct FilePreviewView: View {
         .navigationTitle(name)
         .navigationBarTitleDisplayMode(.inline)
         .alert("Couldn't open in the browser", isPresented: Binding(get: { browserError != nil }, set: { if !$0 { browserError = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: { Text(browserError ?? "") }
+            WithPerceptionTracking {
+                Button("OK", role: .cancel) {}
+            }
+        }message: {
+            WithPerceptionTracking {
+                Text(browserError ?? "")
+            }
+        }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 if fileQuote != nil, let content, !content.tooLarge, !content.content.isEmpty {
@@ -133,7 +140,7 @@ struct FilePreviewView: View {
                         Haptics.selection()
                         desktopSite.toggle()
                     } label: { Image(systemName: desktopSite ? "iphone" : "desktopcomputer") }
-                    .contentTransition(.symbolEffect(.replace))
+                    .compatSymbolReplaceTransition()
                     .accessibilityLabel(desktopSite ? "Mobile Layout" : "Desktop Layout")
                     .accessibilityIdentifier("filePreview.desktopSite")
                 }
@@ -183,7 +190,7 @@ struct FilePreviewView: View {
                         copied = true
                         Task { try? await Task.sleep(for: .seconds(1.2)); copied = false }
                     } label: { Image(systemName: copied ? "checkmark" : "doc.on.doc") }
-                    .contentTransition(.symbolEffect(.replace))
+                    .compatSymbolReplaceTransition()
                     .accessibilityLabel("Copy contents")
                 } else if let image {
                     ShareLink(item: Image(uiImage: image), preview: SharePreview(name, image: Image(uiImage: image))) {
@@ -193,27 +200,31 @@ struct FilePreviewView: View {
             }
         }
         .task(id: path) { await load() }
-        .onChange(of: ws.version(of: path)) { _, _ in Task { await load(quiet: true) } }
+        .onChangeCompat(of: ws.version(of: path)) { _, _ in Task { await load(quiet: true) } }
         .sheet(isPresented: $quoting) {
-            if let fileQuote, let content {
-                FileQuoteSheet(text: content.content, path: path, onPick: fileQuote)
+            WithPerceptionTracking {
+                if let fileQuote, let content {
+                    FileQuoteSheet(text: content.content, path: path, onPick: fileQuote)
+                }
             }
         }
     }
 
     private func imageBody(_ image: UIImage) -> some View {
-        GeometryReader { geo in
-            Button {
-                lightbox?.show(image, url: path)
-            } label: {
-                Image(uiImage: shown ?? image)
-                    .resizable()
-                    .scaledToFit()
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .frame(maxWidth: geo.size.width - Theme.Spacing.gutter * 2, maxHeight: geo.size.height - 32)
-                    .frame(width: geo.size.width, height: geo.size.height)
+        GeometryReader {geo in
+            WithPerceptionTracking {
+                Button {
+                    lightbox?.show(image, url: path)
+                } label: {
+                    Image(uiImage: shown ?? image)
+                        .resizable()
+                        .scaledToFit()
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .frame(maxWidth: geo.size.width - Theme.Spacing.gutter * 2, maxHeight: geo.size.height - 32)
+                        .frame(width: geo.size.width, height: geo.size.height)
+                }
+                .buttonStyle(.pressable)
             }
-            .buttonStyle(.pressable)
         }
     }
 
@@ -317,33 +328,37 @@ struct SourceView: View {
     }
 
     var body: some View {
-        GeometryReader { geo in
-            let width = geo.size.width
-            let metrics = SourceMetrics.of(typeSize, scale: scale)
-            ScrollView(.vertical) {
-                LazyVStack(alignment: .leading, spacing: 0) {
-                    if let page {
-                        ForEach(0..<SourceBlock.count(page), id: \.self) { id in
-                            SourceBlock(page: page, id: id, metrics: metrics, rest: rest)
-                        }
-                        if truncated {
-                            Text("Truncated — the file is longer than this preview.")
-                                .font(.caption).foregroundStyle(.secondary)
-                                .padding(.top, 12)
+        GeometryReader {geo in
+            WithPerceptionTracking {
+                let width = geo.size.width
+                let metrics = SourceMetrics.of(typeSize, scale: scale)
+                ScrollView(.vertical) {
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        WithPerceptionTracking {
+                            if let page {
+                                ForEach(0..<SourceBlock.count(page), id: \.self) { id in
+                                    SourceBlock(page: page, id: id, metrics: metrics, rest: rest)
+                                }
+                                if truncated {
+                                    Text("Truncated — the file is longer than this preview.")
+                                        .font(.caption).foregroundStyle(.secondary)
+                                        .padding(.top, 12)
+                                }
+                            }
                         }
                     }
+                    .textSelection(.enabled)
+                    .padding(.horizontal, Theme.Spacing.gutter)
+                    .padding(.vertical, 12)
+                    .frame(maxWidth: .infinity, minHeight: geo.size.height, alignment: .topLeading)
                 }
-                .textSelection(.enabled)
-                .padding(.horizontal, Theme.Spacing.gutter)
-                .padding(.vertical, 12)
-                .frame(maxWidth: .infinity, minHeight: geo.size.height, alignment: .topLeading)
-            }
-            .onScrollMovement { rest.moving = $0 }
-            .task(id: Cut(text: text, language: language, dark: scheme == .dark, width: width, type: typeSize)) {
-                let layout = SourcePage.Layout(width: width - Theme.Spacing.gutter * 2 - 2,
-                                               column: Self.charWidth, wide: Self.wideWidth)
-                let next = await SourcePage.make(text, language: language, dark: scheme == .dark, layout: layout)
-                if !Task.isCancelled { page = next }
+                .onScrollMovement { rest.moving = $0 }
+                .task(id: Cut(text: text, language: language, dark: scheme == .dark, width: width, type: typeSize)) {
+                    let layout = SourcePage.Layout(width: width - Theme.Spacing.gutter * 2 - 2,
+                                                   column: Self.charWidth, wide: Self.wideWidth)
+                    let next = await SourcePage.make(text, language: language, dark: scheme == .dark, layout: layout)
+                    if !Task.isCancelled { page = next }
+                }
             }
         }
     }
@@ -432,7 +447,8 @@ private struct MediaPlayerView: View {
     let url: URL
     @State private var player: AVPlayer?
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VideoPlayer(player: player)
             .background(Color.black)
             .onAppear {
@@ -444,6 +460,9 @@ private struct MediaPlayerView: View {
                 ChristmasMusic.shared.hush(false)
             }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// Office and iWork documents through WebKit, which renders them natively.

@@ -1,12 +1,14 @@
 import SwiftUI
 import UIKit
 import XCTest
+import Perception
 @testable import Alma
 
 private struct MarqueePage: View {
     let title: String
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Color.black
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -15,6 +17,9 @@ private struct MarqueePage: View {
                 }
             }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// A chat's title runs in its capsule on Core Animation, where the user can

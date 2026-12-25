@@ -5,6 +5,7 @@
 // `alma herdr card` the same with no verb, for a chat it only shows, busy or not).
 
 import SwiftUI
+import Perception
 
 struct HerdrChatMade: Equatable, Identifiable {
     let paneID: String
@@ -84,12 +85,16 @@ struct PersonalHerdrCard: View {
     /// even when it was herdr's last (AgentsModel.chatGone).
     private var gone: Bool { app.agents?.chatGone(made.paneID) ?? false }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HerdrCardFace(made: made, pane: pane, gone: gone, tabName: pane.flatMap { app.agents?.snapshot.tab($0.tabID) }.flatMap { $0.isNamed ? $0.label : nil }) {
             Haptics.impact(.light)
             app.open(threadId: AgentRoute.pane(made.paneID), push: true)
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// The card itself, from what herdr says of the chat.
@@ -102,7 +107,8 @@ struct HerdrCardFace: View {
     var tabName: String? = nil
     var open: () -> Void = {}
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let kind = AgentKind(rawValue: pane?.agent ?? made.agent)
         let status = pane?.agentStatus ?? .unknown
         Button {
@@ -161,6 +167,8 @@ struct HerdrCardFace: View {
         .accessibilityElement(children: .combine)
         .accessibilityHint(gone ? "" : "Opens the chat in herdr")
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     /// What the chat is on: the name its tab was given (`alma herdr new
     /// --title`, as on the Mac), else the pane's, else its latest turn once

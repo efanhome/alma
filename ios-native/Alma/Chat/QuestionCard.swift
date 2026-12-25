@@ -4,6 +4,7 @@
 // reads the same after a reload as it did in the moment.
 
 import SwiftUI
+import Perception
 
 struct QuestionCard: View {
     let part: Part
@@ -17,13 +18,17 @@ struct QuestionCard: View {
         return mine.first { $0.questions.first?.question == firstText }
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         if let p = pending {
             PendingQuestionCard(request: p)
         } else {
             AnsweredQuestionCard(part: part)
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 // MARK: - Live
@@ -38,7 +43,8 @@ struct PendingQuestionCard: View {
 
     private var complete: Bool { !answers.isEmpty && answers.allSatisfy(\.isAnswered) }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(request.questions) { q in
                 QuestionBlock(question: q, answer: binding(q.id), counter: request.questions.count > 1 ? "\(q.id + 1)/\(request.questions.count)" : nil,
@@ -71,8 +77,10 @@ struct PendingQuestionCard: View {
         .background(Theme.Surface.code, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.accent.opacity(0.35), lineWidth: 1))
         .onAppear { if answers.count != request.questions.count { answers = request.questions.map { _ in QuestionAnswer() } } }
-        .onChange(of: request.requestId) { _, _ in answers = request.questions.map { _ in QuestionAnswer() } }
+        .onChangeCompat(of: request.requestId) { _, _ in answers = request.questions.map { _ in QuestionAnswer() } }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func binding(_ i: Int) -> Binding<QuestionAnswer> {
         Binding(get: { answers.indices.contains(i) ? answers[i] : QuestionAnswer() },
@@ -123,7 +131,8 @@ private struct QuestionBlock: View {
     let onReturn: () -> Void
     private var customFocused: Bool { focus.wrappedValue == question.id }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 if !question.header.isEmpty { HeaderChip(text: question.header) }
@@ -153,7 +162,7 @@ private struct QuestionBlock: View {
                         .font(.subheadline)
                         .focused(focus, equals: question.id)
                         .answersOnReturn(secret: question.isSecret, onReturn)
-                        .onChange(of: answer.custom) { _, v in if !v.isEmpty, !question.multiSelect { answer.selected = [] } }
+                        .onChangeCompat(of: answer.custom) { _, v in if !v.isEmpty, !question.multiSelect { answer.selected = [] } }
                     }
                     .padding(.horizontal, 10)
                     .padding(.vertical, 8)
@@ -165,6 +174,8 @@ private struct QuestionBlock: View {
         .padding(.top, 12)
         .padding(.bottom, 10)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func toggle(_ label: String) {
         Haptics.selection()
@@ -184,8 +195,10 @@ extension View {
     /// Return on a hardware keyboard answers and moves on; Shift-Return
     /// breaks the line. Left to SwiftUI, a vertical field just let go of the
     /// cursor. Return while an input method composes commits the word.
+    @ViewBuilder
     func answersOnReturn(secret: Bool, _ onReturn: @escaping () -> Void) -> some View {
-        onKeyPress(.return, phases: .down) { press in
+        if #available(iOS 17.0, *) {
+            onKeyPress(.return, phases: .down) { press in
             guard press.modifiers.isDisjoint(with: [.option, .control, .command]) else { return .ignored }
             if TextComposition.isComposing {
                 TextComposition.commitComposition()
@@ -200,6 +213,9 @@ extension View {
             onReturn()
             return .handled
         }
+        } else {
+            self
+        }
     }
 }
 
@@ -209,7 +225,8 @@ private struct OptionRow: View {
     let checked: Bool
     let toggle: () -> Void
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Button(action: toggle) {
             HStack(alignment: .top, spacing: 10) {
                 ZStack {
@@ -244,11 +261,15 @@ private struct OptionRow: View {
         .buttonStyle(.pressableRow)
         .animation(Motion.snappy, value: checked)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 private struct HeaderChip: View {
     let text: String
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Text(text.uppercased())
             .font(.caption2.weight(.semibold))
             .tracking(0.6)
@@ -257,6 +278,9 @@ private struct HeaderChip: View {
             .padding(.vertical, 3)
             .background(Theme.accent.opacity(0.12), in: Capsule())
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 // MARK: - Answered
@@ -286,7 +310,8 @@ struct AnsweredQuestionCard: View {
         }
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(rows) { r in
                 VStack(alignment: .leading, spacing: 6) {
@@ -313,6 +338,8 @@ struct AnsweredQuestionCard: View {
         .padding(.vertical, 2)
         .background(Theme.Surface.code, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     @ViewBuilder private var statusTag: some View {
         if waiting {

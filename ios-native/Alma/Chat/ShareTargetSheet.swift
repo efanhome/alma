@@ -3,6 +3,7 @@
 // that chat's composer to add a word to and send.
 
 import SwiftUI
+import Perception
 
 /// A share on its way into one chat's composer (`ComposerView.takeShare`).
 struct ShareDraft: Equatable {
@@ -29,7 +30,8 @@ struct ShareTargetSheet: View {
         return all.filter { $0.displayTitle.localizedCaseInsensitiveContains(q) }
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         NavigationStack {
             List {
                 Section {
@@ -61,6 +63,8 @@ struct ShareTargetSheet: View {
         }
         .tint(Theme.accent)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func row(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {

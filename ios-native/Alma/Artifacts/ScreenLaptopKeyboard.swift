@@ -7,6 +7,7 @@
 
 import SwiftUI
 import UIKit
+import Perception
 
 // MARK: - Keys
 
@@ -238,7 +239,8 @@ struct ScreenLaptopKeyboard: View {
 
     private static let haptic = UIImpactFeedbackGenerator(style: .light)
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let m = metrics
         let rows = ScreenLaptopKeys.rows(function: m.function, mac: live.mediaKeysOffered)
         VStack(spacing: m.spacing) {
@@ -253,6 +255,8 @@ struct ScreenLaptopKeyboard: View {
         .frame(width: m.keyboardWidth)
         .onAppear { Self.haptic.prepare() }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     /// ◀ ▲▼ ▶: up and down share one key's height, as on a laptop.
     private var arrows: some View {
@@ -365,7 +369,8 @@ private struct ScreenLaptopKeyCap<Label: View>: View {
     @State private var down = false
     @State private var repeater: Task<Void, Never>?
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let shape = RoundedRectangle(cornerRadius: min(7, height * 0.2), style: .continuous)
         label()
             .foregroundStyle(hold == .locked ? Theme.Deck.onLocked : hold == .once ? Theme.accent : Theme.Deck.legend)
@@ -403,6 +408,8 @@ private struct ScreenLaptopKeyCap<Label: View>: View {
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { onPress() }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private var fill: Color {
         if down { return Theme.Deck.keyDown }

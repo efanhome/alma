@@ -4,6 +4,7 @@
 // before sending it to the remote computer.
 
 import SwiftUI
+import Perception
 
 // MARK: - Display scaling mode
 
@@ -173,7 +174,8 @@ struct ScreenScaleModeButton: View {
     let live: ScreenLiveModel
     var floating = false
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let mode = live.scaleMode
         let highlighted = mode != .fit
         Button {
@@ -184,7 +186,7 @@ struct ScreenScaleModeButton: View {
                 if let symbol = mode.symbol {
                     Image(systemName: symbol)
                         .font(.footnote.weight(floating ? .semibold : .medium))
-                        .contentTransition(.symbolEffect(.replace))
+                        .compatSymbolReplaceTransition()
                 } else {
                     Text("1:1")
                         .font(.system(size: 11, weight: .bold).monospacedDigit())
@@ -215,6 +217,9 @@ struct ScreenScaleModeButton: View {
         .accessibilityValue(mode.title)
         .accessibilityIdentifier("screen.scaleMode")
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 // MARK: - Bottom local text input bar
@@ -261,7 +266,8 @@ struct ScreenLocalInputBar: View {
         live.bound && !live.localInputDraft.isEmpty
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HStack(alignment: .bottom, spacing: 8) {
             Button {
                 Haptics.selection()
@@ -352,6 +358,8 @@ struct ScreenLocalInputBar: View {
             focused = false
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func send() {
         let text = live.localInputDraft

@@ -1,4 +1,5 @@
 import SwiftUI
+import Perception
 
 /// The pull request an agent's folder is on, as `#N` on its row: green when
 /// the checks passed, red when they failed, amber while they run, purple once
@@ -8,7 +9,8 @@ import SwiftUI
 struct PRBadge: View {
     let pr: HerdrPR
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Text(verbatim: "#\(pr.number)")
             .font(.caption2.monospacedDigit().weight(.semibold))
             .foregroundStyle(tint)
@@ -17,6 +19,8 @@ struct PRBadge: View {
             .background(Color.primary.opacity(0.06), in: Capsule())
             .accessibilityLabel(Text(label))
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     var tint: Color { Self.tint(pr) }
 
@@ -60,13 +64,16 @@ struct PRBadge: View {
 struct LandedMark: View {
     let landed: HerdrLanded
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let out = landed.state != .landed
         Image(systemName: out ? "arrow.triangle.branch" : "arrow.triangle.merge")
             .font(.caption2.weight(.semibold))
             .foregroundStyle(out ? Theme.Status.waiting : PRBadge.merged.opacity(0.6))
             .accessibilityLabel(Text(Self.summary(landed)))
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     /// What it means, in words: the mark's label, and the row's menu.
     static func summary(_ l: HerdrLanded) -> String {
@@ -96,9 +103,12 @@ struct PRMenuItems: View {
     @Binding var merging: PRTarget?
     @Environment(\.openURL) private var openURL
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         MenuRows(items: Self.rows(target, agents: agents, merge: { merging = target }, open: { openURL($0) }))
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     static func rows(_ target: PRTarget, agents: AgentsModel,
                      merge: @escaping () -> Void, open: @escaping (URL) -> Void) -> [AttachMenuItem] {
@@ -131,33 +141,46 @@ struct PRMergeDialog: ViewModifier {
     @Binding var merging: PRTarget?
     @State private var failure: String?
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         content
             .confirmationDialog(
                 "Merge pull request #\(merging?.pr.number ?? 0)?",
                 isPresented: Binding { merging != nil } set: { if !$0 { merging = nil } },
                 titleVisibility: .visible,
                 presenting: merging
-            ) { target in
-                Button("Merge") {
-                    Task {
-                        do {
-                            try await (target.agents ?? agents)?.mergePR(target.pr, pane: target.pane)
-                            Haptics.notify(.success)
-                        } catch {
-                            Haptics.notify(.error)
-                            failure = error.localizedDescription
+            ) {target in
+                WithPerceptionTracking {
+                    Button("Merge") {
+                        Task {
+                            do {
+                                try await (target.agents ?? agents)?.mergePR(target.pr, pane: target.pane)
+                                Haptics.notify(.success)
+                            } catch {
+                                Haptics.notify(.error)
+                                failure = error.localizedDescription
+                            }
                         }
                     }
+                    Button("Cancel", role: .cancel) {}
                 }
-                Button("Cancel", role: .cancel) {}
-            } message: { target in
-                Text(verbatim: "\(target.pr.title)\n\(target.pr.branch) → \(target.pr.base)")
+            }message: {target in
+                WithPerceptionTracking {
+                    Text(verbatim: "\(target.pr.title)\n\(target.pr.branch) → \(target.pr.base)")
+                }
             }
             .alert("Couldn't merge", isPresented: Binding { failure != nil } set: { if !$0 { failure = nil } }) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(failure ?? "")
+                WithPerceptionTracking {
+                    Button("OK", role: .cancel) {}
+                }
+            }message: {
+                WithPerceptionTracking {
+                    Text(failure ?? "")
+                }
             }
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
 }

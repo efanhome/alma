@@ -16,11 +16,11 @@
 // (DoubaoASR.swift).
 
 import AVFoundation
-import Observation
+import Perception
 import Speech
 import SwiftUI
 
-@MainActor @Observable
+@MainActor @Perceptible
 final class Dictation {
     enum State: Equatable {
         case idle
@@ -44,27 +44,27 @@ final class Dictation {
     /// recognition) is turned off for Alma in Settings.
     private(set) var accessDenied = false
 
-    @ObservationIgnored private var pipe: (any DictationPipe)?
+    @PerceptionIgnored private var pipe: (any DictationPipe)?
     /// Bumped by every start and cancel: a start that awaited the
     /// permission prompt while a hold was let go must not open the
     /// microphone afterwards.
-    @ObservationIgnored private var attempt = 0
-    @ObservationIgnored private var sample: Task<Void, Never>?
+    @PerceptionIgnored private var attempt = 0
+    @PerceptionIgnored private var sample: Task<Void, Never>?
     /// The pipe's start() has returned. The meter goes live earlier, on
     /// the microphone's first audio, while the recognizer may still be
     /// loading behind it.
-    @ObservationIgnored private var ready = false
-    @ObservationIgnored nonisolated(unsafe) private var observers: [NSObjectProtocol] = []
+    @PerceptionIgnored private var ready = false
+    @PerceptionIgnored nonisolated(unsafe) private var observers: [NSObjectProtocol] = []
     /// Tests: a pipe in place of the chosen engine (no permission asked).
-    @ObservationIgnored var testPipe: (() -> any DictationPipe)?
-    @ObservationIgnored var startTimeout: Duration = .seconds(12)
+    @PerceptionIgnored var testPipe: (() -> any DictationPipe)?
+    @PerceptionIgnored var startTimeout: Duration = .seconds(12)
     /// The audio being kept as a voice message (`start(recordingVoice:)`).
-    @ObservationIgnored private var recorder: VoiceNoteRecorder?
+    @PerceptionIgnored private var recorder: VoiceNoteRecorder?
     #if DEBUG
     /// The sample dictation stands in a recording too (no microphone).
-    @ObservationIgnored private var sampleRecords = false
+    @PerceptionIgnored private var sampleRecords = false
     #endif
-    @ObservationIgnored var settleTimeout: Duration = .seconds(3)
+    @PerceptionIgnored var settleTimeout: Duration = .seconds(3)
 
     /// Every dictation alive, for `anyActive`.
     private static let all = NSHashTable<Dictation>.weakObjects()
@@ -368,9 +368,16 @@ final class Dictation {
 
     // MARK: Setup
 
+    nonisolated private static func recordPermissionGranted() -> Bool {
+        if #available(iOS 17.0, *) {
+            return AVAudioApplication.shared.recordPermission == .granted
+        }
+        return AVAudioSession.sharedInstance().recordPermission == .granted
+    }
+
     nonisolated private static func authorized(speech: Bool) -> Bool {
         (!speech || SFSpeechRecognizer.authorizationStatus() == .authorized)
-            && AVAudioApplication.shared.recordPermission == .granted
+            && recordPermissionGranted()
     }
 
     /// Nonisolated on purpose: the TCC reply arrives on a background
@@ -385,7 +392,14 @@ final class Dictation {
             }
             guard allowed else { return false }
         }
-        return await AVAudioApplication.requestRecordPermission()
+                if #available(iOS 17.0, *) {
+            return await AVAudioApplication.requestRecordPermission()
+        }
+        return await withCheckedContinuation { c in
+            AVAudioSession.sharedInstance().requestRecordPermission { granted in
+                c.resume(returning: granted)
+            }
+        }
     }
 
     /// The phone's language when Apple recognizes it, otherwise English.
@@ -1068,7 +1082,8 @@ struct DictationPill: View {
     private var fg: Color { prominent ? .white : Theme.Text.primary }
     private var fgDim: Color { prominent ? .white.opacity(0.55) : Theme.Text.secondary }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HStack(spacing: 10) {
             LevelMeter(level: dictation.level, active: dictation.state == .listening || dictation.state == .starting, tint: prominent ? .white : Theme.accent)
                 .frame(width: 22, height: 18)
@@ -1151,6 +1166,9 @@ struct DictationPill: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// Four thin bars that rise with the voice.
@@ -1161,7 +1179,8 @@ struct LevelMeter: View {
 
     private static let weights: [Double] = [0.55, 1, 0.8, 0.4]
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HStack(alignment: .center, spacing: 3) {
             ForEach(0..<4, id: \.self) { i in
                 Capsule()
@@ -1173,4 +1192,7 @@ struct LevelMeter: View {
         .opacity(active ? 1 : 0.5)
         .accessibilityHidden(true)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

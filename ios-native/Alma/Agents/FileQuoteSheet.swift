@@ -6,6 +6,7 @@
 
 import SwiftUI
 import UIKit
+import Perception
 
 struct FileQuoteSheet: View {
     let text: String
@@ -19,7 +20,8 @@ struct FileQuoteSheet: View {
         return (text as NSString).substring(with: selection).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         NavigationStack {
             FileSelectableText(text: text, selection: $selection) { kind in pick(kind) }
                 .background(Theme.Surface.background)
@@ -50,6 +52,8 @@ struct FileQuoteSheet: View {
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func pick(_ kind: AgentFileQuote.Kind) {
         let passage = picked

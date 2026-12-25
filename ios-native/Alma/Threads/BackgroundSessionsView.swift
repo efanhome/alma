@@ -5,6 +5,7 @@
 // Favorite one and it goes back on the main list.
 
 import SwiftUI
+import Perception
 
 struct BackgroundSessionsView: View {
     @AppEnvironment private var app
@@ -21,10 +22,11 @@ struct BackgroundSessionsView: View {
             .sorted { $0.updatedAt > $1.updatedAt }
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         List {
             if sessions.isEmpty {
-                ContentUnavailableView(query.isEmpty ? "No background sessions" : "No results",
+                CompatContentUnavailableView(query.isEmpty ? "No background sessions" : "No results",
                                        systemImage: query.isEmpty ? "clock.arrow.circlepath" : "magnifyingglass",
                                        description: Text(query.isEmpty ? "Chats Alma starts for background tasks show up here." : "Try another search."))
                     .listRowBackground(Color.clear)
@@ -69,4 +71,7 @@ struct BackgroundSessionsView: View {
         .navigationTitle("Background Sessions")
         .navigationBarTitleDisplayMode(.inline)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

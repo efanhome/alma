@@ -3,6 +3,7 @@
 // fold under Advanced, since the board already says both.
 
 import SwiftUI
+import Perception
 
 // MARK: - Place and agent
 
@@ -18,7 +19,8 @@ private struct BoardPlaceFields: View {
     /// The choice for "nothing set here": the board's place, or none.
     let inherit: LocalizedStringKey
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let labels = (app.agents(on: app.boards.computer)?.snapshot.workspaces ?? []).map(\.label)
         Picker("Workspace", selection: $workspace) {
             Text(inherit).tag("")
@@ -34,18 +36,25 @@ private struct BoardPlaceFields: View {
                 .autocorrectionDisabled()
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 private struct BoardAgentPicker: View {
     @Binding var agent: String
     let inherit: LocalizedStringKey
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Picker("Agent", selection: $agent) {
             Text(inherit).tag("")
             ForEach(boardAgents) { agent in Label { Text(agent.title) } icon: { agent.menuIcon }.tag(agent.rawValue) }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// The model a board or card starts its agent on (`--model`): empty uses the
@@ -61,7 +70,8 @@ private struct BoardModelField: View {
 
     private var catalog: AgentLaunch? { app.boards.models[agent] }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         NavigationLink {
             BoardModelPicker(agent: agent, inheritedModel: inheritedModel, inheritTitle: inheritTitle, selection: $model)
         } label: {
@@ -76,6 +86,9 @@ private struct BoardModelField: View {
             await app.boards.loadModels(agent: agent, api: app.boardsAPI)
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// The thinking level a card's agent starts on (its effort flag): empty is
@@ -97,7 +110,8 @@ private struct BoardEffortField: View {
         return out
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Group {
             if !levels.isEmpty {
                 Picker("Thinking effort", selection: $effort) {
@@ -106,10 +120,12 @@ private struct BoardEffortField: View {
                 }
             }
         }
-        .onChange(of: [agent, model ?? "", catalog == nil ? "" : "loaded"]) {
+        .onChangeCompat(of: [agent, model ?? "", catalog == nil ? "" : "loaded"]) {
             effort = Self.kept(effort, agent: agent, model: model, catalog: catalog)
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     /// `effort` while the agent and model take it; "" once the catalog says
     /// they don't (it stays while the catalog is unknown).
@@ -142,14 +158,16 @@ private struct BoardModelPicker: View {
     }
 
     var body: some View {
-        ScrollViewReader { proxy in
-            list
-                .onAppear {
-                    if long, let picked = Optional(selection).trimmedNonEmpty {
-                        let target = catalog?.listed(picked)?.id ?? picked
-                        proxy.scrollTo(target, anchor: .center)
+        ScrollViewReader {proxy in
+            WithPerceptionTracking {
+                list
+                    .onAppear {
+                        if long, let picked = Optional(selection).trimmedNonEmpty {
+                            let target = catalog?.listed(picked)?.id ?? picked
+                            proxy.scrollTo(target, anchor: .center)
+                        }
                     }
-                }
+            }
         }
         .navigationTitle("Model")
         .navigationBarTitleDisplayMode(.inline)
@@ -160,16 +178,18 @@ private struct BoardModelPicker: View {
             await app.boards.loadModels(agent: agent, api: app.boardsAPI)
         }
         .alert("Custom model", isPresented: $typing) {
-            TextField("Model ID", text: $typed)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-            Button("Use") {
-                let id = typed.trimmingCharacters(in: .whitespacesAndNewlines)
-                guard BoardModelRules.validModel(id) else { return }
-                choose(id)
+            WithPerceptionTracking {
+                TextField("Model ID", text: $typed)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                Button("Use") {
+                    let id = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard BoardModelRules.validModel(id) else { return }
+                    choose(id)
+                }
+                .disabled(!BoardModelRules.validModel(typed))
+                Button("Cancel", role: .cancel) {}
             }
-            .disabled(!BoardModelRules.validModel(typed))
-            Button("Cancel", role: .cancel) {}
         }
     }
 
@@ -315,7 +335,8 @@ struct BoardCardSheet: View {
     @State private var error: String?
     @FocusState private var titleFocused: Bool
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         NavigationStack {
             Form {
                 Section {
@@ -367,6 +388,8 @@ struct BoardCardSheet: View {
         }
         .presentationDetents([.medium, .large])
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private var agentBinding: Binding<String> {
         Binding(
@@ -446,7 +469,7 @@ struct BoardCardDetail: View {
                 if let card {
                     form(card)
                 } else {
-                    ContentUnavailableView("This card is gone", systemImage: "rectangle.slash")
+                    CompatContentUnavailableView("This card is gone", systemImage: "rectangle.slash")
                 }
             }
             .navigationTitle(card?.column.title ?? "")
@@ -461,16 +484,22 @@ struct BoardCardDetail: View {
                 }
             }
             .alert("Delete this card?", isPresented: $confirmingDelete) {
-                Button("Delete", role: .destructive, action: delete)
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text(card?.chat == nil ? "It is removed from the board." : "It is removed from the board. Its chat stays open.")
+                WithPerceptionTracking {
+                    Button("Delete", role: .destructive, action: delete)
+                    Button("Cancel", role: .cancel) {}
+                }
+            }message: {
+                WithPerceptionTracking {
+                    Text(card?.chat == nil ? "It is removed from the board." : "It is removed from the board. Its chat stays open.")
+                }
             }
         }
         .environment(lightbox)
-        .fullScreenCover(item: $lightbox.item) { item in
-            ImageLightboxView(item: item, dismiss: { lightbox.item = nil })
-                .environment(app)
+        .fullScreenCover(item: $lightbox.item) {item in
+            WithPerceptionTracking {
+                ImageLightboxView(item: item, dismiss: { lightbox.item = nil })
+                    .environment(app)
+            }
         }
         .presentationDetents([.large])
         .onAppear(perform: load)
@@ -854,10 +883,14 @@ struct BoardSettingsSheet: View {
             }
             .interactiveDismissDisabled(saving)
             .alert("Delete this board?", isPresented: $confirmingDelete) {
-                Button("Delete", role: .destructive, action: delete)
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text("Its cards are deleted too. Their chats stay open.")
+                WithPerceptionTracking {
+                    Button("Delete", role: .destructive, action: delete)
+                    Button("Cancel", role: .cancel) {}
+                }
+            }message: {
+                WithPerceptionTracking {
+                    Text("Its cards are deleted too. Their chats stay open.")
+                }
             }
             .onAppear {
                 guard let board else { nameFocused = true; return }
@@ -988,7 +1021,8 @@ private struct BoardProjectPicker: View {
         return [selection] + list
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Form {
             Section {
                 row(nil)
@@ -1014,6 +1048,8 @@ private struct BoardProjectPicker: View {
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func row(_ p: BoardProject?) -> some View {
         Button {

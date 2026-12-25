@@ -1,5 +1,6 @@
 import GameController
 import SwiftUI
+import Perception
 
 // Games on the computer, from the phone (Yosei's 游戏: 关 / 按键 / 控制器).
 // A game reads which keys are down, not a key's press: every key here is
@@ -97,7 +98,8 @@ struct ScreenGamePad: View {
 
     private var arrows: ScreenGameArrows { ScreenGameArrows(rawValue: arrowsRaw) ?? .arrows }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HStack(alignment: .bottom) {
             VStack(alignment: .leading, spacing: 8) {
                 Button {
@@ -135,6 +137,8 @@ struct ScreenGamePad: View {
         .accessibilityIdentifier("screen.game.pad")
     }
 
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
     private func button(_ key: String, _ title: String, wide: Bool = false) -> some View {
         ScreenGameButton(title: title, wide: wide) { down in held?.set("btn.\(key)", down ? [key] : []) }
             .accessibilityIdentifier("screen.game.\(key)")
@@ -148,7 +152,8 @@ private struct ScreenGameButton: View {
     let onHold: (Bool) -> Void
     @State private var down = false
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Text(title)
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(Theme.Text.primary)
@@ -171,6 +176,9 @@ private struct ScreenGameButton: View {
             .accessibilityLabel(title)
             .accessibilityAddTraits(.isButton)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// Eight ways from one thumb: the keys of the direction it leans, two at
@@ -182,7 +190,8 @@ private struct ScreenGameDPad: View {
 
     private let side: CGFloat = 132
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         ZStack {
             Circle().fill(Color.clear).quickGlass(Circle())
             ForEach(Array(["chevron.up", "chevron.right", "chevron.down", "chevron.left"].enumerated()), id: \.offset) { i, s in
@@ -215,6 +224,8 @@ private struct ScreenGameDPad: View {
         .accessibilityIdentifier("screen.game.dpad")
     }
 
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
     private func lit(_ i: Int) -> Bool {
         guard let lean else { return false }
         return Self.keys(CGPoint(x: lean.x * 40, y: lean.y * 40), dead: 10, arrows: .arrows)
@@ -240,11 +251,11 @@ private struct ScreenGameDPad: View {
 /// A connected controller as the computer's keyboard while the game mode
 /// is Controller: the D-pad and left stick are the directions, A Space,
 /// B X, X Z, Y C, the shoulders Q and E, Menu Esc, Options Tab.
-@MainActor @Observable
+@MainActor @Perceptible
 final class ScreenGameController {
     private(set) var connected: GCController?
-    @ObservationIgnored private var held: ScreenHeldKeys?
-    @ObservationIgnored private var observers: [NSObjectProtocol] = []
+    @PerceptionIgnored private var held: ScreenHeldKeys?
+    @PerceptionIgnored private var observers: [NSObjectProtocol] = []
 
     func start(_ live: ScreenLiveModel) {
         stop()
@@ -311,7 +322,8 @@ final class ScreenGameController {
 struct ScreenGameControllerChip: View {
     let controller: ScreenGameController
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HStack(spacing: 8) {
             Image(systemName: "gamecontroller")
             if let c = controller.connected {
@@ -328,4 +340,7 @@ struct ScreenGameControllerChip: View {
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("screen.game.controller")
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

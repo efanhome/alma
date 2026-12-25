@@ -1,10 +1,11 @@
 #if DEBUG
 import SwiftUI
+import Perception
 
 /// Files with no pairing (ALMA_DEV_SCREEN=files): a fixed folder, for shots
 /// of picking several files. ALMA_DEV_FILES_SELECT=1 opens it with two picked.
 @MainActor
-@Observable
+@Perceptible
 final class DevFileSource: FileSource {
     /// ALMA_DEV_FILES_FIXTURE=<dir>: a workspace as a server sent it —
     /// `tree.json` (the `files` array, Windows paths and all) and
@@ -65,11 +66,13 @@ struct DevFilesSurface: View {
                 FilePreviewView(ws: source, path: file)
             } else {
                 FolderView(ws: source, folder: nil).navigationTitle("alma")
-                    .navigationDestination(for: WorkspaceRoute.self) { route in
-                        switch route {
-                        case .folder(let path): FolderView(ws: source, folder: path)
-                        case .file(let path): FilePreviewView(ws: source, path: path)
-                        default: EmptyView()
+                    .navigationDestination(for: WorkspaceRoute.self) {route in
+                        WithPerceptionTracking {
+                            switch route {
+                            case .folder(let path): FolderView(ws: source, folder: path)
+                            case .file(let path): FilePreviewView(ws: source, path: path)
+                            default: EmptyView()
+                            }
                         }
                     }
             }

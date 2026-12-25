@@ -5,6 +5,7 @@
 // humorce). Android does the same (UserCode.kt).
 
 import SwiftUI
+import Perception
 
 enum UserCode {
     struct Run: Equatable {
@@ -133,7 +134,8 @@ enum UserCode {
 struct UserCodeBlock: View {
     let code: String
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Text(verbatim: code)
             .font(.code)
             .fixedSize(horizontal: false, vertical: true)
@@ -142,4 +144,7 @@ struct UserCodeBlock: View {
             .background(Theme.Surface.inlineCode, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .citeMarkable { code }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

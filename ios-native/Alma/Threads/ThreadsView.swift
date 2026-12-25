@@ -2,6 +2,7 @@
 // and a quiet connection line under the title.
 
 import SwiftUI
+import Perception
 import UIKit
 
 enum ThreadsLayout: String, CaseIterable {
@@ -22,7 +23,11 @@ enum ThreadsLayout: String, CaseIterable {
 private struct ThreadPage: View {
     let model: ThreadModel
 
-    var body: some View { ChatView(model: model) }
+    @ViewBuilder
+    var _observedBody: some View { ChatView(model: model) }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 struct ThreadsView: View {
@@ -371,10 +376,10 @@ struct ThreadsView: View {
             phoneSearchFocused = false
             withAnimation(Motion.snappy) { searchShown = false }
         }
-        .onChange(of: phoneSearchFocused) { _, focused in
+        .onChangeCompat(of: phoneSearchFocused) { _, focused in
             if !focused, query.isEmpty { withAnimation(Motion.snappy) { searchShown = false } }
         }
-        .onChange(of: path.last) { _, _ in if phoneSearchFocused { phoneSearchFocused = false } }
+        .onChangeCompat(of: path.last) { _, _ in if phoneSearchFocused { phoneSearchFocused = false } }
     }
     private let refreshRoom: CGFloat = 36
 
@@ -1070,7 +1075,7 @@ struct ThreadsView: View {
                     }
                     .background { SplitViewFinder(column: listColumn) }
                     .navigationSplitViewColumnWidth(listWidth)
-                    .onChange(of: listWidth / max(width, 1), initial: true) { _, f in listColumn.apply(f) }
+                    .onChangeCompat(of: listWidth / max(width, 1), initial: true) { _, f in listColumn.apply(f) }
                     .onGeometryChange(for: BarRoom.self) { BarRoom($0.size.width) } action: { room in
                         // Folding the bar rebuilds the page: not under a
                         // moving finger, where it held the edge still for
@@ -1091,7 +1096,11 @@ struct ThreadsView: View {
                 PhoneSideTabs(nav: phoneTabs, alma: !herdrOnly, herdr: herdrShown, herdrUnknown: shownLive == nil, desktop: app.hasScreen(), screen: openTabDesktop) {
                     NavigationStack(path: $path) {
                         rootPage
-                            .navigationDestination(for: String.self) { id in page(id) }
+                            .navigationDestination(for: String.self) {id in
+            WithPerceptionTracking {
+                page(id)
+            }
+        }
                             // The chat list over her conversation comes in from
                             // the left, where its button is (Discord: 顺子).
                             .background(LeadingPush(firstIsLeading: { [personalHomeShown, path = $path] in
@@ -1103,7 +1112,7 @@ struct ThreadsView: View {
                     // stack, as a root page's own setting doesn't take. No
                     // bar for Alma alone: a server with no herdr either.
                     .toolbar(foot ? .visible : .hidden, for: .tabBar)
-                    .onChange(of: foot, initial: true) { [phoneTabs] _, now in
+                    .onChangeCompat(of: foot, initial: true) { [phoneTabs] _, now in
                         if phoneTabs.almaFoot != now { phoneTabs.almaFoot = now }
                     }
                 } herdrPage: {
@@ -1116,9 +1125,9 @@ struct ThreadsView: View {
         }
         .tint(Theme.accent)
         .overlay { paletteLayer }
-        .onChange(of: app.keyRequest) { _, r in if let r { keyCommand(r.command) } }
+        .onChangeCompat(of: app.keyRequest) { _, r in if let r { keyCommand(r.command) } }
         #if DEBUG
-        .onChange(of: app.devSideRequest) { _, s in
+        .onChangeCompat(of: app.devSideRequest) { _, s in
             guard let s else { return }
             app.devSideRequest = nil
             pickSide(s)
@@ -1129,11 +1138,11 @@ struct ThreadsView: View {
         // A notification or a menu opens its page while the list is showing.
         // On a Duo the list can be off screen (an opened-out Duo held
         // upright hides it), and its own watch for these isn't running.
-        .onChange(of: app.requestedThreadId) { _, _ in if (usesSplit && inAgents) || Self.folds || sidebarLike { openRequestedThread() } }
+        .onChangeCompat(of: app.requestedThreadId) { _, _ in if (usesSplit && inAgents) || Self.folds || sidebarLike { openRequestedThread() } }
         // A shortcut's page; on a cold launch the intent ran before this.
         .task { openPendingIntent() }
-        .onChange(of: app.pendingIntent) { _, _ in openPendingIntent() }
-        .onChange(of: app.composeLink) { _, _ in openComposeLink() }
+        .onChangeCompat(of: app.pendingIntent) { _, _ in openPendingIntent() }
+        .onChangeCompat(of: app.composeLink) { _, _ in openComposeLink() }
         // On a phone set to herdr only Alma's side, which watches for these
         // too, isn't there: its agents' notifications opened herdr's list and
         // no further (PM-423).
@@ -1184,10 +1193,10 @@ struct ThreadsView: View {
             }
             app.chatListOpen = path.first == PersonalRoute.threads
         }
-        .onChange(of: shownLive, initial: true) { _, now in
+        .onChangeCompat(of: shownLive, initial: true) { _, now in
             if let now, now != shownKept { shownKept = now }
         }
-        .onChange(of: path) { _, now in
+        .onChangeCompat(of: path) { _, now in
             app.chatListOpen = now.first == PersonalRoute.threads
             // Written only when it changes: each write tells every
             // @AppStorage in the app, and herdr's list (with a dozen of them)
@@ -1307,7 +1316,7 @@ struct ThreadsView: View {
                 // The list's own watch isn't running under home: a tapped
                 // notification (cold launch too) still lands on its chat.
                 .task { openRequestedThread() }
-                .onChange(of: app.requestedThreadId) { _, _ in openRequestedThread() }
+                .onChangeCompat(of: app.requestedThreadId) { _, _ in openRequestedThread() }
         } else {
             threadList
         }
@@ -1322,7 +1331,7 @@ struct ThreadsView: View {
                     if path.count > 1 {
                         page(path[1]).id(path[1])
                     } else {
-                        ContentUnavailableView {
+                        CompatContentUnavailableView {
                             Label {
                                 Text("No agent open")
                             } icon: {
@@ -1335,7 +1344,12 @@ struct ThreadsView: View {
                     }
                 }
                 .toolbar { duoLeading }
-                .navigationDestination(for: String.self) { page($0) }
+                .navigationDestination(for: String.self) { _pw0 in
+        WithPerceptionTracking {
+                page(_pw0)
+            
+        }
+    }
             }
         } else {
             NavigationStack(path: detailPath) {
@@ -1343,14 +1357,19 @@ struct ThreadsView: View {
                     if let first = path.first {
                         page(first).id(first)
                     } else {
-                        ContentUnavailableView("No chat open", systemImage: "bubble.left.and.text.bubble.right",
+                        CompatContentUnavailableView("No chat open", systemImage: "bubble.left.and.text.bubble.right",
                                                description: Text("Pick a chat, or start a new one."))
                             .background(Theme.Surface.background.ignoresSafeArea())
                     }
                 }
                 .toolbar { duoLeading }
                 .toolbar { emptyPageTools }
-                .navigationDestination(for: String.self) { page($0) }
+                .navigationDestination(for: String.self) { _pw0 in
+        WithPerceptionTracking {
+                page(_pw0)
+            
+        }
+    }
             }
             .computerCover(item: held($desktop, onPage: true)) { desktop in
                 ComputerSheet(live: desktop) { self.desktop = nil }
@@ -1536,7 +1555,11 @@ struct ThreadsView: View {
                 // sidebar glass behind it: paint the same sidebar tone as the
                 // chats list, or the column's black shows through.
                 .background { if Self.folds { Theme.Surface.grouped.ignoresSafeArea() } }
-                .navigationDestination(for: String.self) { _ in EmptyView() }
+                .navigationDestination(for: String.self) {_ in
+            WithPerceptionTracking {
+                EmptyView()
+            }
+        }
                 .toolbar {
                     if !duoTabs {
                         ToolbarItem(placement: .topBarLeading) {
@@ -1570,27 +1593,29 @@ struct ThreadsView: View {
     }
 
     private var almaListBody: some View {
-        ScrollViewReader { proxy in
-            Group {
-                if usesSplit {
-                    List(selection: selection) { rows }
-                } else {
-                    List { rows }
+        ScrollViewReader {proxy in
+            WithPerceptionTracking {
+                Group {
+                    if usesSplit {
+                        List(selection: selection) { rows }
+                    } else {
+                        List { rows }
+                    }
                 }
-            }
-            // Let go with the search field part way under: it settles.
-            .onScrollMovement { if !$0, sidebarLike { searchCollapse.settle() } }
-            // Back from a chat by its New Replies dots: the list opens at
-            // them, wherever it was left (Discord: Been, "不是回到对话列表的
-            // Replies 位置").
-            .onChange(of: app.revealRepliesTick) {
-                guard !needsYou.isEmpty || !newReplies.isEmpty else { return }
-                withAnimation(Motion.snappy) { proxy.scrollTo(Self.repliesAnchor, anchor: .top) }
+                // Let go with the search field part way under: it settles.
+                .onScrollMovement { if !$0, sidebarLike { searchCollapse.settle() } }
+                // Back from a chat by its New Replies dots: the list opens at
+                // them, wherever it was left (Discord: Been, "不是回到对话列表的
+                // Replies 位置").
+                .onChangeCompat(of: app.revealRepliesTick) {
+                    guard !needsYou.isEmpty || !newReplies.isEmpty else { return }
+                    withAnimation(Motion.snappy) { proxy.scrollTo(Self.repliesAnchor, anchor: .top) }
+                }
             }
         }
         .threadsListStyle(grouped: showsGroups, sidebar: split, trailingSafe: rail ? railInset : 0)
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.trailing } action: { railInset = $0 }
-        .onChange(of: searchInList, initial: true) { _, on in searchCollapse.makeRoom(on) }
+        .onChangeCompat(of: searchInList, initial: true) { _, on in searchCollapse.makeRoom(on) }
         // A plain list pads every row up to 44pt and centres it, which
         // gave each title line a different gap above and below; the
         // rows here size themselves.
@@ -1622,7 +1647,7 @@ struct ThreadsView: View {
             else if Self.folds { Theme.Surface.grouped.ignoresSafeArea() }
         }
         .animation(Motion.snappy, value: layout)
-        .onChange(of: layout) { _, new in
+        .onChangeCompat(of: layout) { _, new in
             if new == .projects {
                 projectsScroll.arm()
             } else {
@@ -1656,12 +1681,12 @@ struct ThreadsView: View {
             // A notification tapped before this list existed (cold launch).
             openRequestedThread()
         }
-        .onChange(of: app.requestedThreadId) { _, _ in openRequestedThread() }
+        .onChangeCompat(of: app.requestedThreadId) { _, _ in openRequestedThread() }
         .onDisappear { forgetRevealed() }
         .onAppear { if path.isEmpty || usesSplit { listUncovered() } }
         // On a phone an open page covers the list, whether or not the root
         // of the stack hears about it.
-        .onChange(of: path.isEmpty) { _, empty in
+        .onChangeCompat(of: path.isEmpty) { _, empty in
             if !empty, !usesSplit { forgetRevealed() } else if empty { listUncovered() }
         }
         .modifier(ListSearch(query: $query, openPage: path.last, on: !bottomBar && !sidebarLike, focusRequest: searchFocus,
@@ -1809,9 +1834,11 @@ struct ThreadsView: View {
         // …and a hidden bar takes the edge swipe back with it: keep it.
         .background { if headerInPage { EdgeSwipeBack().frame(width: 0, height: 0) } }
         .modifier(BottomBarSearch(on: bottomBar && !sidebarLike, query: $query, compose: composeMenu))
-        .confirmationDialog("Later", isPresented: Binding { snoozing != nil } set: { if !$0 { snoozing = nil } }, presenting: snoozing) { t in
-            ForEach(LaterChoice.all(from: .now), id: \.date) { choice in
-                Button(choice.title) { setLater(t, choice.date) }
+        .confirmationDialog("Later", isPresented: Binding { snoozing != nil } set: { if !$0 { snoozing = nil } }, presenting: snoozing) {t in
+            WithPerceptionTracking {
+                ForEach(LaterChoice.all(from: .now), id: \.date) { choice in
+                    Button(choice.title) { setLater(t, choice.date) }
+                }
             }
         }
         .overlay(alignment: .bottom) {
@@ -1926,31 +1953,49 @@ struct ThreadsView: View {
             .background(bandFill, ignoresSafeAreaEdges: split ? [] : rail ? [.top, .trailing] : headerInPage ? [.top] : [])
             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { listTop = $0 }
         }
-        .sheet(item: Binding(get: { app.pendingShare }, set: { if $0 == nil { app.pendingShare = nil } })) { p in
-            ShareTargetSheet(payload: p) { id in placeShare(p, in: id) }
+        .sheet(item: Binding(get: { app.pendingShare }, set: { if $0 == nil { app.pendingShare = nil } })) {p in
+            WithPerceptionTracking {
+                ShareTargetSheet(payload: p) { id in placeShare(p, in: id) }
+            }
         }
         .computerCover(item: held($desktop, onPage: false)) { desktop in
             ComputerSheet(live: desktop) { self.desktop = nil }
         }
-        .sheet(isPresented: $reordering) { ProjectOrderView() }
-        .sheet(isPresented: $managingBots) { BotsDirectorySheet() }
-        .alert(botsError ?? "", isPresented: Binding(get: { botsError != nil }, set: { if !$0 { botsError = nil } })) {
-            Button("OK", role: .cancel) {}
+        .sheet(isPresented: $reordering) {
+            WithPerceptionTracking {
+                ProjectOrderView()
+            }
         }
-        .sheet(item: $newRoom) { r in
-            // The new room opens, as the desktop's New room does.
-            CreateRoomSheet(preselect: r.botId) { tid in app.requestedThreadId = tid }
+        .sheet(isPresented: $managingBots) {
+            WithPerceptionTracking {
+                BotsDirectorySheet()
+            }
+        }
+        .alert(botsError ?? "", isPresented: Binding(get: { botsError != nil }, set: { if !$0 { botsError = nil } })) {
+            WithPerceptionTracking {
+                Button("OK", role: .cancel) {}
+            }
+        }
+        .sheet(item: $newRoom) {r in
+            WithPerceptionTracking {
+                // The new room opens, as the desktop's New room does.
+                CreateRoomSheet(preselect: r.botId) { tid in app.requestedThreadId = tid }
+            }
         }
         .addMacSheet(held($addingMac, onPage: false))
         .sheet(isPresented: $creatingProject) {
-            // The new project opens as a new chat in it, and shows in the list.
-            NewProjectSheet { ws in newChat(in: ws.id) }
+            WithPerceptionTracking {
+                // The new project opens as a new chat in it, and shows in the list.
+                NewProjectSheet { ws in newChat(in: ws.id) }
+            }
         }
-        .sheet(item: $foldersOf) { ws in
-            // A project on another host: its folders are typed, as the
-            // phone can only walk this computer's.
-            MoreFoldersSheet(title: ws.displayName, initial: ws.folders, browsable: ws.remoteHostId == nil) { paths in
-                try await app.setProjectFolders(ws.id, paths)
+        .sheet(item: $foldersOf) {ws in
+            WithPerceptionTracking {
+                // A project on another host: its folders are typed, as the
+                // phone can only walk this computer's.
+                MoreFoldersSheet(title: ws.displayName, initial: ws.folders, browsable: ws.remoteHostId == nil) { paths in
+                    try await app.setProjectFolders(ws.id, paths)
+                }
             }
         }
         .renameThreadSheet($rename)
@@ -2005,7 +2050,7 @@ struct ThreadsView: View {
             // Vacuously true guard: distinguish truly empty workspace ("No chats
             // yet") from an active scope/project filter hiding existing chats.
             let filteredEmpty = query.isEmpty && !app.threads.isEmpty
-            ContentUnavailableView(
+            CompatContentUnavailableView(
                 !query.isEmpty ? "No results" : filteredEmpty ? "No chats here" : "No chats yet",
                 systemImage: !query.isEmpty ? "magnifyingglass" : filteredEmpty ? "line.3.horizontal.decrease.circle" : "bubble.left.and.text.bubble.right",
                 description: Text(!query.isEmpty ? "Try another search." : filteredEmpty ? "Clear or switch the filter to see other chats." : "Start one below.")
@@ -2222,7 +2267,7 @@ struct ThreadsView: View {
                     Image(systemName: on ? "checkmark.circle.fill" : "circle")
                         .font(.title3)
                         .foregroundStyle(on ? Theme.accent : Theme.Text.tertiary)
-                        .contentTransition(.symbolEffect(.replace))
+                        .compatSymbolReplaceTransition()
                     label()
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -2969,12 +3014,12 @@ extension ThreadsView {
                 Text(ws.displayName)
             }
             // Several projects ticked in one go: the menu stays (Discord: jym).
-            .menuActionDismissBehavior(.disabled)
+            .compatMenuActionDismissDisabled()
         }
         Toggle(isOn: Binding(get: { scope.contains(ThreadGrouping.uncategorized) }, set: { _ in toggleProjectScope(ThreadGrouping.uncategorized) })) {
             Text("No project")
         }
-        .menuActionDismissBehavior(.disabled)
+        .compatMenuActionDismissDisabled()
     }
 
     /// The filter and the order, beside or inside the layout tabs.
@@ -3045,19 +3090,21 @@ extension ThreadsView {
     /// The Mac's workspaces, All first, in a strip that scrolls sideways:
     /// a tap keeps the list to that workspace's projects.
     private var spaceStrip: some View {
-        ScrollViewReader { proxy in
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 18) {
-                    spaceTab(id: "", title: String(localized: "All"))
-                    ForEach(app.settings.spaces) { sp in
-                        spaceTab(id: sp.id, title: sp.name.isEmpty ? String(localized: "Workspace") : sp.name)
+        ScrollViewReader {proxy in
+            WithPerceptionTracking {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 18) {
+                        spaceTab(id: "", title: String(localized: "All"))
+                        ForEach(app.settings.spaces) { sp in
+                            spaceTab(id: sp.id, title: sp.name.isEmpty ? String(localized: "Workspace") : sp.name)
+                        }
                     }
+                    .padding(.horizontal, Theme.Spacing.gutter)
                 }
-                .padding(.horizontal, Theme.Spacing.gutter)
+                .compatScrollClipDisabled()
+                .onAppear { if currentSpace != nil { proxy.scrollTo(spaceRaw, anchor: .center) } }
+                .onChangeCompat(of: spaceRaw) { _, id in withAnimation(Motion.snappy) { proxy.scrollTo(id, anchor: .center) } }
             }
-            .scrollClipDisabled()
-            .onAppear { if currentSpace != nil { proxy.scrollTo(spaceRaw, anchor: .center) } }
-            .onChange(of: spaceRaw) { _, id in withAnimation(Motion.snappy) { proxy.scrollTo(id, anchor: .center) } }
         }
         .frame(height: 30)
         .padding(.bottom, 6)
@@ -3251,7 +3298,6 @@ extension ThreadsView {
     /// A Duo opened out (flat or half open): the list beside the page.
     private func duoSidebar(_ inCard: Bool) -> Bool { Self.folds && split && !inCard }
 
-
     private func rowBackground(id: String, inCard: Bool, highlightCardWhenPicked: Bool, picked: Bool? = nil) -> ThreadListRowBackground? {
         if !inCard && !duoSidebar(inCard) && split {
             return nil
@@ -3275,7 +3321,8 @@ private struct LeadFoldToggle: View {
     let folded: Bool
     let action: () -> Void
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Button {
             Haptics.selection()
             action()
@@ -3297,6 +3344,9 @@ private struct LeadFoldToggle: View {
         .accessibilityLabel(folded ? Text("Show its threads") : Text("Hide its threads"))
         .accessibilityIdentifier("threads.leadFold")
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// What a chat's row shows that is not read from the model (`ThreadsView.row`).
@@ -3332,7 +3382,11 @@ private struct ThreadListCell<Content: View>: View, Equatable {
 
     nonisolated static func == (a: Self, b: Self) -> Bool { a.key == b.key }
 
-    var body: some View { content() }
+    @ViewBuilder
+    var _observedBody: some View { content() }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 private struct ThreadListRowBackground: View {
@@ -3341,7 +3395,8 @@ private struct ThreadListRowBackground: View {
     let duoSidebar: Bool
     let duoPicked: Bool
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         if inCard {
             cardPicked ? Theme.Palette.pillHover : Theme.Surface.card
         } else if duoSidebar {
@@ -3354,6 +3409,9 @@ private struct ThreadListRowBackground: View {
             Color.clear
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 private extension View {
@@ -3376,14 +3434,14 @@ private extension View {
             // The sidebar style's own margins put the rows a gutter inside
             // the search field and the layout switch; a thin one is left
             // for the picked row's highlight.
-            listStyle(.sidebar).contentMargins(.horizontal, ThreadsView.sidebarMargin, for: .scrollContent)
+            listStyle(.sidebar).compatContentMargins(.horizontal, ThreadsView.sidebarMargin)
         } else if grouped {
-            listStyle(.insetGrouped).listSectionSpacing(GroupHeader.cardGap)
+            listStyle(.insetGrouped).compatListSectionSpacingPoints(GroupHeader.cardGap)
                 // The grouped style's own top inset would leave a header's
                 // worth of empty band under the layout switch. The same gap
                 // as Recents gives its first card: at 6 to its 10, the card
                 // on top moved up and down with every switch of the layout.
-                .contentMargins(.top, ThreadsView.firstCardGap, for: .scrollContent)
+                .compatContentMargins(.top, ThreadsView.firstCardGap)
                 // …and its own side margins (20 on most phones) put the
                 // cards inside Recents' (the gutter): switching the layout
                 // moved every card sideways (Discord: yetone, "太可怕了").
@@ -3392,10 +3450,10 @@ private extension View {
                 // and came out cut off flat at its edge, their rows' lines
                 // running into it (Discord: yetone, "被裁了"). There the
                 // right margin takes the rail in.
-                .contentMargins(.leading, Theme.Spacing.gutter, for: .scrollContent)
-                .contentMargins(.trailing, Theme.Spacing.gutter + trailingSafe, for: .scrollContent)
+                .compatContentMargins(.leading, Theme.Spacing.gutter)
+                .compatContentMargins(.trailing, Theme.Spacing.gutter + trailingSafe)
         } else {
-            listStyle(.plain).listSectionSpacing(0)
+            listStyle(.plain).compatListSectionSpacingPoints(0)
         }
     }
 }
@@ -3415,7 +3473,8 @@ struct GroupHeader: View {
     /// Between one card and the next.
     static let cardGap: CGFloat = 12
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HStack(spacing: GroupHeader.iconSpacing) {
             Image(systemName: symbol)
                 .font(.body)
@@ -3445,6 +3504,9 @@ struct GroupHeader: View {
         .contentShape(Rectangle())
         .textCase(nil)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 struct ThreadRow: View {
@@ -3469,7 +3531,8 @@ struct ThreadRow: View {
     private var hasDraft: Bool { drafts && ComposerDrafts.hasDraft(thread.id, mac: MacScope.current) }
     private var hasSecondaryLine: Bool { project != nil || waiting != nil || hasDraft }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(alignment: .center, spacing: 8) {
                 HStack(spacing: 5) {
@@ -3551,10 +3614,14 @@ struct ThreadRow: View {
         .opacity(laterUntil == nil ? 1 : 0.55)
         .padding(.vertical, 1)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 struct ThreadRowSkeleton: View {
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(alignment: .leading, spacing: 8) {
             RoundedRectangle(cornerRadius: 4).fill(Theme.Surface.code).frame(width: 200, height: 14)
             RoundedRectangle(cornerRadius: 4).fill(Theme.Surface.code).frame(width: 90, height: 11)
@@ -3562,12 +3629,19 @@ struct ThreadRowSkeleton: View {
         .padding(.vertical, 6)
         .redacted(reason: .placeholder)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 struct GeneratingDot: View {
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         BreathingDot(color: Theme.accent, size: 7, breathing: true)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 extension ThreadsView {
@@ -3595,7 +3669,8 @@ private struct ColumnResizeHandle: View {
     /// taken touch never reaches `onEnded`.
     @GestureState private var held = false
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let dragging = start != nil
         Color.clear
             .frame(width: 14)
@@ -3623,7 +3698,7 @@ private struct ColumnResizeHandle: View {
                     }
                     .onEnded { _ in finish() }
             )
-            .onChange(of: held) { _, down in if !down { finish() } }
+            .onChangeCompat(of: held) { _, down in if !down { finish() } }
             .onTapGesture(count: 2) {
                 Haptics.selection()
                 commit(0)
@@ -3631,6 +3706,8 @@ private struct ColumnResizeHandle: View {
             .accessibilityLabel("Resize list")
             .accessibilityHint("Drag sideways to resize; double-tap for the standard width.")
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func finish() {
         guard start != nil else { return }
@@ -3680,12 +3757,12 @@ final class SplitColumnWidth {
     }
 }
 
-@Observable
+@Perceptible
 final class ColumnHold {
     /// The page's leading inset, kept while a finger moves the list's edge.
     var inset: CGFloat?
     /// The page's leading inset as it is now: where a hold starts from.
-    @ObservationIgnored var leading: CGFloat = 0
+    @PerceptionIgnored var leading: CGFloat = 0
 }
 
 /// The page beside the list. The split lays it out across the whole
@@ -3701,14 +3778,18 @@ private struct HeldDetail<Content: View>: View {
     let hold: ColumnHold
     @ViewBuilder let content: Content
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let inset = hold.inset
         content
-            .safeAreaPadding(.leading, inset ?? 0)
+            .compatSafeAreaPadding(.leading, inset ?? 0)
             .ignoresSafeArea(.container, edges: inset == nil ? [] : .leading)
             .background(Theme.Surface.background.ignoresSafeArea())
             .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.leading } action: { hold.leading = $0 }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// Hands the split view the list sits in to `column`, once in a window.
@@ -3764,9 +3845,13 @@ struct ListSearch: ViewModifier {
     /// Under the field: BottomLine's, which the composer beside it keeps too.
     private var gap: CGFloat { BottomLine.gap(homeInset: bottomSafe, keyboard: keyboard) }
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         if on { applied(content) } else { content }
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
 
     private func applied(_ content: Content) -> some View {
         content
@@ -3778,8 +3863,8 @@ struct ListSearch: ViewModifier {
             // by a tap gesture on the list: a recognized tap there cancels
             // the touch the list's own row selection waits for, and tapping a
             // chat opened nothing.
-            .onChange(of: openPage) { _, _ in if focused { focused = false } }
-            .onChange(of: focusRequest) { _, _ in focused = true }
+            .onChangeCompat(of: openPage) { _, _ in if focused { focused = false } }
+            .onChangeCompat(of: focusRequest) { _, _ in focused = true }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 HStack(spacing: 10) {
                     field
@@ -3816,7 +3901,7 @@ struct ListSearch: ViewModifier {
             // padding. So a keyboard lifting the page lifts both from one
             // edge and they stay level, and the field's lowest points stay
             // in the safe area, where iOS 26.1+ still hands them taps.
-            .safeAreaPadding(.bottom, gap < 0 ? max(0, bottomSafe + gap) : 0)
+            .compatSafeAreaPadding(.bottom, gap < 0 ? max(0, bottomSafe + gap) : 0)
             .ignoresSafeArea(.container, edges: gap < 0 ? .bottom : [])
             // The list's own geometry says nothing of the band (it scrolls
             // under it): the window tells.
@@ -3833,9 +3918,8 @@ struct ListSearch: ViewModifier {
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
                 .onSubmit { focused = false }
-                .onKeyPress(.escape) {
+                .compatEscapeKey {
                     focused = false
-                    return .handled
                 }
             if !query.isEmpty {
                 Button {
@@ -3862,7 +3946,8 @@ private struct BottomBarSearch<Compose: View>: ViewModifier {
     @Binding var query: String
     let compose: Compose
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         if on, #available(iOS 26.0, *) {
             content
                 .searchable(text: $query, prompt: Text("Search"))
@@ -3875,6 +3960,10 @@ private struct BottomBarSearch<Compose: View>: ViewModifier {
             content
         }
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
 }
 
 /// Isolated leaf view for the herdr blocked badge so `ThreadsView.body` does
@@ -3882,11 +3971,15 @@ private struct BottomBarSearch<Compose: View>: ViewModifier {
 private struct HerdrBlockedDot: View {
     @AppEnvironment private var app
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         if app.anyAgentBlocked {
             Circle().fill(Theme.Status.waiting).frame(width: 7, height: 7).offset(x: 3, y: -2)
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// Where a bar at the foot of the window ends: the sidebar's search field
@@ -3951,9 +4044,14 @@ enum BottomLine {
 struct KeyboardDocked: ViewModifier {
     @Binding var docked: Bool
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         content.background { KeyboardDockProbe(docked: $docked).frame(width: 0, height: 0) }
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
 }
 
 private struct KeyboardDockProbe: UIViewRepresentable {
@@ -4142,7 +4240,8 @@ struct PersonalEntryRow: View {
 
     private var working: Bool { workingOverride || (model?.isGenerating ?? thread?.isGenerating ?? false) }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HStack(spacing: 12) {
             MascotBadge(model: model, size: 40, keepsPage: true)
                 .allowsHitTesting(false)
@@ -4173,6 +4272,9 @@ struct PersonalEntryRow: View {
         .contentShape(Rectangle())
         .accessibilityAddTraits(picked ? .isSelected : [])
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// Chats put off until later, as kept in the phone's defaults.
@@ -4190,7 +4292,6 @@ enum ThreadLater {
         later.sorted { $0.key < $1.key }.map { "\($0.key)\t\(Int($0.value.timeIntervalSince1970))" }.joined(separator: "\n")
     }
 }
-
 
 /// The edge swipe back on a page that hides its navigation bar: UIKit's own
 /// edge recognizer never even gets the touch while the bar is hidden.
@@ -4365,7 +4466,7 @@ final class ListScrollMemory {
 }
 
 /// The side switch's drag, as `SidePager` reads it.
-@Observable
+@Perceptible
 @MainActor
 final class SideDrag {
     var progress: CGFloat?
@@ -4383,7 +4484,11 @@ private struct Stable<Content: View>: View, Equatable {
     @ViewBuilder let content: () -> Content
 
     nonisolated static func == (a: Self, b: Self) -> Bool { a.key == b.key }
-    var body: some View { content() }
+    @ViewBuilder
+    var _observedBody: some View { content() }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 private struct DuoSidePager<Alma: View, Herdr: View>: View {
@@ -4394,13 +4499,17 @@ private struct DuoSidePager<Alma: View, Herdr: View>: View {
     @State private var drag = SideDrag()
     @State private var shown: SidebarSide?
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let at = shown ?? side
         SidePager(drag: drag, side: at, herdrShown: herdrShown || at == .herdr) { alma } herdr: { herdr }
-            .onChange(of: side) { _, now in
+            .onChangeCompat(of: side) { _, now in
                 withAnimation(Motion.snappy) { shown = now }
             }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// A clip at the left and right edges only, free above and below, and
@@ -4425,39 +4534,41 @@ private struct SidePager<Alma: View, Herdr: View>: View {
     @ViewBuilder let herdr: Herdr
 
     var body: some View {
-        GeometryReader { geo in
-            // Beside a Duo's rail each page's bar stands its buttons down
-            // the rail, right of the page: the clip takes the rail in, and
-            // a page off to the side goes a rail further, so neither its
-            // rows nor its buttons show. Clipped at the page's edge, the
-            // rail stood empty, every button cut away (Discord: yetone,
-            // "右边这个侧边栏所有的功能按钮都看不到了").
-            let rail = geo.safeAreaInsets.trailing
-            let w = max(geo.size.width, 1)
-            let step = w + rail
-            let dragging = drag.progress != nil
-            let p = drag.progress ?? (side == .herdr ? 1 : 0)
-            ZStack {
-                alma
-                    .offset(x: -p * step)
-                    .opacity(1 - p * 0.12)
-                    .allowsHitTesting(side == .alma && !dragging)
-                    .accessibilityHidden(side != .alma)
-                if herdrShown {
-                    herdr
-                        .offset(x: (1 - p) * step)
-                        .opacity(p <= 0.001 ? 0 : 0.88 + 0.12 * p)
-                        .allowsHitTesting(side == .herdr && !dragging)
-                        .accessibilityHidden(side != .herdr)
+        GeometryReader {geo in
+            WithPerceptionTracking {
+                // Beside a Duo's rail each page's bar stands its buttons down
+                // the rail, right of the page: the clip takes the rail in, and
+                // a page off to the side goes a rail further, so neither its
+                // rows nor its buttons show. Clipped at the page's edge, the
+                // rail stood empty, every button cut away (Discord: yetone,
+                // "右边这个侧边栏所有的功能按钮都看不到了").
+                let rail = geo.safeAreaInsets.trailing
+                let w = max(geo.size.width, 1)
+                let step = w + rail
+                let dragging = drag.progress != nil
+                let p = drag.progress ?? (side == .herdr ? 1 : 0)
+                ZStack {
+                    alma
+                        .offset(x: -p * step)
+                        .opacity(1 - p * 0.12)
+                        .allowsHitTesting(side == .alma && !dragging)
+                        .accessibilityHidden(side != .alma)
+                    if herdrShown {
+                        herdr
+                            .offset(x: (1 - p) * step)
+                            .opacity(p <= 0.001 ? 0 : 0.88 + 0.12 * p)
+                            .allowsHitTesting(side == .herdr && !dragging)
+                            .accessibilityHidden(side != .herdr)
+                    }
                 }
+                // Side to side only: the page off to one side stays hidden,
+                // while what a list sinks into the home indicator's band (herdr's
+                // search field on a Duo, ListSearch) is drawn whole. A plain
+                // clip ended at the safe area and cut the field's lower third
+                // off (Discord: yetone, "这里被裁切了").
+                .clipShape(SideClip(trailing: rail))
+                .animation(dragging ? nil : Motion.snappy, value: side)
             }
-            // Side to side only: the page off to one side stays hidden,
-            // while what a list sinks into the home indicator's band (herdr's
-            // search field on a Duo, ListSearch) is drawn whole. A plain
-            // clip ended at the safe area and cut the field's lower third
-            // off (Discord: yetone, "这里被裁切了").
-            .clipShape(SideClip(trailing: rail))
-            .animation(dragging ? nil : Motion.snappy, value: side)
         }
     }
 }
@@ -4469,7 +4580,8 @@ private struct SidePager<Alma: View, Herdr: View>: View {
 private struct ThreadCacheWarmer: View {
     @AppEnvironment private var app
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let threads = app.threads
         var seen = Set<String>()
         let ids = (Array(threads.lazy.filter { $0.sidebarPinSlot != nil }.prefix(4)) + threads.prefix(8))
@@ -4480,4 +4592,7 @@ private struct ThreadCacheWarmer: View {
             app.threadCache?.prewarm(ids)
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

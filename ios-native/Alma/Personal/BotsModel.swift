@@ -3,10 +3,10 @@
 // `thread_generating`).
 
 import Foundation
-import Observation
+import Perception
 
 @MainActor
-@Observable
+@Perceptible
 final class BotsModel {
     private(set) var bots: [BotProfile] = []
     private(set) var templates: [BotTemplate] = []
@@ -187,7 +187,7 @@ final class BotsModel {
 /// One bot's routines and memory, for its page. A Mac whose Alma predates
 /// them answers 404, and the page leaves those sections out.
 @MainActor
-@Observable
+@Perceptible
 final class BotPageModel {
     let botId: String
     /// The default bot's "Text you first" is the personal agent's rule.

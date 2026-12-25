@@ -4,6 +4,7 @@
 // (Discord: ajian).
 
 import SwiftUI
+import Perception
 
 enum BackgroundModel: String, Sendable {
     /// Titles, memory and the other background tasks (desktop Settings →
@@ -59,7 +60,8 @@ struct BackgroundModelPicker: View {
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let offered = BackgroundModel.offered(app.models)
         let shared = ModelPickerView.sharedNames(offered)
         let current = app.settings.backgroundModel(kind)
@@ -88,7 +90,7 @@ struct BackgroundModelPicker: View {
             }
         }
         .overlay {
-            if groups.isEmpty, !query.isEmpty { ContentUnavailableView.search(text: query) }
+            if groups.isEmpty, !query.isEmpty { CompatContentUnavailableView.search(text: query) }
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
@@ -102,6 +104,8 @@ struct BackgroundModelPicker: View {
             await app.refreshSettings()
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     /// The model that works while none is set here, where the computer says
     /// (GET /api/translate/live/model follows the same order).
@@ -151,7 +155,8 @@ struct BackgroundModelRow: View {
     let kind: BackgroundModel
     @AppEnvironment private var app
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         NavigationLink {
             BackgroundModelPicker(kind: kind)
         } label: {
@@ -163,4 +168,7 @@ struct BackgroundModelRow: View {
         }
         .accessibilityIdentifier("settings.model.\(kind.rawValue)")
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

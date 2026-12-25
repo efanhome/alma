@@ -5,6 +5,7 @@
 // stop; this page only shows that and sends the person's edits.
 
 import SwiftUI
+import Perception
 
 struct BoardsView: View {
     @AppEnvironment private var app
@@ -77,35 +78,56 @@ struct BoardsView: View {
                 store.changed(boardId: nil, api: app.boardsAPI, computer: computer)
             }
         }
-        .onChange(of: shownID) { _, id in Task { await store.open(id, api: app.boardsAPI) } }
+        .onChangeCompat(of: shownID) { _, id in Task { await store.open(id, api: app.boardsAPI) } }
         .sheet(isPresented: $adding) {
-            if let board { BoardCardSheet(board: board) { if !wide { column = .todo } } }
+            WithPerceptionTracking {
+                if let board { BoardCardSheet(board: board) { if !wide { column = .todo } } }
+            }
         }
-        .sheet(isPresented: $creatingBoard) {
-            BoardSettingsSheet(board: nil) { openID = $0 }
+        .sheet(isPresented: $creatingBoard) { _pw0 in
+        WithPerceptionTracking {
+                BoardSettingsSheet(board: nil) { openID = _pw0 }
+            
         }
+    }
         .sheet(isPresented: $editingBoard) {
-            if let board { BoardSettingsSheet(board: board) { _ in } }
+            WithPerceptionTracking {
+                if let board { BoardSettingsSheet(board: board) { _ in } }
+            }
         }
         .sheet(item: $detail, onDismiss: {
             // The card's chat opens once its sheet is gone, over this page.
             if let pane = pendingChat { pendingChat = nil; openChat(pane) }
-        }) { ref in BoardCardDetail(cardID: ref.id) { pendingChat = $0 } }
-        .confirmationDialog("Move to", isPresented: Binding { moving != nil } set: { if !$0 { moving = nil } }, titleVisibility: .visible, presenting: moving) { card in
-            ForEach(BoardColumn.allCases.filter { $0 != card.column }) { c in
-                Button(c.title) { move(card.id, c, nil) }
+        }) {ref in
+            WithPerceptionTracking {
+                BoardCardDetail(cardID: ref.id) { pendingChat = $0 }
             }
         }
-        .alert("Delete this card?", isPresented: Binding { deleting != nil } set: { if !$0 { deleting = nil } }, presenting: deleting) { card in
-            Button("Delete", role: .destructive) { delete(card) }
-            Button("Cancel", role: .cancel) {}
-        } message: { card in
-            Text(card.chat == nil ? String(localized: "“\(card.title)” is removed from the board.") : String(localized: "“\(card.title)” is removed from the board. Its chat stays open."))
+        .confirmationDialog("Move to", isPresented: Binding { moving != nil } set: { if !$0 { moving = nil } }, titleVisibility: .visible, presenting: moving) {card in
+            WithPerceptionTracking {
+                ForEach(BoardColumn.allCases.filter { $0 != card.column }) { c in
+                    Button(c.title) { move(card.id, c, nil) }
+                }
+            }
         }
-        .alert(problem?.title ?? "", isPresented: Binding { problem != nil } set: { if !$0 { problem = nil } }, presenting: problem) { _ in
-            Button("OK", role: .cancel) {}
-        } message: { p in
-            Text(p.message)
+        .alert("Delete this card?", isPresented: Binding { deleting != nil } set: { if !$0 { deleting = nil } }, presenting: deleting) {card in
+            WithPerceptionTracking {
+                Button("Delete", role: .destructive) { delete(card) }
+                Button("Cancel", role: .cancel) {}
+            }
+        }message: {card in
+            WithPerceptionTracking {
+                Text(card.chat == nil ? String(localized: "“\(card.title)” is removed from the board.") : String(localized: "“\(card.title)” is removed from the board. Its chat stays open."))
+            }
+        }
+        .alert(problem?.title ?? "", isPresented: Binding { problem != nil } set: { if !$0 { problem = nil } }, presenting: problem) {_ in
+            WithPerceptionTracking {
+                Button("OK", role: .cancel) {}
+            }
+        }message: {p in
+            WithPerceptionTracking {
+                Text(p.message)
+            }
         }
     }
 
@@ -136,7 +158,7 @@ struct BoardsView: View {
         .refreshable { await reload() }
         .overlay {
             if store.board != nil, store.loadError == nil, cards.isEmpty, !store.cards.isEmpty || store.board?.counts[column] == 0 {
-                ContentUnavailableView {
+                CompatContentUnavailableView {
                     Label(String(localized: "Nothing in \(column.title)"), systemImage: column.systemImage)
                 } actions: {
                     if column == .todo { Button("Add Card") { adding = true }.buttonStyle(.bordered) }
@@ -220,10 +242,10 @@ struct BoardsView: View {
     @ViewBuilder
     private var emptyState: some View {
         if store.available == false {
-            ContentUnavailableView("Boards need a newer Alma", systemImage: "rectangle.split.3x1",
+            CompatContentUnavailableView("Boards need a newer Alma", systemImage: "rectangle.split.3x1",
                                    description: Text("Update Alma on your computer to use boards."))
         } else if store.listLoaded, store.boards.isEmpty {
-            ContentUnavailableView {
+            CompatContentUnavailableView {
                 Label("No boards", systemImage: "rectangle.split.3x1")
             } description: {
                 Text("Write coding tasks as cards; each one runs in its own chat.")
@@ -231,7 +253,7 @@ struct BoardsView: View {
                 Button("New Board") { creatingBoard = true }.buttonStyle(.borderedProminent).foregroundStyle(Theme.Palette.primaryForeground)
             }
         } else if let error = store.loadError, store.cards.isEmpty {
-            ContentUnavailableView {
+            CompatContentUnavailableView {
                 Label("Couldn't load the board", systemImage: "exclamationmark.triangle")
             } description: {
                 Text(error)
@@ -362,7 +384,6 @@ private struct Problem: Identifiable {
     var id: String { title + message }
 }
 
-
 // MARK: - Column bar (phone)
 
 /// The four columns as the agents page's workspace chips: glass, the one
@@ -373,19 +394,21 @@ struct BoardColumnBar: View {
 
     var body: some View {
         // Four chips are wider than a phone: the chosen one scrolls into view.
-        ScrollViewReader { reader in
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(BoardColumn.allCases) { c in chip(c).id(c) }
+        ScrollViewReader {reader in
+            WithPerceptionTracking {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(BoardColumn.allCases) { c in chip(c).id(c) }
+                    }
+                    .padding(.horizontal, Theme.Spacing.gutter)
+                    .padding(.vertical, 2)
                 }
-                .padding(.horizontal, Theme.Spacing.gutter)
-                .padding(.vertical, 2)
-            }
-            .noScrollEdges()
-            .scrollClipDisabled()
-            .onAppear { reader.scrollTo(selected) }
-            .onChange(of: selected) { _, c in
-                withAnimation(Motion.snappy) { reader.scrollTo(c) }
+                .noScrollEdges()
+                .compatScrollClipDisabled()
+                .onAppear { reader.scrollTo(selected) }
+                .onChangeCompat(of: selected) { _, c in
+                    withAnimation(Motion.snappy) { reader.scrollTo(c) }
+                }
             }
         }
     }
@@ -434,7 +457,8 @@ private struct BoardColumnsView<CardMenu: View>: View {
     private static var spacing: CGFloat { 12 }
     private static var minColumn: CGFloat { 240 }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let pad = Theme.Spacing.gutter
         let fit = (width - pad * 2 - Self.spacing * 3) / 4
         let column = max(Self.minColumn, fit)
@@ -451,6 +475,8 @@ private struct BoardColumnsView<CardMenu: View>: View {
         .scrollDisabled(fit >= Self.minColumn)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func stack(_ c: BoardColumn) -> some View {
         let cards = store.cards(in: c)
@@ -472,16 +498,19 @@ private struct BoardColumnsView<CardMenu: View>: View {
             .padding(.horizontal, 6)
             .frame(height: 28)
             ScrollView(.vertical, showsIndicators: false) {
-                LazyVStack(spacing: 8) {
-                    ForEach(cards) { card in
-                        tile(card, in: c, others: cards.filter { $0.id != card.id })
-                    }
-                }
+                LazyVStack(spacing: 8) { _pw0 in
+        WithPerceptionTracking {
+                        ForEach(cards) { card in
+                            tile(card, in: c, others: cards.filter { _pw0.id != card.id })
+                        }
+                    
+        }
+    }
                 .padding(.bottom, 40)
                 .frame(maxWidth: .infinity, minHeight: 120, alignment: .top)
             }
             .scrollDisabled(false)
-            .scrollClipDisabled()
+            .compatScrollClipDisabled()
         }
         .padding(6)
         .frame(maxHeight: .infinity, alignment: .top)
@@ -535,7 +564,8 @@ private struct BoardColumnsView<CardMenu: View>: View {
 struct BoardCardRow: View {
     let card: BoardCard
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(alignment: .leading, spacing: 5) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(card.title.isEmpty ? String(localized: "Untitled") : card.title)
@@ -589,6 +619,9 @@ struct BoardCardRow: View {
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// Why the board's issues couldn't sync (the CLI missing or logged out):
@@ -596,7 +629,8 @@ struct BoardCardRow: View {
 struct BoardIssuesErrorLine: View {
     let message: String
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HStack(alignment: .firstTextBaseline, spacing: 5) {
             Image(systemName: "exclamationmark.circle").imageScale(.small)
             Text(message)
@@ -607,6 +641,9 @@ struct BoardIssuesErrorLine: View {
         .lineLimit(2)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// What a card's chat is doing, and its turn's title: one quiet line.
@@ -617,7 +654,8 @@ struct BoardChatLine: View {
     var detailed = true
     var font: Font = .footnote
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let state = card.chatState
         if state != .none, let label = state.label {
             HStack(spacing: 6) {
@@ -629,6 +667,8 @@ struct BoardChatLine: View {
             .foregroundStyle(Theme.Text.secondary)
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     /// The turn's title says more than "Working"; the state says it for a stop.
     private func detail(_ state: BoardChatState) -> String? {
@@ -649,7 +689,8 @@ struct BoardChatLine: View {
 
 /// The card's chat waits on you: said loudly, it is the one thing to do.
 struct NeedsYouBadge: View {
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Text("Needs You")
             .font(.caption.weight(.semibold))
             .foregroundStyle(.white)
@@ -658,4 +699,7 @@ struct NeedsYouBadge: View {
             .background(Theme.Status.waiting, in: Capsule())
             .fixedSize()
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

@@ -4,6 +4,7 @@
 // custom emoji or glyph inside a restrained monochrome circle.
 
 import SwiftUI
+import Perception
 
 enum BotAvatarShape: String, CaseIterable, Identifiable, Sendable {
     case orb, squircle, pebble, pill, bean, dome, egg, drop, cloud, hex, diamond, shield
@@ -281,7 +282,8 @@ private struct BotFaceCanvas: View {
     let size: CGFloat
     let dark: Bool
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Canvas { ctx, sz in
             let side = min(sz.width, sz.height)
             let s = side / 32.0
@@ -306,6 +308,9 @@ private struct BotFaceCanvas: View {
         }
         .frame(width: size, height: size)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 struct BotAvatarCircle: View {
@@ -321,7 +326,8 @@ struct BotAvatarCircle: View {
 
     @Environment(\.colorScheme) private var scheme
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let spec = BotAvatarSpec.resolve(avatar: avatar, seed: fallback)
         if !spec.isFace {
             Text(spec.custom)
@@ -337,6 +343,9 @@ struct BotAvatarCircle: View {
                         mood: mood ?? (speaking ? .thinking : .idle))
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 struct BotAvatarPickerView: View {
@@ -384,7 +393,7 @@ struct BotAvatarPickerView: View {
                         Text("Emoji").tag(true)
                     }
                     .pickerStyle(.segmented)
-                    .onChange(of: emojiMode) { _, isEmoji in
+                    .onChangeCompat(of: emojiMode) { _, isEmoji in
                         guard initialized else { return }
                         Haptics.selection()
                         if isEmoji {
@@ -420,27 +429,29 @@ struct BotAvatarPickerView: View {
                         .font(.caption2.weight(.medium))
                         .foregroundStyle(.secondary)
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 6), spacing: 6) {
-                        ForEach(BotAvatarShape.allCases) { sh in
-                            let selected = spec.isFace && spec.shape == sh
-                            Button {
-                                Haptics.selection()
-                                lastShape = sh
-                                avatar = "f:\(sh.rawValue):\(lastExpr.rawValue)"
-                            } label: {
-                                BotFaceCanvas(shape: sh, expr: lastExpr, blink: false, colorHex: activeColorHex, size: 24, dark: scheme == .dark)
-                                    .frame(maxWidth: .infinity)
-                                    .frame(height: 36)
-                                    .background(
-                                        selected ? Color.primary.opacity(0.08) : Color.clear,
-                                        in: RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                    )
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                            .strokeBorder(selected ? Color.primary.opacity(0.6) : Theme.Surface.separator, lineWidth: selected ? 1.25 : 0.75)
-                                    )
+                        WithPerceptionTracking {
+                            ForEach(BotAvatarShape.allCases) { sh in
+                                let selected = spec.isFace && spec.shape == sh
+                                Button {
+                                    Haptics.selection()
+                                    lastShape = sh
+                                    avatar = "f:\(sh.rawValue):\(lastExpr.rawValue)"
+                                } label: {
+                                    BotFaceCanvas(shape: sh, expr: lastExpr, blink: false, colorHex: activeColorHex, size: 24, dark: scheme == .dark)
+                                        .frame(maxWidth: .infinity)
+                                        .frame(height: 36)
+                                        .background(
+                                            selected ? Color.primary.opacity(0.08) : Color.clear,
+                                            in: RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                        )
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                                .strokeBorder(selected ? Color.primary.opacity(0.6) : Theme.Surface.separator, lineWidth: selected ? 1.25 : 0.75)
+                                        )
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(sh.labelKey)
                             }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(sh.labelKey)
                         }
                     }
                 }
@@ -450,27 +461,29 @@ struct BotAvatarPickerView: View {
                         .font(.caption2.weight(.medium))
                         .foregroundStyle(.secondary)
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 5), count: 8), spacing: 5) {
-                        ForEach(BotAvatarExpr.allCases) { ex in
-                            let selected = spec.isFace && spec.expr == ex
-                            Button {
-                                Haptics.selection()
-                                lastExpr = ex
-                                avatar = "f:\(lastShape.rawValue):\(ex.rawValue)"
-                            } label: {
-                                BotFaceCanvas(shape: lastShape, expr: ex, blink: false, colorHex: activeColorHex, size: 22, dark: scheme == .dark)
-                                    .frame(maxWidth: .infinity)
-                                    .frame(height: 34)
-                                    .background(
-                                        selected ? Color.primary.opacity(0.08) : Color.clear,
-                                        in: RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                    )
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                            .strokeBorder(selected ? Color.primary.opacity(0.6) : Theme.Surface.separator, lineWidth: selected ? 1.25 : 0.75)
-                                    )
+                        WithPerceptionTracking {
+                            ForEach(BotAvatarExpr.allCases) { ex in
+                                let selected = spec.isFace && spec.expr == ex
+                                Button {
+                                    Haptics.selection()
+                                    lastExpr = ex
+                                    avatar = "f:\(lastShape.rawValue):\(ex.rawValue)"
+                                } label: {
+                                    BotFaceCanvas(shape: lastShape, expr: ex, blink: false, colorHex: activeColorHex, size: 22, dark: scheme == .dark)
+                                        .frame(maxWidth: .infinity)
+                                        .frame(height: 34)
+                                        .background(
+                                            selected ? Color.primary.opacity(0.08) : Color.clear,
+                                            in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                        )
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                                .strokeBorder(selected ? Color.primary.opacity(0.6) : Theme.Surface.separator, lineWidth: selected ? 1.25 : 0.75)
+                                        )
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(ex.labelKey)
                             }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(ex.labelKey)
                         }
                     }
                 }
@@ -489,34 +502,36 @@ struct BotAvatarPickerView: View {
                     .font(.caption2.weight(.medium))
                     .foregroundStyle(.secondary)
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 6), spacing: 8) {
-                    ForEach(BotAvatarColor.palette) { sw in
-                        let selected = activeColorHex.caseInsensitiveCompare(sw.hex) == .orderedSame
-                        let rgb = botFaceBodyRGB(sw.hex)
-                        let lum = botAvatarLuminance(rgb)
-                        let needsRim = (scheme != .dark && lum > 0.80) || (scheme == .dark && lum < 0.22)
-                        Button {
-                            Haptics.selection()
-                            color = sw.hex
-                        } label: {
-                            ZStack {
-                                if selected {
-                                    Circle()
-                                        .strokeBorder(Color.primary, lineWidth: 1.5)
-                                        .frame(width: 28, height: 28)
-                                }
-                                Circle()
-                                    .fill(Color(red: rgb.r, green: rgb.g, blue: rgb.b))
-                                    .frame(width: 21, height: 21)
-                                    .overlay {
-                                        if needsRim {
-                                            Circle().strokeBorder(Color.primary.opacity(0.24), lineWidth: 0.75)
-                                        }
+                    WithPerceptionTracking {
+                        ForEach(BotAvatarColor.palette) { sw in
+                            let selected = activeColorHex.caseInsensitiveCompare(sw.hex) == .orderedSame
+                            let rgb = botFaceBodyRGB(sw.hex)
+                            let lum = botAvatarLuminance(rgb)
+                            let needsRim = (scheme != .dark && lum > 0.80) || (scheme == .dark && lum < 0.22)
+                            Button {
+                                Haptics.selection()
+                                color = sw.hex
+                            } label: {
+                                ZStack {
+                                    if selected {
+                                        Circle()
+                                            .strokeBorder(Color.primary, lineWidth: 1.5)
+                                            .frame(width: 28, height: 28)
                                     }
+                                    Circle()
+                                        .fill(Color(red: rgb.r, green: rgb.g, blue: rgb.b))
+                                        .frame(width: 21, height: 21)
+                                        .overlay {
+                                            if needsRim {
+                                                Circle().strokeBorder(Color.primary.opacity(0.24), lineWidth: 0.75)
+                                            }
+                                        }
+                                }
+                                .frame(maxWidth: .infinity, minHeight: 30)
                             }
-                            .frame(maxWidth: .infinity, minHeight: 30)
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(sw.id)
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(sw.id)
                     }
                 }
             }

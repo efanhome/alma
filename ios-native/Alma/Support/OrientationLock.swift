@@ -10,6 +10,7 @@
 // folding it hands the same window to the narrow outer display.
 
 import UIKit
+import Perception
 
 @MainActor
 enum OrientationLock {
@@ -156,7 +157,12 @@ struct PhoneWidth: ViewModifier {
 
     static let applies = UIDevice.current.userInterfaceIdiom == .phone && !OrientationLock.isDuo
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         content.environment(\.horizontalSizeClass, Self.applies ? .compact : sizeClass)
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
 }

@@ -6,6 +6,7 @@
 // so a reply that was only files came through as an empty row.
 
 import SwiftUI
+import Perception
 
 struct EndResource: Identifiable, Equatable, Sendable {
     enum Kind: Equatable, Sendable { case file, website }
@@ -61,7 +62,8 @@ struct EndResource: Identifiable, Equatable, Sendable {
 struct EndResourceCards: View {
     let resources: [EndResource]
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         if !resources.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(resources) { r in
@@ -80,4 +82,7 @@ struct EndResourceCards: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

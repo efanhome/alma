@@ -4,6 +4,7 @@
 // new run".
 
 import SwiftUI
+import Perception
 
 /// A subagent task as the Mac's task registry has it.
 struct SubagentTaskStatus: Sendable, Equatable {
@@ -156,7 +157,7 @@ func subagentTasksToPoll(_ calls: [SubagentCall], tasks: [String: SubagentTaskSt
     return out
 }
 
-@MainActor @Observable
+@MainActor @Perceptible
 final class SubagentModel {
     let threadId: String
     let toolCallId: String
@@ -249,7 +250,8 @@ struct SubagentDetailView: View {
     }
     private var generating: Bool { thread?.isGenerating ?? false }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let call = current
         let running = model?.running(call, generating: generating) ?? call.initialRunning(generating: generating)
         ScrollView {
@@ -295,12 +297,14 @@ struct SubagentDetailView: View {
             model = m
             await m.run(api) { (current, generating) }
         }
-        .onChange(of: running) { _, now in
+        .onChangeCompat(of: running) { _, now in
             // The parent turn picked the agent up again (a resume, a steer):
             // start polling once more.
             if now { runToken += 1 }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     @ViewBuilder
     private func statusLine(_ call: SubagentCall, running: Bool) -> some View {
@@ -415,7 +419,8 @@ struct SubagentSheet: View {
     let threadId: String
     @Environment(\.dismiss) private var dismiss
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         NavigationStack {
             SubagentDetailView(part: part, threadId: threadId)
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
@@ -423,6 +428,9 @@ struct SubagentSheet: View {
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// Every subagent the chat has started, newest first.
@@ -468,15 +476,17 @@ struct SubagentListSheet: View {
             .listStyle(.insetGrouped)
             .overlay {
                 if calls.isEmpty {
-                    ContentUnavailableView("No Subagents", systemImage: "person.2", description: Text("Agents this chat delegates to show up here."))
+                    CompatContentUnavailableView("No Subagents", systemImage: "person.2", description: Text("Agents this chat delegates to show up here."))
                 }
             }
             .task(id: toPoll) { await pollTasks() }
             .navigationTitle("Subagents")
             .navigationBarTitleDisplayMode(.inline)
-            .navigationDestination(for: String.self) { id in
-                if let p = calls.first(where: { $0.id == id }) {
-                    SubagentDetailView(part: p, threadId: threadId)
+            .navigationDestination(for: String.self) {id in
+                WithPerceptionTracking {
+                    if let p = calls.first(where: { $0.id == id }) {
+                        SubagentDetailView(part: p, threadId: threadId)
+                    }
                 }
             }
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
@@ -497,7 +507,8 @@ private struct SubagentRow: View {
     let call: SubagentCall
     let state: SubagentRowState
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HStack(spacing: 12) {
             Group {
                 switch state {
@@ -520,6 +531,9 @@ private struct SubagentRow: View {
         }
         .padding(.vertical, 2)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 private extension View {

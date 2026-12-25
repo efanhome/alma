@@ -4,6 +4,7 @@
 // far it got. A tap opens the swarm sheet (AgentSwarmSheet.swift).
 
 import SwiftUI
+import Perception
 
 /// A member's state: a dot, breathing while it works.
 struct SwarmDot: View {
@@ -13,7 +14,8 @@ struct SwarmDot: View {
     /// Visual effects off (or Reduce Motion): no breathing.
     @PlainEffects private var plain
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let color = Swarm.stateColor(state)
         ZStack {
             if state == "working" && !plain {
@@ -24,6 +26,9 @@ struct SwarmDot: View {
         .frame(width: size + 6, height: size + 6)
         .accessibilityHidden(true)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// done/workers as a ring.
@@ -31,7 +36,8 @@ struct SwarmRing: View {
     let fraction: Double
     var size: CGFloat = 13
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         ZStack {
             Circle().stroke(Theme.Text.primary.opacity(0.14), lineWidth: 2)
             Circle()
@@ -42,13 +48,17 @@ struct SwarmRing: View {
         .frame(width: size, height: size)
         .animation(Swarm.morph, value: fraction)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 struct AgentSwarmStrip: View {
     let snap: SwarmSnapshot
     let open: () -> Void
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let live = snap.members.filter { !$0.isKilled }
         let workers = snap.workers
         HStack(spacing: 8) {
@@ -123,6 +133,8 @@ struct AgentSwarmStrip: View {
         .accessibilityHint(String(localized: "swarm.open", defaultValue: "Open the swarm"))
         .accessibilityAction { open() }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     /// The summary, longest first: both counts, then the working alone.
     private var summaries: [String] {

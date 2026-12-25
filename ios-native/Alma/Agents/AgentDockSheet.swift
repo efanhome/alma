@@ -3,6 +3,7 @@
 // · Outputs.
 
 import SwiftUI
+import Perception
 
 enum AgentDockRoute: Hashable {
     /// A file's diff in git, staged or not.
@@ -22,7 +23,7 @@ extension GitFile: Hashable {
 }
 
 struct AgentDockSheet: View {
-    @Bindable var model: AgentDockModel
+    @CompatBindable var model: AgentDockModel
     /// The folder's name, for the title.
     let title: String
     @State var tab: Tab = .files
@@ -96,32 +97,36 @@ struct AgentDockSheet: View {
                     Button("Done") { dismiss() }.fontWeight(.semibold)
                 }
             }
-            .navigationDestination(for: AgentDockPath.self) { dest in
-                switch dest {
-                case .workspace(.folder(let p)):
-                    FolderView(ws: model.files, folder: p, route: AgentDockPath.workspace).id(p)
-                case .workspace(.file(let p)), .workspace(.changes(let p)):
-                    FilePreviewView(ws: model.files, path: p).id(p)
-                case .dock(.git(let f)):
-                    AgentDockGitDiff(model: model, file: f).id(f.id)
-                case .dock(.changes(let p, let sub)):
-                    AgentDockFileChanges(model: model, path: p, subagent: sub).id("\(p)|\(sub ?? "")")
+            .navigationDestination(for: AgentDockPath.self) {dest in
+                WithPerceptionTracking {
+                    switch dest {
+                    case .workspace(.folder(let p)):
+                        FolderView(ws: model.files, folder: p, route: AgentDockPath.workspace).id(p)
+                    case .workspace(.file(let p)), .workspace(.changes(let p)):
+                        FilePreviewView(ws: model.files, path: p).id(p)
+                    case .dock(.git(let f)):
+                        AgentDockGitDiff(model: model, file: f).id(f.id)
+                    case .dock(.changes(let p, let sub)):
+                        AgentDockFileChanges(model: model, path: p, subagent: sub).id("\(p)|\(sub ?? "")")
+                    }
                 }
             }
         }
         .tint(Theme.accent)
         .environment(lightbox)
-        .fullScreenCover(item: $lightbox.item) { item in
-            ImageLightboxView(item: item, dismiss: { lightbox.item = nil })
-                .presentationBackground(.clear)
+        .fullScreenCover(item: $lightbox.item) {item in
+            WithPerceptionTracking {
+                ImageLightboxView(item: item, dismiss: { lightbox.item = nil })
+                    .compatPresentationBackground(.clear)
+            }
         }
         .presentationDetents([.large])
         .presentationDragIndicator(.hidden)
-        .onChange(of: tab) { _, _ in
+        .onChangeCompat(of: tab) { _, _ in
             Haptics.selection()
             if !path.isEmpty { path = [] }
         }
-        .onChange(of: path) { _, next in
+        .onChangeCompat(of: path) { _, next in
             let clean = WorkspaceNavigation.dedupedConsecutive(next)
             if clean != next { path = clean }
         }
@@ -129,9 +134,13 @@ struct AgentDockSheet: View {
         .task { await model.loadHistory() }
         .task { await model.files.loadFiles() }
         .alert("Couldn't do that", isPresented: Binding(get: { model.failure != nil }, set: { if !$0 { model.failure = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(model.failure ?? "")
+            WithPerceptionTracking {
+                Button("OK", role: .cancel) {}
+            }
+        }message: {
+            WithPerceptionTracking {
+                Text(model.failure ?? "")
+            }
         }
     }
 
@@ -154,9 +163,13 @@ struct AgentDockSheet: View {
 private struct AgentDockFiles: View {
     let model: AgentDockModel
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         FolderView(ws: model.files, folder: nil, route: AgentDockPath.workspace)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 // MARK: - Changes
@@ -166,13 +179,14 @@ private struct AgentDockFiles: View {
 private struct AgentDockChanges: View {
     let model: AgentDockModel
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let changes = model.changes(model.items)
         Group {
             if changes.isEmpty && !model.historyLoaded {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if changes.isEmpty {
-                ContentUnavailableView("No changes yet", systemImage: "pencil.line",
+                CompatContentUnavailableView("No changes yet", systemImage: "pencil.line",
                                        description: Text("Files the agent writes or edits in this chat will show up here."))
             } else {
                 List {
@@ -206,6 +220,9 @@ private struct AgentDockChanges: View {
         }
         .background(Theme.Surface.background.ignoresSafeArea())
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// A file's row: its glyph, name and folder, with `trailing` at the end.
@@ -215,7 +232,8 @@ private struct AgentDockFileRow<Trailing: View>: View {
     var detail: String? = nil
     @ViewBuilder var trailing: () -> Trailing
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HStack(spacing: 12) {
             FileGlyph(kind: .of(name: name, isDirectory: false))
             VStack(alignment: .leading, spacing: 2) {
@@ -236,6 +254,9 @@ private struct AgentDockFileRow<Trailing: View>: View {
         }
         .padding(.vertical, 6)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// One file's edits, each as its own diff, oldest first.
@@ -257,14 +278,16 @@ private struct AgentDockFileChanges: View {
         let file = self.file
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 12) {
-                if let file {
-                    ForEach(Array(file.changes.enumerated()), id: \.offset) { _, change in
-                        let rows = LineDiff.rows(LineDiff.diff(change.old, change.new))
-                        DiffView(rows: Array(rows.prefix(Self.rowCap)), path: file.path, old: change.old, new: change.new)
-                        if rows.count > Self.rowCap {
-                            Text("\(rows.count - Self.rowCap) more lines")
-                                .font(.caption)
-                                .foregroundStyle(Theme.Text.tertiary)
+                WithPerceptionTracking {
+                    if let file {
+                        ForEach(Array(file.changes.enumerated()), id: \.offset) { _, change in
+                            let rows = LineDiff.rows(LineDiff.diff(change.old, change.new))
+                            DiffView(rows: Array(rows.prefix(Self.rowCap)), path: file.path, old: change.old, new: change.new)
+                            if rows.count > Self.rowCap {
+                                Text("\(rows.count - Self.rowCap) more lines")
+                                    .font(.caption)
+                                    .foregroundStyle(Theme.Text.tertiary)
+                            }
                         }
                     }
                 }
@@ -300,7 +323,7 @@ private struct AgentDockFileChanges: View {
 // MARK: - Git
 
 private struct AgentDockGit: View {
-    @Bindable var model: AgentDockModel
+    @CompatBindable var model: AgentDockModel
     @State private var discarding: GitFile?
     @FocusState private var messageFocused: Bool
 
@@ -309,16 +332,16 @@ private struct AgentDockGit: View {
             if !model.resolved {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if model.workspaceMissing {
-                ContentUnavailableView("No folder", systemImage: "folder.badge.questionmark",
+                CompatContentUnavailableView("No folder", systemImage: "folder.badge.questionmark",
                                        description: Text("This agent's folder isn't on the computer."))
             } else if let status = model.status {
                 if status.isRepo {
                     list(status)
                 } else {
-                    ContentUnavailableView("Not a git repository", systemImage: "arrow.triangle.branch")
+                    CompatContentUnavailableView("Not a git repository", systemImage: "arrow.triangle.branch")
                 }
             } else if let error = model.statusError {
-                ContentUnavailableView("Couldn't read git", systemImage: "exclamationmark.triangle", description: Text(error))
+                CompatContentUnavailableView("Couldn't read git", systemImage: "exclamationmark.triangle", description: Text(error))
             } else {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -333,13 +356,17 @@ private struct AgentDockGit: View {
         }
         .confirmationDialog(discarding.map { String(localized: "Discard changes to \($0.name)?") } ?? "",
                             isPresented: Binding(get: { discarding != nil }, set: { if !$0 { discarding = nil } }),
-                            titleVisibility: .visible, presenting: discarding) { f in
-            Button("Discard Changes", role: .destructive) {
-                Haptics.notify(.warning)
-                Task { await model.discard(f) }
+                            titleVisibility: .visible, presenting: discarding) {f in
+            WithPerceptionTracking {
+                Button("Discard Changes", role: .destructive) {
+                    Haptics.notify(.warning)
+                    Task { await model.discard(f) }
+                }
             }
-        } message: { f in
-            Text(f.status == .untracked ? "The file will be deleted. This can't be undone." : "This can't be undone.")
+        }message: {f in
+            WithPerceptionTracking {
+                Text(f.status == .untracked ? "The file will be deleted. This can't be undone." : "This can't be undone.")
+            }
         }
     }
 
@@ -407,7 +434,7 @@ private struct AgentDockGit: View {
             }
         }
         .listStyle(.plain)
-        .listSectionSpacing(0)
+        .compatListSectionSpacingPoints(0)
         .environment(\.defaultMinListHeaderHeight, 0)
         .scrollContentBackground(.hidden)
         .scrollDismissesKeyboard(.interactively)
@@ -592,7 +619,8 @@ private struct GitFileLine: View {
     let file: GitFile
     let busy: Bool
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Group {
                 if busy { Spinner(size: .mini) } else { GitStatusLetter(file: file) }
@@ -615,18 +643,24 @@ private struct GitFileLine: View {
         .frame(minHeight: 40)
         .contentShape(Rectangle())
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// git's one letter for what happened to the file, in its colour.
 private struct GitStatusLetter: View {
     let file: GitFile
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Text(file.letter)
             .font(.footnote.weight(.semibold).monospaced())
             .foregroundStyle(color)
             .frame(minWidth: 16)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private var color: Color {
         switch file.status {
@@ -666,9 +700,9 @@ private struct AgentDockGitDiff: View {
                     .readableColumn()
                 }
             } else if rows != nil {
-                ContentUnavailableView("No changes to show", systemImage: "doc", description: Text("It may be a binary file."))
+                CompatContentUnavailableView("No changes to show", systemImage: "doc", description: Text("It may be a binary file."))
             } else if let error {
-                ContentUnavailableView("Couldn't load the diff", systemImage: "exclamationmark.triangle", description: Text(error))
+                CompatContentUnavailableView("Couldn't load the diff", systemImage: "exclamationmark.triangle", description: Text(error))
             } else {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -695,12 +729,16 @@ private struct AgentDockGitDiff: View {
             }
         }
         .confirmationDialog(String(localized: "Discard changes to \(file.name)?"), isPresented: $discarding, titleVisibility: .visible) {
-            Button("Discard Changes", role: .destructive) {
-                Haptics.notify(.warning)
-                Task { await model.discard(file); dismiss() }
+            WithPerceptionTracking {
+                Button("Discard Changes", role: .destructive) {
+                    Haptics.notify(.warning)
+                    Task { await model.discard(file); dismiss() }
+                }
             }
-        } message: {
-            Text(file.status == .untracked ? "The file will be deleted. This can't be undone." : "This can't be undone.")
+        }message: {
+            WithPerceptionTracking {
+                Text(file.status == .untracked ? "The file will be deleted. This can't be undone." : "This can't be undone.")
+            }
         }
         .task(id: file.id) {
             do {
@@ -718,7 +756,8 @@ private struct AgentDockGitDiff: View {
 private struct AgentDockTerminal: View {
     let model: AgentDockModel
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         if model.resolved {
             TerminalTabView(ws: model)
         } else {
@@ -727,15 +766,19 @@ private struct AgentDockTerminal: View {
                 .background(Theme.Surface.background)
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 // MARK: - Outputs
 
 /// The files the chat made, by day, and a picker for a subagent's own.
 private struct AgentDockOutputs: View {
-    @Bindable var model: AgentDockModel
+    @CompatBindable var model: AgentDockModel
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let main = model.outputs(model.items)
         let picked = main.subagents.first { $0.id == model.pickedSubagent }
         let files = picked == nil ? main.files : HerdrOutputs(model.subagent?.items ?? [], cwd: model.cwd).files
@@ -781,6 +824,8 @@ private struct AgentDockOutputs: View {
         }
     }
 
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
     @ViewBuilder private func dayTitle(_ day: Date?) -> some View {
         if let day {
             if Calendar.current.isDateInToday(day) {
@@ -810,7 +855,7 @@ private struct AgentDockOutputs: View {
         } else if !model.historyLoaded && picked == nil {
             ProgressView().frame(maxWidth: .infinity).padding(.vertical, 40)
         } else {
-            ContentUnavailableView("No files yet", systemImage: "tray",
+            CompatContentUnavailableView("No files yet", systemImage: "tray",
                                    description: Text("Files the agent writes, edits or sends show up here."))
         }
     }

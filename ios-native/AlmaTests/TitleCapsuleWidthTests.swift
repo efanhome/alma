@@ -1,9 +1,10 @@
 import SwiftUI
 import UIKit
+import Perception
 import XCTest
 @testable import Alma
 
-@Observable
+@Perceptible
 @MainActor
 private final class CapsuleBarBox {
     var title = "x11screen capture on linux"
@@ -17,7 +18,8 @@ private final class CapsuleBarBox {
 private struct CapsuleBarPage: View {
     var box: CapsuleBarBox
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Color.black
             .navigationTitle(box.title)
             .navigationBarTitleDisplayMode(.inline)
@@ -43,6 +45,8 @@ private struct CapsuleBarPage: View {
                 }
             }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     @ViewBuilder
     private var principal: some View {

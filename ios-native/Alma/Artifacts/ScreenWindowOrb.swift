@@ -1,4 +1,5 @@
 import SwiftUI
+import Perception
 
 /// The window orb: a small capsule over the Mac's picture, after InfyniDock's
 /// remote-touch ball. Its upper half is the app in front, a tap opens the wall of
@@ -24,7 +25,8 @@ struct ScreenWindowOrb: View {
     static let size = CGSize(width: 46, height: 96)
     static let margin: CGFloat = 8
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let ws = live.windowChoices
         let front = Self.front(ws)
         let prev = Self.previous(ws)
@@ -116,6 +118,8 @@ struct ScreenWindowOrb: View {
         }
     }
 
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
     private func wake() { touched &+= 1 }
 
     /// The orb's centre in the room, from where it was left.
@@ -189,21 +193,23 @@ struct ScreenWindowWallPanel: View {
 
     var body: some View {
         let shown = live.windowWallOn
-        GeometryReader { geo in
-            let height = min(max(geo.size.height * 0.62, 320), geo.size.height - 24)
-            ZStack(alignment: .bottom) {
-                if shown {
-                    Color.black.opacity(0.4)
-                        .ignoresSafeArea()
-                        .contentShape(Rectangle())
-                        .onTapGesture { live.closeWindowWall() }
-                        .accessibilityHidden(true)
-                        .transition(.opacity)
-                    ScreenTargetPicker(live: live, height: height, wall: true)
-                        .transition(reduceMotion ? .opacity : .move(edge: .bottom))
+        GeometryReader {geo in
+            WithPerceptionTracking {
+                let height = min(max(geo.size.height * 0.62, 320), geo.size.height - 24)
+                ZStack(alignment: .bottom) {
+                    if shown {
+                        Color.black.opacity(0.4)
+                            .ignoresSafeArea()
+                            .contentShape(Rectangle())
+                            .onTapGesture { live.closeWindowWall() }
+                            .accessibilityHidden(true)
+                            .transition(.opacity)
+                        ScreenTargetPicker(live: live, height: height, wall: true)
+                            .transition(reduceMotion ? .opacity : .move(edge: .bottom))
+                    }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         }
         .allowsHitTesting(shown)
         .animation(shown

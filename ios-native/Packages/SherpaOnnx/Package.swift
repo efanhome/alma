@@ -6,7 +6,7 @@ import PackageDescription
 
 let package = Package(
     name: "SherpaOnnx",
-    platforms: [.iOS(.v17)],
+    platforms: [.iOS(.v13)],
     products: [
         .library(name: "SherpaOnnxC", targets: ["SherpaOnnxC"]),
     ],

@@ -6,7 +6,7 @@
 // buttons are pressed there (POST /api/chrome-relay/guide).
 
 import Foundation
-import Observation
+import Perception
 import UIKit
 
 enum BrowserGuide {
@@ -96,7 +96,7 @@ enum BrowserGuide {
 
     /// The cards put away with Not Now, by message.
     @MainActor
-    @Observable
+    @Perceptible
     final class Closed {
         static let shared = Closed()
         private static let key = "browserGuide.closed"
@@ -148,7 +148,7 @@ struct GuideBrowser: Equatable, Identifiable, Sendable {
 /// One card's state. It lives with the thread, not with the row: a row
 /// scrolled away comes back as it was.
 @MainActor
-@Observable
+@Perceptible
 final class BrowserGuideModel {
     let messageId: String
     /// What the turn said, until the status is known.
@@ -171,8 +171,8 @@ final class BrowserGuideModel {
     private(set) var failure: String?
     /// Counts the times the extension connected while the card was up.
     private(set) var connectedHere = 0
-    @ObservationIgnored var entered = false
-    @ObservationIgnored private var looks = 0
+    @PerceptionIgnored var entered = false
+    @PerceptionIgnored private var looks = 0
     private let api: @MainActor () -> AlmaAPI?
 
     init(_ want: BrowserGuide.Want, api: @escaping @MainActor () -> AlmaAPI?) {

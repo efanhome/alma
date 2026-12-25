@@ -1,4 +1,5 @@
 import SwiftUI
+import Perception
 
 /// The chats list's select mode, at the foot of the list: how many are
 /// picked, Favorite (Unfavorite when every one already is), Delete, and Done.
@@ -10,7 +11,8 @@ struct ThreadPickBar: View {
     let delete: () -> Void
     let done: () -> Void
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HStack(spacing: 2) {
             Text("\(count) selected")
                 .font(.subheadline)
@@ -31,6 +33,8 @@ struct ThreadPickBar: View {
         .floatingChrome(Capsule())
         .transition(.floatUp)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func icon(_ name: String, _ label: LocalizedStringKey, tint: Color, action: @escaping () -> Void) -> some View {
         Button(action: action) {

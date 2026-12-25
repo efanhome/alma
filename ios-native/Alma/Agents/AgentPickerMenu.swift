@@ -1,4 +1,5 @@
 import SwiftUI
+import Perception
 
 /// A chat's model, by name in the composer's row: a new chat's, picked for
 /// its start (WorktreeCreatingView), and a running one's, switched with
@@ -27,19 +28,25 @@ struct AgentModelButton: View {
     var body: some View {
         if state.showsModel {
             button
-                .onChange(of: request) { choosingModel = true }
+                .onChangeCompat(of: request) { choosingModel = true }
                 .sheet(isPresented: $choosingModel) {
-                    AgentModelSheet(state: state, onModel: onModel)
+                    WithPerceptionTracking {
+                        AgentModelSheet(state: state, onModel: onModel)
+                    }
                 }
                 .alert("Custom model", isPresented: $typing) {
-                    TextField("Model ID", text: $typed)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                    Button("Use") { onModel(HerdrAgentSettings.customModel(typed), true) }
-                        .disabled(HerdrAgentSettings.customModel(typed).map(AgentLaunch.validModel) != true)
-                    Button("Cancel", role: .cancel) {}
-                } message: {
-                    if let note = state.customNote { Text(note) }
+                    WithPerceptionTracking {
+                        TextField("Model ID", text: $typed)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                        Button("Use") { onModel(HerdrAgentSettings.customModel(typed), true) }
+                            .disabled(HerdrAgentSettings.customModel(typed).map(AgentLaunch.validModel) != true)
+                        Button("Cancel", role: .cancel) {}
+                    }
+                }message: {
+                    WithPerceptionTracking {
+                        if let note = state.customNote { Text(note) }
+                    }
                 }
                 .layoutValue(key: ComposerBarLayout.Leading.self, value: true)
                 .layoutValue(key: ComposerBarLayout.Flexible.self, value: true)
@@ -108,12 +115,14 @@ struct AgentModelSheet: View {
 
     var body: some View {
         NavigationStack {
-            ScrollViewReader { proxy in
-                list
-                    .onAppear {
-                        // A long list opens where the pick is; a short one from its top.
-                        if long, let picked = picked ?? state.unlisted { proxy.scrollTo(picked, anchor: .center) }
-                    }
+            ScrollViewReader {proxy in
+                WithPerceptionTracking {
+                    list
+                        .onAppear {
+                            // A long list opens where the pick is; a short one from its top.
+                            if long, let picked = picked ?? state.unlisted { proxy.scrollTo(picked, anchor: .center) }
+                        }
+                }
             }
             .navigationTitle("Model")
             .navigationBarTitleDisplayMode(.inline)
@@ -125,17 +134,21 @@ struct AgentModelSheet: View {
             }
         }
         .presentationDetents(long ? [.large] : [.medium, .large])
-        .presentationContentInteraction(.resizes)
+        .compatPresentationContentInteractionResizes()
         .presentationDragIndicator(.visible)
         .alert("Custom model", isPresented: $typing) {
-            TextField("Model ID", text: $typed)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-            Button("Use") { choose(HerdrAgentSettings.customModel(typed), custom: true) }
-                .disabled(HerdrAgentSettings.customModel(typed).map(AgentLaunch.validModel) != true)
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            if let note = state.customNote { Text(note) }
+            WithPerceptionTracking {
+                TextField("Model ID", text: $typed)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                Button("Use") { choose(HerdrAgentSettings.customModel(typed), custom: true) }
+                    .disabled(HerdrAgentSettings.customModel(typed).map(AgentLaunch.validModel) != true)
+                Button("Cancel", role: .cancel) {}
+            }
+        }message: {
+            WithPerceptionTracking {
+                if let note = state.customNote { Text(note) }
+            }
         }
     }
 
@@ -203,7 +216,7 @@ struct AgentModelSheet: View {
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .background(Theme.Surface.background)
-        .contentMargins(.top, 4, for: .scrollContent)
+        .compatContentMargins(.top, 4)
         if long {
             rows.searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search models")
         } else {

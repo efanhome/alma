@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import Perception
 
 /// Short replies picked with one gesture: hold Send, slide up to a phrase,
 /// let go and it fills the message, which Send then sends (X: @iamforu_);
@@ -85,14 +86,15 @@ struct PhraseSendButton<Label: View>: View {
 
     private var shown: [String] { Array(phrases.prefix(QuickPhrases.limit)) }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         label()
             .scaleEffect(pressed && !open ? 0.97 : 1)
             .animation(.easeOut(duration: 0.12), value: pressed)
             .contentShape(Circle())
             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxX } action: { reach = $0 }
             .gesture(press)
-            .onChange(of: pressing) { _, down in
+            .onChangeCompat(of: pressing) { _, down in
                 guard !down else { return }
                 // A touch the system took (an alert, the app leaving) never
                 // reaches onEnded: close without sending.
@@ -125,6 +127,8 @@ struct PhraseSendButton<Label: View>: View {
                 }
             }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private var arc: some View {
         let n = shown.count
@@ -203,7 +207,8 @@ private struct PhraseChip: View {
     let lit: Bool
     var maxWidth: CGFloat = .infinity
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Text(text)
             .font(.callout.weight(lit ? .semibold : .regular))
             .foregroundStyle(lit ? Theme.Personal.onPrimary : Theme.Personal.ink)
@@ -225,6 +230,9 @@ private struct PhraseChip: View {
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: maxWidth, alignment: .trailing)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// Settings → Advanced → Quick Phrases: the list the hold on Send offers.
@@ -235,7 +243,8 @@ struct QuickPhrasesEditor: View {
     @State private var draft = ""
     @FocusState private var adding: Bool
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         List {
             Section {
                 ForEach(Array(phrases.enumerated()), id: \.offset) { i, p in
@@ -271,6 +280,8 @@ struct QuickPhrasesEditor: View {
         .toolbar { EditButton() }
         .onAppear { phrases = QuickPhrases.decode(raw) }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func add() {
         let t = draft.trimmingCharacters(in: .whitespacesAndNewlines)

@@ -5,6 +5,7 @@
 // path on a phone keyboard.
 
 import SwiftUI
+import Perception
 
 struct ComputerFolderPage: View {
     @AppEnvironment private var app
@@ -74,7 +75,7 @@ struct ComputerFolderPage: View {
                     if listing.truncated { Text("Only the first \(listing.entries.count) folders are shown.") }
                 }
             } else if let error {
-                ContentUnavailableView {
+                CompatContentUnavailableView {
                     Label("Can't open this folder", systemImage: "exclamationmark.triangle")
                 } description: {
                     Text(error)
@@ -144,17 +145,23 @@ struct ComputerFolderPage: View {
         }
         .task(id: showHidden) { await load() }
         .alert("New Folder", isPresented: $naming) {
-            TextField("Name", text: $newName)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-            Button("Cancel", role: .cancel) {}
-            Button("Create") { Task { await makeFolder() } }
-                .disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty)
+            WithPerceptionTracking {
+                TextField("Name", text: $newName)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                Button("Cancel", role: .cancel) {}
+                Button("Create") { Task { await makeFolder() } }
+                    .disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
         }
         .alert("Couldn't create the folder", isPresented: Binding(get: { makeError != nil }, set: { if !$0 { makeError = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(makeError ?? "")
+            WithPerceptionTracking {
+                Button("OK", role: .cancel) {}
+            }
+        }message: {
+            WithPerceptionTracking {
+                Text(makeError ?? "")
+            }
         }
     }
 
@@ -195,7 +202,8 @@ private struct FolderRow: View {
     let name: String
     let tag: LocalizedStringKey?
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HStack(spacing: 12) {
             Image(systemName: tag != nil ? "folder.fill" : "folder")
                 .font(.system(size: 15))
@@ -212,4 +220,7 @@ private struct FolderRow: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

@@ -7,6 +7,7 @@
 // stays where it was tapped.
 
 import SwiftUI
+import Perception
 
 enum TurnFold {
     struct Segment: Equatable {
@@ -61,7 +62,8 @@ enum TurnFold {
 struct TurnFoldButton: View {
     let control: TurnFold.Control
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Button {
             Haptics.selection()
             control.toggle()
@@ -83,4 +85,7 @@ struct TurnFoldButton: View {
         }
         .buttonStyle(.plain)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

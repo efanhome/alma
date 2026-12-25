@@ -1,5 +1,6 @@
 import Foundation
 import MarkdownUI
+import Perception
 import SwiftUI
 
 // Live translation of agent output, under each finished block of Alma Chat
@@ -186,7 +187,7 @@ struct LiveModelInfo: Equatable, Sendable {
 
 /// One block's translation, observed on its own so a translation arriving
 /// redraws only the block it belongs to.
-@MainActor @Observable
+@MainActor @Perceptible
 final class LiveSlot {
     var value: String?
     /// Asked of the Mac (queued or in flight) and not back yet: the
@@ -198,7 +199,7 @@ final class LiveSlot {
 /// at a time), and keeps what comes back for the session. Blocks scrolled off
 /// or replaced are dropped from the queue, and a batch nobody waits for any
 /// more is cancelled. Failures leave the original showing, silently.
-@MainActor @Observable
+@MainActor @Perceptible
 final class LiveTranslator {
     static let shared = LiveTranslator()
     static let modeKey = "liveTranslation.mode"
@@ -227,7 +228,7 @@ final class LiveTranslator {
     /// Translating at all: a mode on, and two different languages.
     var active: Bool { mode != .original && !same }
 
-    @ObservationIgnored private var backend: (any Backend)?
+    @PerceptionIgnored private var backend: (any Backend)?
     /// Blocks the Mac says need no translating (already the target
     /// language, code, a URL): never asked again, shown as they are.
     private var skip: Set<String> = []
@@ -236,10 +237,10 @@ final class LiveTranslator {
     private(set) var asked: Set<String> = []
     /// Blocks asked for with nothing back yet (the button's spinner).
     private(set) var asking: Set<String> = []
-    @ObservationIgnored private var slots: [String: LiveSlot] = [:]
-    @ObservationIgnored private var interest: [String: Int] = [:]
-    @ObservationIgnored private var queue: [String] = []
-    @ObservationIgnored private var pending: Set<String> = [] {
+    @PerceptionIgnored private var slots: [String: LiveSlot] = [:]
+    @PerceptionIgnored private var interest: [String: Int] = [:]
+    @PerceptionIgnored private var queue: [String] = []
+    @PerceptionIgnored private var pending: Set<String> = [] {
         // Every way out of `pending` (an answer, a failure, a cancelled or
         // dropped batch) ends the slot's shimmer.
         didSet {
@@ -247,15 +248,15 @@ final class LiveTranslator {
             for t in pending.subtracting(oldValue) { slot(t).translating = true }
         }
     }
-    @ObservationIgnored private var failedAt: [String: Date] = [:]
+    @PerceptionIgnored private var failedAt: [String: Date] = [:]
     /// wouldTranslate's answers for the languages set.
-    @ObservationIgnored private var verdicts: [String: Bool] = [:]
+    @PerceptionIgnored private var verdicts: [String: Bool] = [:]
     /// cut's, by the text of a whole block of a reply.
-    @ObservationIgnored private var cuts: [String: Cut] = [:]
-    @ObservationIgnored private var batches: [Int: (texts: [String], task: Task<Void, Never>)] = [:]
-    @ObservationIgnored private var nextBatch = 0
-    @ObservationIgnored private var flushTask: Task<Void, Never>?
-    @ObservationIgnored private var unsupported = false
+    @PerceptionIgnored private var cuts: [String: Cut] = [:]
+    @PerceptionIgnored private var batches: [Int: (texts: [String], task: Task<Void, Never>)] = [:]
+    @PerceptionIgnored private var nextBatch = 0
+    @PerceptionIgnored private var flushTask: Task<Void, Never>?
+    @PerceptionIgnored private var unsupported = false
 
     private init() {
         mode = LiveMode(rawValue: UserDefaults.standard.string(forKey: Self.modeKey) ?? "") ?? .original
@@ -504,7 +505,8 @@ struct LiveProse<Original: View>: View {
     @ViewBuilder let original: () -> Original
     @Environment(\.liveTranslatable) private var translatable
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         if translatable, LiveTranslator.shared.active {
             LiveProseTranslated(text: text, live: live, mode: LiveTranslator.shared.mode, original: original)
         } else if translatable, !LiveTranslator.shared.same {
@@ -513,6 +515,9 @@ struct LiveProse<Original: View>: View {
             original()
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// Translation off: prose in another language than the target (by the
@@ -529,7 +534,8 @@ private struct LiveProseOnDemand<Original: View>: View {
     private final class Stacked { var on = false }
     @State private var stacked = Stacked()
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         // Still being written: no button until it stands.
         let cut = live ? nil : LiveTranslator.shared.cut(text)
         // Most blocks read in the reader's own language: just themselves.
@@ -540,6 +546,9 @@ private struct LiveProseOnDemand<Original: View>: View {
             LiveProseStack(cut: cut ?? .init(blocks: [], foreign: []), original: original)
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 private struct LiveProseStack<Original: View>: View {
@@ -548,7 +557,8 @@ private struct LiveProseStack<Original: View>: View {
     /// The blocks this view asked the translator for (want / release pairs).
     @State private var held: [String] = []
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let lt = LiveTranslator.shared
         let blocks = cut.blocks
         let open = cut.foreign.filter { !lt.isSkipped($0) }
@@ -585,14 +595,16 @@ private struct LiveProseStack<Original: View>: View {
         .animation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.22), value: got.count)
         .onAppear { hold(on ? open : []) }
         .onDisappear { hold([]) }
-        .onChange(of: on ? open : []) { _, new in hold(new) }
+        .onChangeCompat(of: on ? open : []) { _, new in hold(new) }
         // New languages dropped every translation: ask again for these.
-        .onChange(of: lt.languages) {
+        .onChangeCompat(of: lt.languages) {
             let h = held
             hold([])
             hold(h)
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     /// Keeps the translator asked for exactly `texts`; `force` asks again
     /// for blocks already held (a retry after a failure).
@@ -625,7 +637,8 @@ private struct LiveProseTranslated<Original: View>: View {
     /// band runs on (turning the band on rebuilds the original).
     @State private var dimmed = false
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let writing = settled != nil && settled != text
         let blocks = LiveChunks.blocks(text, streaming: live || writing)
         let wanted = blocks.filter { $0.done && $0.translate }.map(\.text)
@@ -649,7 +662,7 @@ private struct LiveProseTranslated<Original: View>: View {
                 }
             }
         }
-        .onChange(of: translating, initial: true) {
+        .onChangeCompat(of: translating, initial: true) {
             if translating { fades = true }
         }
         .task(id: translating) {
@@ -670,12 +683,12 @@ private struct LiveProseTranslated<Original: View>: View {
         }
         .onAppear { LiveTranslator.shared.want(wanted) }
         .onDisappear { LiveTranslator.shared.release(wanted) }
-        .onChange(of: wanted) { old, new in
+        .onChangeCompat(of: wanted) { old, new in
             LiveTranslator.shared.want(new)
             LiveTranslator.shared.release(old)
         }
         // New languages dropped every translation: ask again for these.
-        .onChange(of: LiveTranslator.shared.languages) {
+        .onChangeCompat(of: LiveTranslator.shared.languages) {
             LiveTranslator.shared.release(wanted)
             LiveTranslator.shared.want(wanted)
         }
@@ -685,6 +698,9 @@ private struct LiveProseTranslated<Original: View>: View {
             if !Task.isCancelled { settled = text }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// A block whose translation is on its way: past `wait`, the original eases
@@ -697,7 +713,8 @@ private struct LiveTranslating: ViewModifier {
     static let wait: Duration = .milliseconds(450)
     static let back: Duration = .milliseconds(150)
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         // Dimmed under the band, not over it: the band lights the text's own
         // pixels, and on text at full strength there is nothing to light.
         content
@@ -705,6 +722,10 @@ private struct LiveTranslating: ViewModifier {
             .animation(.timingCurve(0.23, 1, 0.32, 1, duration: dimmed ? 0.25 : 0.15), value: dimmed)
             .shimmer(active: shimmering, translucent: true)
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
 }
 
 /// A translation that landed while on screen fades in, opacity only
@@ -716,7 +737,8 @@ private struct LiveFadeIn: ViewModifier {
 
     init(on: Bool) { _shown = State(initialValue: !on) }
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         content
             .opacity(shown ? 1 : 0)
             .onAppear {
@@ -724,6 +746,10 @@ private struct LiveFadeIn: ViewModifier {
                 withAnimation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.22)) { shown = true }
             }
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
 }
 
 /// Puts translations into a reply's prose (LiveProse).
@@ -769,7 +795,8 @@ private struct LiveTranslationText: View {
         }
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let mathSize = muted ? max(12, typeSize.markdownBody - 1) : typeSize.markdownBody
         // In the theme: a text style outside it is overwritten by the theme's.
         let md = Markdown(MarkdownCache.content(text))
@@ -787,4 +814,7 @@ private struct LiveTranslationText: View {
             md
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

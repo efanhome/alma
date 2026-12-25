@@ -7,9 +7,10 @@
 // the whole Mac desktop live and drives it.
 
 import SwiftUI
+import Perception
 
 struct WorkspaceSheet: View {
-    @Bindable var ws: WorkspaceModel
+    @CompatBindable var ws: WorkspaceModel
     /// The tab on show, owned by the chat so a tap on the screen thumbnail
     /// lands on Screen (a value read in onAppear can be the stale one the
     /// sheet was built with).
@@ -91,11 +92,13 @@ struct WorkspaceSheet: View {
                     Button("Done") { dismiss() }.fontWeight(.semibold)
                 }
             }
-            .navigationDestination(for: WorkspaceRoute.self) { route in
-                switch route {
-                case .folder(let p): FolderView(ws: ws, folder: p).id(p)
-                case .file(let p): FilePreviewView(ws: ws, path: p).id(p)
-                case .changes(let p): FileChangesView(ws: ws, filePath: p).id(p)
+            .navigationDestination(for: WorkspaceRoute.self) {route in
+                WithPerceptionTracking {
+                    switch route {
+                    case .folder(let p): FolderView(ws: ws, folder: p).id(p)
+                    case .file(let p): FilePreviewView(ws: ws, path: p).id(p)
+                    case .changes(let p): FileChangesView(ws: ws, filePath: p).id(p)
+                    }
                 }
             }
         }
@@ -112,23 +115,25 @@ struct WorkspaceSheet: View {
                                             set: { if !$0, tab == .screen { tab = tabBeforeScreen } })) {
             ScreenLiveView(live: ws.screen) { tab = tabBeforeScreen }
         }
-        .fullScreenCover(item: $lightbox.item) { item in
-            ImageLightboxView(item: item, dismiss: { lightbox.item = nil }, onEdit: onImageEdit)
-                .presentationBackground(.clear)
+        .fullScreenCover(item: $lightbox.item) {item in
+            WithPerceptionTracking {
+                ImageLightboxView(item: item, dismiss: { lightbox.item = nil }, onEdit: onImageEdit)
+                    .compatPresentationBackground(.clear)
+            }
         }
         .presentationDetents([.large])
         .presentationDragIndicator(.hidden)
-        .onChange(of: tab) { old, new in
+        .onChangeCompat(of: tab) { old, new in
             Haptics.selection()
             if new == .screen, old != .screen { tabBeforeScreen = old }
             if !path.isEmpty { path = [] }
         }
-        .onChange(of: path) { _, next in
+        .onChangeCompat(of: path) { _, next in
             let clean = WorkspaceNavigation.dedupedConsecutive(next)
             if clean != next { path = clean }
         }
         .onAppear { consumeOpenRequest() }
-        .onChange(of: ws.openRequest) { _, _ in consumeOpenRequest() }
+        .onChangeCompat(of: ws.openRequest) { _, _ in consumeOpenRequest() }
         .task(id: ws.workspaceId) {
             // Re-runs if the thread's workspace arrives after the sheet opened.
             ws.connect()
@@ -184,7 +189,7 @@ struct FolderView<Route: Hashable>: View {
     var body: some View {
         Group {
             if ws.hasNoFolder {
-                ContentUnavailableView("No project", systemImage: "folder.badge.questionmark",
+                CompatContentUnavailableView("No project", systemImage: "folder.badge.questionmark",
                                        description: Text("This chat isn't in a project, so there are no files to browse."))
             } else if !ws.folderLoaded(folder) {
                 List {
@@ -193,7 +198,7 @@ struct FolderView<Route: Hashable>: View {
                 .listStyle(.plain)
                 .scrollContentBackground(.hidden)
             } else if let err = ws.folderError(folder) {
-                ContentUnavailableView {
+                CompatContentUnavailableView {
                     Label("Couldn't load files", systemImage: "exclamationmark.triangle")
                 } description: { Text(err) } actions: {
                     Button("Try Again") {
@@ -201,12 +206,12 @@ struct FolderView<Route: Hashable>: View {
                     }
                 }
             } else if nodes.isEmpty {
-                ContentUnavailableView("Empty folder", systemImage: "folder", description: Text("Nothing here yet."))
+                CompatContentUnavailableView("Empty folder", systemImage: "folder", description: Text("Nothing here yet."))
             } else if selecting {
                 List(nodes, selection: $selected) { n in
                     FileRow(node: n)
                         .opacity(n.isDirectory ? 0.4 : 1)
-                        .selectionDisabled(n.isDirectory)
+                        .compatSelectionDisabled(n.isDirectory)
                         .listRowBackground(Color.clear)
                         .listRowInsets(EdgeInsets(top: 0, leading: Theme.Spacing.gutter, bottom: 0, trailing: Theme.Spacing.gutter))
                 }
@@ -247,11 +252,22 @@ struct FolderView<Route: Hashable>: View {
         .task(id: "\(folder ?? "")|\(ws.folderGeneration)|\(ws.folderError(folder) == nil)") {
             if let folder, !folder.isEmpty, ws.folderError(folder) == nil { await ws.loadFolder(folder) }
         }
-        .sheet(item: $shared) { ActivitySheet(urls: $0.urls).presentationDetents([.medium, .large]) }
+        .sheet(item: $shared) { _pw0 in
+        WithPerceptionTracking {
+                ActivitySheet(urls: _pw0.urls).presentationDetents([.medium, .large])
+            
+        }
+    }
         .alert("Couldn't get the files", isPresented: Binding(get: { exportError != nil }, set: { if !$0 { exportError = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: { Text(exportError ?? "") }
-        .onChange(of: folder) { _, _ in endSelecting() }
+            WithPerceptionTracking {
+                Button("OK", role: .cancel) {}
+            }
+        }message: {
+            WithPerceptionTracking {
+                Text(exportError ?? "")
+            }
+        }
+        .onChangeCompat(of: folder) { _, _ in endSelecting() }
         #if DEBUG
         .onAppear {
             if ProcessInfo.processInfo.environment["ALMA_DEV_FILES_SELECT"] == "1", folder == nil {
@@ -279,7 +295,7 @@ struct FolderView<Route: Hashable>: View {
             Button { Task { await export(selectedPaths, share: false) } } label: {
                 Image(systemName: copied ? "checkmark" : "doc.on.doc")
             }
-            .contentTransition(.symbolEffect(.replace))
+            .compatSymbolReplaceTransition()
             .accessibilityLabel("Copy")
             Button { Task { await export(selectedPaths, share: true) } } label: {
                 Image(systemName: "square.and.arrow.up")
@@ -334,9 +350,14 @@ extension FolderView where Route == WorkspaceRoute {
 /// take theirs. Applying an empty title would blank the root's.
 private struct FolderTitle: ViewModifier {
     let title: String?
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         if let title { content.navigationTitle(title) } else { content }
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
 }
 
 struct FileRow: View {
@@ -344,7 +365,8 @@ struct FileRow: View {
 
     private var kind: FileKind { .of(name: node.name, isDirectory: node.isDirectory) }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HStack(spacing: 12) {
             FileGlyph(kind: kind)
             VStack(alignment: .leading, spacing: 2) {
@@ -370,12 +392,16 @@ struct FileRow: View {
         }
         .padding(.vertical, 6)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// A 28pt tile with the file's symbol; folders read in the accent, files stay quiet.
 struct FileGlyph: View {
     let kind: FileKind
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         ZStack {
             RoundedRectangle(cornerRadius: 7, style: .continuous)
                 .fill(kind == .folder ? Theme.accent.opacity(0.14) : Theme.Surface.code)
@@ -385,10 +411,14 @@ struct FileGlyph: View {
         }
         .frame(width: 28, height: 28)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 struct FileRowSkeleton: View {
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HStack(spacing: 12) {
             RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Theme.Surface.code).frame(width: 28, height: 28)
             VStack(alignment: .leading, spacing: 6) {
@@ -401,6 +431,9 @@ struct FileRowSkeleton: View {
         .listRowBackground(Color.clear)
         .listRowSeparator(.hidden)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 // MARK: - Changes
@@ -408,12 +441,13 @@ struct FileRowSkeleton: View {
 struct ChangesListView: View {
     let ws: WorkspaceModel
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Group {
             if !ws.changesLoaded {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if ws.groups.isEmpty {
-                ContentUnavailableView("No changes yet", systemImage: "pencil.line",
+                CompatContentUnavailableView("No changes yet", systemImage: "pencil.line",
                                        description: Text("Files the agent writes or edits in this chat will show up here."))
             } else {
                 List {
@@ -442,12 +476,16 @@ struct ChangesListView: View {
         }
         .background(Theme.Surface.background.ignoresSafeArea())
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 struct ChangeRow: View {
     let group: FileChangeGroup
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HStack(spacing: 12) {
             FileGlyph(kind: .of(name: group.name, isDirectory: false))
             VStack(alignment: .leading, spacing: 2) {
@@ -469,13 +507,17 @@ struct ChangeRow: View {
         }
         .padding(.vertical, 6)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// "+12 −3" in the conventional colours, digits monospaced so columns line up.
 struct DiffCount: View {
     let added: Int
     let removed: Int
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HStack(spacing: 6) {
             Text("+\(added)").foregroundStyle(Diff.addedText)
             Text("−\(removed)").foregroundStyle(Diff.removedText)
@@ -483,6 +525,9 @@ struct DiffCount: View {
         .monospacedDigit()
         .fontWeight(.medium)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 enum Diff {

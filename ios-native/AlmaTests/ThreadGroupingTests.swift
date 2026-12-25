@@ -1,5 +1,5 @@
 import XCTest
-import Observation
+import Perception
 @testable import Alma
 
 /// A star pins a thread to the top of its own project; "No project" stays newest first.
@@ -154,7 +154,7 @@ final class ThreadGroupingTests: XCTestCase {
         let start = app.threads[0].updatedAt
         final class Flag: @unchecked Sendable { var on = false }
         let wrote = Flag()
-        withObservationTracking { _ = app.threads } onChange: { wrote.on = true }
+        withPerceptionTracking { _ = app.threads } onChange: { wrote.on = true }
         for s in 1...9 { update("a", "2026-01-05T00:00:0\(s)Z") }
         XCTAssertFalse(wrote.on)
         XCTAssertEqual(app.threads[0].updatedAt, start)

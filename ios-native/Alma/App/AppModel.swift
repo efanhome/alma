@@ -2,7 +2,7 @@
 // lives for the app's lifetime and is injected into the environment.
 
 import Foundation
-import Observation
+import Perception
 import SwiftUI
 import UserNotifications
 
@@ -16,7 +16,7 @@ enum ConnectionStatus: Sendable, Equatable {
 }
 
 @MainActor
-@Observable
+@Perceptible
 final class AppModel {
     /// The Mac on screen. A phone can be paired with several; one is
     /// connected at a time.
@@ -43,9 +43,9 @@ final class AppModel {
     /// one's actions go to its own computer (X: @Orz_C).
     private(set) var peerAgents: [String: AgentsModel] = [:]
     /// Stand-in computers beside the one on screen (ALMA_DEV_HERDR_PEERS).
-    @ObservationIgnored var devPeers: [Pairing] = []
-    @ObservationIgnored private var peerBackends: [String: any Backend] = [:]
-    @ObservationIgnored private var peerAPIs: [String: AlmaAPI] = [:]
+    @PerceptionIgnored var devPeers: [Pairing] = []
+    @PerceptionIgnored private var peerBackends: [String: any Backend] = [:]
+    @PerceptionIgnored private var peerAPIs: [String: AlmaAPI] = [:]
     /// Questions the Mac is blocked on right now, newest last.
     private(set) var pendingQuestions: [PendingQuestion] = []
     /// Tool calls (a Bash command, say) waiting on the user's OK, newest last.
@@ -54,7 +54,7 @@ final class AppModel {
     /// The other paired computers: online or not, as the relay last said,
     /// for the device menus and Settings → Your Devices (Discord: jjb).
     private(set) var presence: [String: PairingPresence] = [:]
-    @ObservationIgnored private var presenceAskedAt: ContinuousClock.Instant?
+    @PerceptionIgnored private var presenceAskedAt: ContinuousClock.Instant?
     /// Which road a relay pairing's tunnel is on right now: straight to the
     /// Mac on this network, or through the relay. Nil while not connected.
     /// Which direct road (the LAN, Tailscale, the internet); nil on the
@@ -78,13 +78,13 @@ final class AppModel {
     private(set) var foregroundTick: UInt64 = 0
     /// Monotonic counter bumped on every `sync_connected` event so an in-flight
     /// `bootstrapNow()` failure cannot clobber a newer `.online` transition.
-    @ObservationIgnored private var syncConnectedGen: UInt64 = 0
+    @PerceptionIgnored private var syncConnectedGen: UInt64 = 0
     /// Monotonic counter bumped on `resume()` so a pre-background `holdBanner`
     /// wait does not expire immediately upon returning to the foreground.
-    @ObservationIgnored private var resumeGeneration: UInt64 = 0
+    @PerceptionIgnored private var resumeGeneration: UInt64 = 0
     /// Live sockets that redial the moment the tunnel comes back or moves
     /// between the relay and the LAN, rather than after their backoff.
-    @ObservationIgnored private var redialers: [UUID: @MainActor () -> Void] = [:]
+    @PerceptionIgnored private var redialers: [UUID: @MainActor () -> Void] = [:]
 
     func onRedial(_ fn: @escaping @MainActor () -> Void) -> UUID {
         let id = UUID()
@@ -94,7 +94,7 @@ final class AppModel {
 
     func removeRedial(_ id: UUID) { redialers[id] = nil }
     /// The road before the last one, through the gaps of a switch.
-    @ObservationIgnored private var lastRoute: TunnelRoute?
+    @PerceptionIgnored private var lastRoute: TunnelRoute?
     /// When the tunnel last moved from the relay onto the local network;
     /// the root shows a short note unless muted via LocalRouteNotice.
     var movedToLocal: Date?
@@ -111,7 +111,7 @@ final class AppModel {
     private(set) var generatingIds: Set<String> = []
     /// Chats compacting right now, open here or not; see
     /// `CompactionHeal.note(_:_:in:)`. No view reads it.
-    @ObservationIgnored private var compactingIds: Set<String> = []
+    @PerceptionIgnored private var compactingIds: Set<String> = []
     /// Alma thread IDs with an active background subagent run still streaming.
     private(set) var subagentWorkingIds: Set<String> = []
     /// Alma thread IDs currently actively leading (Lead mode on or working/needs-you children).
@@ -123,16 +123,16 @@ final class AppModel {
     /// Alma thread IDs currently linked as children of any Lead session.
     private(set) var leadChildIds: Set<String> = []
     /// Connect-time generating_snapshot subagent thread IDs, before individual runs are fetched.
-    @ObservationIgnored private var subagentSnapshotIds: Set<String> = []
+    @PerceptionIgnored private var subagentSnapshotIds: Set<String> = []
     /// Live subagent message IDs seen streaming per thread.
-    @ObservationIgnored private var liveSubagentRuns: [String: Set<String>] = [:]
+    @PerceptionIgnored private var liveSubagentRuns: [String: Set<String>] = [:]
     /// `generatingIds` is the Mac's word only from the connect-time
     /// snapshot until the socket drops: a turn that ends while it is down
     /// stays in the set until the next snapshot.
-    @ObservationIgnored private(set) var generatingIdsCurrent = false
+    @PerceptionIgnored private(set) var generatingIdsCurrent = false
     /// When each thread was last seen generating (live or in a snapshot),
     /// so a "reply finished" notification older than that is ignored.
-    @ObservationIgnored private var generatingSeenAt: [String: Date] = [:]
+    @PerceptionIgnored private var generatingSeenAt: [String: Date] = [:]
     /// The personal agent's background runs, for the session chips on screen.
     let personalRuns = PersonalRunStore()
     /// The Mac's boards (docs/board.md), for the Boards page.
@@ -149,12 +149,12 @@ final class AppModel {
         return ThreadCache(pairing: pairing?.id)
     }
     #if DEBUG
-    @ObservationIgnored var threadCacheForTesting: ThreadCache?
+    @PerceptionIgnored var threadCacheForTesting: ThreadCache?
     /// Tests: a tap on the side switch over the chat list (pickSide).
     var devSideRequest: SidebarSide?
     /// Tests: a phone's tabs and herdr stack, as a tap on the bar or a row
     /// changes them (PM-393).
-    @ObservationIgnored weak var devPhoneTabs: PhoneTabsNav?
+    @PerceptionIgnored weak var devPhoneTabs: PhoneTabsNav?
     #endif
 
     /// A pairing link that arrived from outside the app, awaiting confirmation.
@@ -175,9 +175,9 @@ final class AppModel {
     /// Set while the computer restarts into an update this phone asked
     /// for: the connection note says so instead of "Connection lost".
     private(set) var desktopRestarting: DesktopRestart?
-    @ObservationIgnored private var desktopUpdatePoll: Task<Void, Never>?
+    @PerceptionIgnored private var desktopUpdatePoll: Task<Void, Never>?
     /// Asks the computer until it is back from that restart.
-    @ObservationIgnored private var desktopRestartPoll: Task<Void, Never>?
+    @PerceptionIgnored private var desktopRestartPoll: Task<Void, Never>?
     /// The conversation on screen right now; its own notifications stay
     /// silent while the reader is looking at it. Compared by `threadId`,
     /// which follows a draft into its adopted server id.
@@ -195,14 +195,14 @@ final class AppModel {
     var keyRequest: KeyRequest?
     /// The agent pane on screen right now (chat or screen), likewise:
     /// its "finished" and "needs you" pushes stay silent while it is shown.
-    @ObservationIgnored var visibleAgentPane: String?
+    @PerceptionIgnored var visibleAgentPane: String?
     /// The chat list is open over Alma's home (ThreadsView keeps this).
     /// Another computer picked from there opens on its list too, not on
     /// its home (Discord: Been).
-    @ObservationIgnored var chatListOpen = false
+    @PerceptionIgnored var chatListOpen = false
     /// Set by a switch made from the chat list; the new computer's
     /// ThreadsView takes it and opens its list.
-    @ObservationIgnored var landOnChatList = false
+    @PerceptionIgnored var landOnChatList = false
     /// Settings is up (RootView shows it). It stays up across a switch
     /// to another computer made in it (Discord: Been).
     var settingsOpen = false
@@ -253,9 +253,9 @@ final class AppModel {
     private var pushRegistrationTask: Task<Void, Never>?
     /// The `notify` the computers were last given (NotifyPrefs): a change
     /// to the settings or to the paired cores registers again.
-    @ObservationIgnored private var toldNotify: JSONValue?
-    @ObservationIgnored private var notifyResend: Task<Void, Never>?
-    @ObservationIgnored private var mirrorsWatch: Task<Void, Never>?
+    @PerceptionIgnored private var toldNotify: JSONValue?
+    @PerceptionIgnored private var notifyResend: Task<Void, Never>?
+    @PerceptionIgnored private var mirrorsWatch: Task<Void, Never>?
 
     /// Model the composer uses for new threads, kept per paired computer:
     /// each has its own providers, and one computer's pick was reset
@@ -307,7 +307,7 @@ final class AppModel {
     /// app's sockets, so the link usually drops right after, and its full
     /// redial (TLS, the E2E handshake through the relay, the socket open)
     /// takes a few seconds: the note used to flash on nearly every unlock.
-    @ObservationIgnored private var resumedAt: ContinuousClock.Instant?
+    @PerceptionIgnored private var resumedAt: ContinuousClock.Instant?
     static let resumeDropWindow: Duration = .seconds(10)
     /// A thread Alma opened to look at a herdr chat that stopped. Its result
     /// goes back to the main conversation, so the server leaves it out of the
@@ -331,9 +331,9 @@ final class AppModel {
     /// hiccup. Long enough for one to come back.
     static let dropHold: Duration = .seconds(5)
     /// When the threads socket last dropped, for the "back after" log line.
-    @ObservationIgnored private var linkDownAt: ContinuousClock.Instant?
-    @ObservationIgnored private var bootstrapRetry: Task<Void, Never>?
-    @ObservationIgnored private var bootstrapRetryDelay: Double = 2
+    @PerceptionIgnored private var linkDownAt: ContinuousClock.Instant?
+    @PerceptionIgnored private var bootstrapRetry: Task<Void, Never>?
+    @PerceptionIgnored private var bootstrapRetryDelay: Double = 2
 
     init() {
         Log.app.info("launch \(Log.deviceLine)")
@@ -835,7 +835,7 @@ final class AppModel {
 
     /// Replaced with each connection, so a fetch stuck on the old link is
     /// never waited on.
-    @ObservationIgnored private var listFetches = ListFetches<ListFetch>()
+    @PerceptionIgnored private var listFetches = ListFetches<ListFetch>()
 
     private func bootstrap() async {
         await listFetches.run(.bootstrap) { [weak self] k in await self?.fetchList(k) }
@@ -1444,8 +1444,8 @@ final class AppModel {
             if let updated { adoptSettings(updated) } else { await refreshSettings() }
         }
     }
-    @ObservationIgnored private var featureEdits = 0
-    @ObservationIgnored private var featureSave: Task<Void, Never>?
+    @PerceptionIgnored private var featureEdits = 0
+    @PerceptionIgnored private var featureSave: Task<Void, Never>?
 
     /// The computer's tool or translation model (Settings/BackgroundModel.swift);
     /// nil: none. Sent one after another; only the last answer is taken, or
@@ -1465,8 +1465,8 @@ final class AppModel {
             LiveTranslator.shared.refreshModel()
         }
     }
-    @ObservationIgnored private var backgroundModelEdits = 0
-    @ObservationIgnored private var backgroundModelSave: Task<Void, Never>?
+    @PerceptionIgnored private var backgroundModelEdits = 0
+    @PerceptionIgnored private var backgroundModelSave: Task<Void, Never>?
 
     private func saveUISwitch(_ key: String, _ on: Bool) {
         settingsFresh = true
@@ -1550,8 +1550,8 @@ final class AppModel {
     }
 
     static let readiedStays: Duration = .seconds(2)
-    @ObservationIgnored private var readied: ThreadModel?
-    @ObservationIgnored private var readiedEnds: Task<Void, Never>?
+    @PerceptionIgnored private var readied: ThreadModel?
+    @PerceptionIgnored private var readiedEnds: Task<Void, Never>?
 
     /// Nobody opened it. It goes at once, a reply under way in it or not:
     /// the list has its own marks. One that found a message still to be sent
@@ -1610,7 +1610,7 @@ final class AppModel {
     }
 
     /// How many chat pages hold each model (see `ThreadModelLease`).
-    @ObservationIgnored private var modelHolds: [ObjectIdentifier: Int] = [:]
+    @PerceptionIgnored private var modelHolds: [ObjectIdentifier: Int] = [:]
 
     /// A chat page took its model for as long as the page exists. Not for
     /// as long as it is visible: a page pushed over it (a session chip, a
@@ -1650,7 +1650,7 @@ final class AppModel {
     /// Models whose pages closed while they were still at work. Each used
     /// to stay for good, its whole conversation with it: a few sessions
     /// left generating took a 3 GB iPhone past its memory limit.
-    @ObservationIgnored private var settling: Set<ObjectIdentifier> = []
+    @PerceptionIgnored private var settling: Set<ObjectIdentifier> = []
 
     /// Let go of the closed pages' models that have finished their work.
     private func releaseSettled() {
@@ -2008,7 +2008,7 @@ final class AppModel {
 
     /// Activity newer than the row's `updatedAt` that was held back (see
     /// `bumpThreadActivity`'s `coalesce`).
-    @ObservationIgnored private var heldActivity: [String: Date] = [:]
+    @PerceptionIgnored private var heldActivity: [String: Date] = [:]
 
     /// A chat's latest activity, held-back writes included.
     func latestActivity(_ t: ChatThread) -> Date {
@@ -2145,7 +2145,7 @@ final class AppModel {
     /// Returns once something the mirrors are read from has changed.
     private func pushMirrorsChange() async {
         await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
-            withObservationTracking { _ = pushMirrors } onChange: { c.resume() }
+            withPerceptionTracking { _ = pushMirrors } onChange: { c.resume() }
         }
     }
 

@@ -11,7 +11,7 @@
 // anyone holds it (`retain`/`release`) and goes away after the last.
 
 import Foundation
-import Observation
+import Perception
 import QuartzCore
 import SwiftUI
 import WebRTC
@@ -337,13 +337,13 @@ struct ScreenPrivacyScreen: Equatable {
     }
 }
 
-@MainActor @Observable
+@MainActor @Perceptible
 final class ScreenLiveModel: Identifiable {
     private unowned let app: AppModel
     /// Another paired computer's screen, beside the one on screen: its
     /// link, and its pairing's id. Nil: the computer on screen.
-    @ObservationIgnored private let otherBackend: (any Backend)?
-    @ObservationIgnored private let otherPairing: String?
+    @PerceptionIgnored private let otherBackend: (any Backend)?
+    @PerceptionIgnored private let otherPairing: String?
     private var backend: (any Backend)? { otherBackend ?? app.api?.backend }
 
     /// The last JPEG frame of the display (dropped once video draws).
@@ -382,7 +382,7 @@ final class ScreenLiveModel: Identifiable {
     /// The Mac's menu bar and Dock, shown or auto-hidden (the Session
     /// sheet's switches); nil where the Mac can't say (Windows, Linux).
     private(set) var macChrome: ScreenMacChrome?
-    @ObservationIgnored private var macChromeAsked = false
+    @PerceptionIgnored private var macChromeAsked = false
     /// The computer's monitors blacked out while the phone is on it.
     private(set) var privacy = ScreenPrivacyScreen()
     /// The room last told the Mac to make its display at ("Fit to phone
@@ -393,19 +393,19 @@ final class ScreenLiveModel: Identifiable {
     /// is drawn, so the stage never shows the old picture stretched, or a
     /// black box, and then eases into the new shape (ScreenStage.morph).
     private(set) var shapeHold: CGSize?
-    @ObservationIgnored private var shapeHoldEnd: Task<Void, Never>?
-    @ObservationIgnored private var phoneFit = ScreenPhoneFit()
-    @ObservationIgnored private var phoneReport: Task<Void, Never>?
+    @PerceptionIgnored private var shapeHoldEnd: Task<Void, Never>?
+    @PerceptionIgnored private var phoneFit = ScreenPhoneFit()
+    @PerceptionIgnored private var phoneReport: Task<Void, Never>?
     /// The Mac's display still not of the shape told it a while after
     /// (checkPhoneShape), and the shape already asked again for.
-    @ObservationIgnored private var phoneShapeCheck: Task<Void, Never>?
-    @ObservationIgnored private var phoneShapeRetried: CGSize?
-    @ObservationIgnored private var phoneDisplayMacError: String?
+    @PerceptionIgnored private var phoneShapeCheck: Task<Void, Never>?
+    @PerceptionIgnored private var phoneShapeRetried: CGSize?
+    @PerceptionIgnored private var phoneDisplayMacError: String?
     /// The computer's monitors when it has several to choose from (empty
     /// when it has one, or is an Alma that doesn't offer a choice).
     private(set) var displays: [ScreenDisplayChoice] = []
     /// The monitor the phone asked for; nil follows the computer's own pick.
-    @ObservationIgnored private var chosenDisplayId: Int?
+    @PerceptionIgnored private var chosenDisplayId: Int?
     /// The shown monitor's workspaces (a Linux desktop on Hyprland or Sway);
     /// empty where there are none to switch.
     private(set) var workspaces: [ScreenWorkspace] = []
@@ -497,9 +497,9 @@ final class ScreenLiveModel: Identifiable {
     /// Why the app last chosen in the dock didn't come where the phone
     /// looks; shown over the dock for a moment.
     private(set) var dockNotice: String?
-    @ObservationIgnored private var dockCheck: Task<Void, Never>?
+    @PerceptionIgnored private var dockCheck: Task<Void, Never>?
     /// Window lists that came back for the orb, counted.
-    @ObservationIgnored private var orbListsSeen = 0
+    @PerceptionIgnored private var orbListsSeen = 0
     /// The window the phone asked for; nil is the whole desktop. Kept while
     /// the Mac is locked (its status names no window then) and dropped only
     /// when the Mac says the window closed.
@@ -515,9 +515,9 @@ final class ScreenLiveModel: Identifiable {
     /// The desktop's own size, remembered while a window fills the picture.
     private(set) var desktopSize: CGSize = .zero
     /// App icons seen in the window list, so the target button keeps one.
-    @ObservationIgnored private var appIcons: [String: UIImage] = [:]
-    @ObservationIgnored private var windowsTimeout: Task<Void, Never>?
-    @ObservationIgnored private var windowNoticeTask: Task<Void, Never>?
+    @PerceptionIgnored private var appIcons: [String: UIImage] = [:]
+    @PerceptionIgnored private var windowsTimeout: Task<Void, Never>?
+    @PerceptionIgnored private var windowNoticeTask: Task<Void, Never>?
     /// "jpeg", "video" (Chromium screen capture) or "video-jpeg" (video
     /// painted from the helper's screenshots).
     private(set) var mode = "jpeg"
@@ -543,20 +543,20 @@ final class ScreenLiveModel: Identifiable {
     var unlockHint: String { typeToUnlock ? Self.typeToUnlockText : Self.unlockAtComputerText }
     var unlockStatus: String { typeToUnlock ? String(localized: "Locked — type the password to unlock") : String(localized: "Locked — unlock it at the computer") }
     private(set) var unlockState: ScreenUnlockState = .idle
-    @ObservationIgnored private var rememberPending: String?
-    @ObservationIgnored private var autoAttempt = false
+    @PerceptionIgnored private var rememberPending: String?
+    @PerceptionIgnored private var autoAttempt = false
     /// Gives up on an unlock the computer never answered (its reply went out
     /// on a socket that dropped, or an older desktop), so the card is never
     /// left spinning. Longer than the desktop's own 20s limit on the helper.
-    @ObservationIgnored private var unlockWatchdog: Task<Void, Never>?
+    @PerceptionIgnored private var unlockWatchdog: Task<Void, Never>?
     /// The remembered password was tried for this lock already: a wrong one
     /// is not typed again and again.
-    @ObservationIgnored private var autoUnlockTried = false
+    @PerceptionIgnored private var autoUnlockTried = false
     /// Voice input, shared by the Screen tab and the full-screen page.
     let dictation = Dictation()
     /// True for a moment after the Mac's clipboard landed on the phone.
     private(set) var clipboardNotice = false
-    @ObservationIgnored private var clipboardNoticeTask: Task<Void, Never>?
+    @PerceptionIgnored private var clipboardNoticeTask: Task<Void, Never>?
 
     private(set) var videoTrack: RTCVideoTrack?
     /// The Mac's sound, when the Mac sends it (older Macs don't).
@@ -584,7 +584,7 @@ final class ScreenLiveModel: Identifiable {
     /// The preset's size is held: a slow link costs frames, not sharpness
     /// (the session's HD and Native, Discord: Axel Burks).
     private(set) var qualityHold = UserDefaults.standard.bool(forKey: ScreenQuality.holdKey)
-    @ObservationIgnored private var settingPicture = false
+    @PerceptionIgnored private var settingPicture = false
     var qualityJSON: JSONValue { quality.json(hold: qualityHold) }
 
     /// The session's Picture choice: a preset, held or left to the link.
@@ -604,57 +604,57 @@ final class ScreenLiveModel: Identifiable {
     /// Something to draw: a JPEG or the live track.
     var hasPicture: Bool { frame != nil || rtcActive }
 
-    @ObservationIgnored private var rtc: BrowserRTC?
-    @ObservationIgnored private var rtcAttempts = 0
-    @ObservationIgnored private var rtcRetry: Task<Void, Never>?
-    @ObservationIgnored private var videoWatchdog: Task<Void, Never>?
-    @ObservationIgnored private var rtcConnectWatchdog: Task<Void, Never>?
-    @ObservationIgnored private var rtcDisconnectWatchdog: Task<Void, Never>?
-    @ObservationIgnored private var boundWatchdog: Task<Void, Never>?
-    @ObservationIgnored private var rtcHealthyAt: Date?
-    @ObservationIgnored private var socket: (any BackendSocket)?
-    @ObservationIgnored private var socketLoop: Task<Void, Never>?
-    @ObservationIgnored private var redialToken: UUID?
-    @ObservationIgnored private var reconnectBackoff: Task<Void, Never>?
-    @ObservationIgnored private var redialedAt: Date = .distantPast
-    @ObservationIgnored private var lastForceReconnectAt: Date = .distantPast
-    @ObservationIgnored private var inputWatch = ScreenInputWatch()
-    @ObservationIgnored private var rtcInputFailures = 0
-    @ObservationIgnored private var holders = 0
-    @ObservationIgnored private var pendingDisconnect: Task<Void, Never>?
+    @PerceptionIgnored private var rtc: BrowserRTC?
+    @PerceptionIgnored private var rtcAttempts = 0
+    @PerceptionIgnored private var rtcRetry: Task<Void, Never>?
+    @PerceptionIgnored private var videoWatchdog: Task<Void, Never>?
+    @PerceptionIgnored private var rtcConnectWatchdog: Task<Void, Never>?
+    @PerceptionIgnored private var rtcDisconnectWatchdog: Task<Void, Never>?
+    @PerceptionIgnored private var boundWatchdog: Task<Void, Never>?
+    @PerceptionIgnored private var rtcHealthyAt: Date?
+    @PerceptionIgnored private var socket: (any BackendSocket)?
+    @PerceptionIgnored private var socketLoop: Task<Void, Never>?
+    @PerceptionIgnored private var redialToken: UUID?
+    @PerceptionIgnored private var reconnectBackoff: Task<Void, Never>?
+    @PerceptionIgnored private var redialedAt: Date = .distantPast
+    @PerceptionIgnored private var lastForceReconnectAt: Date = .distantPast
+    @PerceptionIgnored private var inputWatch = ScreenInputWatch()
+    @PerceptionIgnored private var rtcInputFailures = 0
+    @PerceptionIgnored private var holders = 0
+    @PerceptionIgnored private var pendingDisconnect: Task<Void, Never>?
     /// The window list was asked for while the socket was down: ask again
     /// once it is back.
-    @ObservationIgnored private var windowsPending = false
-    @ObservationIgnored private var decoding = false
-    @ObservationIgnored private var pendingFrame: String?
-    @ObservationIgnored private var pendingFrameData: Data?
-    @ObservationIgnored private var pendingSeq: Int?
-    @ObservationIgnored private var scrollRemainder = CGVector(dx: 0, dy: 0)
-    @ObservationIgnored private var lastFrameAt: Date?
+    @PerceptionIgnored private var windowsPending = false
+    @PerceptionIgnored private var decoding = false
+    @PerceptionIgnored private var pendingFrame: String?
+    @PerceptionIgnored private var pendingFrameData: Data?
+    @PerceptionIgnored private var pendingSeq: Int?
+    @PerceptionIgnored private var scrollRemainder = CGVector(dx: 0, dy: 0)
+    @PerceptionIgnored private var lastFrameAt: Date?
     /// The still pictures' bytes over the last few seconds: the link's
     /// speed when no video reports one (a relay, Discord: Axel Burks).
-    @ObservationIgnored private var stillBytes: [(at: Date, bytes: Int)] = []
+    @PerceptionIgnored private var stillBytes: [(at: Date, bytes: Int)] = []
     private(set) var stillKbps = 0
     /// The device pixels the picture is shown in, zoom included: the Mac
     /// sends no more than that (and refines the still picture after).
-    @ObservationIgnored private var viewPixels: CGSize?
-    @ObservationIgnored private var viewReport: Task<Void, Never>?
+    @PerceptionIgnored private var viewPixels: CGSize?
+    @PerceptionIgnored private var viewReport: Task<Void, Never>?
     /// Removed with the model: a block observer stays registered until
     /// removed, so every model ever made (one per chat opened) still ran its
     /// blocks on each settings write and keyboard move (postmortem/386).
-    @ObservationIgnored private let lifeObservers = ObserverTokens()
+    @PerceptionIgnored private let lifeObservers = ObserverTokens()
     /// The picture stands still while the computer is still sending
     /// (ScreenFreezeWatch): shown on the picture, and rebuilt if it lasts.
     private(set) var frozen: ScreenFreezeWatch.State?
-    @ObservationIgnored private var freeze = ScreenFreezeWatch()
-    @ObservationIgnored private var freezeLoop: Task<Void, Never>?
+    @PerceptionIgnored private var freeze = ScreenFreezeWatch()
+    @PerceptionIgnored private var freezeLoop: Task<Void, Never>?
     /// The video frames the stage put on screen (its surfaces count them).
     let videoCounter = ScreenVideoCounter()
-    @ObservationIgnored private var videoCounted = 0
-    @ObservationIgnored private var rebuiltAt: Date?
+    @PerceptionIgnored private var videoCounted = 0
+    @PerceptionIgnored private var rebuiltAt: Date?
     /// The freeze the last rebuild was for, and how many it has had: the
     /// first rebuilds the video, the next the whole link.
-    @ObservationIgnored private var rebuiltFor: (since: Date, count: Int)?
+    @PerceptionIgnored private var rebuiltFor: (since: Date, count: Int)?
     /// Bumped by a rebuild: the stage makes its video surface anew, as
     /// leaving the Screen page and opening it again did.
     private(set) var surfaceEpoch = 0
@@ -664,9 +664,9 @@ final class ScreenLiveModel: Identifiable {
     /// the video over the still only once a frame of this one was drawn.
     var videoKey: String { "\(videoTrackSerial).\(surfaceEpoch)" }
     /// Lines for the computer's log said while no socket was up.
-    @ObservationIgnored private var computerLog: [String] = []
-    @ObservationIgnored private var reportedAt = Date.distantPast
-    @ObservationIgnored private var reportedPictures = 0
+    @PerceptionIgnored private var computerLog: [String] = []
+    @PerceptionIgnored private var reportedAt = Date.distantPast
+    @PerceptionIgnored private var reportedPictures = 0
 
     // Mouse mode: the phone is a trackpad driving a pointer drawn over the
     // picture, for a desktop too small to hit with a fingertip.
@@ -832,24 +832,24 @@ final class ScreenLiveModel: Identifiable {
     private(set) var phoneDrawsPointer = DevFlags.screenMouse != ""
     /// The gestures card, the first time mouse mode comes on.
     private(set) var mouseHintShown = false
-    @ObservationIgnored private var mouseHintTask: Task<Void, Never>?
+    @PerceptionIgnored private var mouseHintTask: Task<Void, Never>?
     /// A pointer move not yet sent: moves go at most ~60 times a second,
     /// the latest position winning.
-    @ObservationIgnored private var movePending = false
-    @ObservationIgnored private var lastMoveSent: CFTimeInterval = 0
-    @ObservationIgnored private var inputSeq = 0
-    @ObservationIgnored private var buttonHeld = false
+    @PerceptionIgnored private var movePending = false
+    @PerceptionIgnored private var lastMoveSent: CFTimeInterval = 0
+    @PerceptionIgnored private var inputSeq = 0
+    @PerceptionIgnored private var buttonHeld = false
     /// The scrollbar under the pointer on the computer (mouse mode), for
     /// the edge strip to mirror; nil while none is known, and the strip is
     /// a trackpad's edge. Only the strip reads it.
     private(set) var scrollInfo: ScreenScrollInfo?
     /// Scrolling not yet sent: like moves, at most one message a frame
     /// (~60 a second), the steps between added up and the last target kept.
-    @ObservationIgnored private var scrollAt: CGPoint?
-    @ObservationIgnored private var scrollTarget: Double?
-    @ObservationIgnored private var lastScrollSent: CFTimeInterval = 0
-    @ObservationIgnored private var scrollFlush: Task<Void, Never>?
-    @ObservationIgnored private var moveFlush: Task<Void, Never>?
+    @PerceptionIgnored private var scrollAt: CGPoint?
+    @PerceptionIgnored private var scrollTarget: Double?
+    @PerceptionIgnored private var lastScrollSent: CFTimeInterval = 0
+    @PerceptionIgnored private var scrollFlush: Task<Void, Never>?
+    @PerceptionIgnored private var moveFlush: Task<Void, Never>?
 
     init(app: AppModel, computer: String? = nil) {
         self.app = app
@@ -1581,10 +1581,10 @@ final class ScreenLiveModel: Identifiable {
     /// a display stream does; "WxH" (e.g. "2400x1400") sends a frame of
     /// that size whatever the picture's own, as a stream sized before its
     /// window changed shape.
-    @ObservationIgnored private var debugVideo: (source: RTCVideoSource, task: Task<Void, Never>?)?
+    @PerceptionIgnored private var debugVideo: (source: RTCVideoSource, task: Task<Void, Never>?)?
     /// Sends frames of a picture on the stand-in track (ALMA_DEV_SCREEN_TAP_RED).
-    @ObservationIgnored private var debugVideoSend: ((CVPixelBuffer, Int) -> Void)?
-    @ObservationIgnored private var debugVideoSize: CGSize = .zero
+    @PerceptionIgnored private var debugVideoSend: ((CVPixelBuffer, Int) -> Void)?
+    @PerceptionIgnored private var debugVideoSize: CGSize = .zero
     /// Stand-in video links made so far, shown as the stage's value for
     /// UI tests ("video link N").
     private(set) var debugVideoLinks = 0

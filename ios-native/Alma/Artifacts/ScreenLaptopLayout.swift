@@ -12,6 +12,7 @@
 // laptop; one running down is the book, which stays as it is.
 
 import SwiftUI
+import Perception
 
 // MARK: - Posture
 
@@ -123,7 +124,8 @@ private struct ScreenLaptopPostureReader: ViewModifier {
                                      progress: hand, was: reported == true)
     }
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         observingHinge(content)
             // Measured under the keyboard: the hinge stays where it is when
             // the keyboard comes up. Measured above it, the room left
@@ -138,7 +140,7 @@ private struct ScreenLaptopPostureReader: ViewModifier {
             }
             // The first answer at once (the page opens as the phone is),
             // every later one once it has held.
-            .onChange(of: laptop, initial: true) { _, now in
+            .onChangeCompat(of: laptop, initial: true) { _, now in
                 guard reported == nil else { return }
                 reported = now
                 onChange(now)
@@ -151,7 +153,7 @@ private struct ScreenLaptopPostureReader: ViewModifier {
                 reported = now
                 onChange(now)
             }
-            .onChange(of: hand) { _, p in
+            .onChangeCompat(of: hand) { _, p in
                 guard let p, let onHand else { return }
                 let now = Date()
                 Log.view.debug("hinge p=\(String(format: "%.3f", p)) dt=\(Int(now.timeIntervalSince(lastSample) * 1000))ms")
@@ -162,6 +164,9 @@ private struct ScreenLaptopPostureReader: ViewModifier {
             .onAppear { devFold.startIfAsked() }
             #endif
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
 
     @ViewBuilder private func observingHinge(_ content: Content) -> some View {
         #if compiler(>=6.4)
@@ -195,7 +200,7 @@ extension View {
 /// opens, it folds from flat to 115° over 0.6s as a hand would, holds 3s,
 /// opens back over 0.6s, and goes round again. `=timed` sends only the
 /// status, no angle: the hinge of a system that doesn't say how far.
-@MainActor @Observable final class ScreenLaptopDevFold {
+@MainActor @Perceptible final class ScreenLaptopDevFold {
     static let shared = ScreenLaptopDevFold()
     private(set) var running = false
     private(set) var hinge: ScreenLaptopPosture.Hinge? = .fullyOpen
@@ -450,7 +455,8 @@ private struct ScreenLaptopLid: ViewModifier, Animatable {
         set { progress = newValue }
     }
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         let drawn = ScreenLaptopMotion.lerp(from, to, progress)
         let scale = laid.width > 0 ? drawn.width / laid.width : 1
         return content
@@ -458,6 +464,10 @@ private struct ScreenLaptopLid: ViewModifier, Animatable {
                                                   y: size.height > 0 ? laid.midY / size.height : 0.5))
             .offset(x: drawn.midX - laid.midX, y: drawn.midY - laid.midY)
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
 }
 
 /// What fades with the fold: opaque from `reach` on (0: always).
@@ -470,9 +480,14 @@ struct ScreenLaptopReach: ViewModifier, Animatable {
         set { progress = newValue }
     }
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         content.opacity(reach > 0 ? min(max(progress / reach, 0), 1) : 1)
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
 }
 
 /// Where the picture is, the layout reports up: on the whole room now
@@ -575,111 +590,113 @@ struct ScreenLaptopLayout<Screen: View, Bar: View>: View {
     @State private var windowTop: CGFloat = 0
 
     var body: some View {
-        GeometryReader { g in
-            // Read the proxy here, in the body, never in an action closure:
-            // an onChange that runs as the page turns (or under a sheet)
-            // finds the proxy's graph gone and SwiftUI faults on it
-            // (Discord: jym, Control sideways).
-            let global = g.frame(in: .global)
-            let size = g.size
-            let insets = g.safeAreaInsets
-            let split = ScreenLaptopSplit.make(height: g.size.height,
-                                               divisions: ScreenLaptopPosture.divisions(in: g),
-                                               middle: global.maxY / 2 - global.minY)
-            // Filling, the reader already stops at the keyboard when it is
-            // up (only the container's safe area is ignored).
-            let fullRoom = CGSize(width: g.size.width, height: fills && !folded ? g.size.height : Self.fullRoomHeight(
-                size: g.size.height, bottomInset: g.safeAreaInsets.bottom, top: global.minY, visibleBottom: visibleBottom))
-            // The lid and the keys under it, as the page's picture area
-            // has them (the lid from the top bar's bottom edge).
-            // A status bar across the whole top (an iPhone's) keeps its row:
-            // the band starts under it. A status that only takes a corner
-            // (the Duo's pill) or a column leaves the top edge to the band,
-            // and a lid reaching the window's right edge keeps the corner clear.
-            let barTop = folded && barInLid ? max(0, windowTop - global.minY) : 0
-            let corner = barTop == 0 && windowMaxX > 0 && windowMaxX - global.maxX < 1 ? ScreenLidBand.statusCorner : 0
-            let band = folded && barInLid ? barTop + ScreenLidBand.height(content: barContent) : 0
-            let area = ScreenPictureArea.lid(page: g.size, split: split, top: band)
-            let lidRoom = area.picture.size
-            let deck = area.below ?? .zero
-            let room = folded ? lidRoom : fullRoom
-            let follows = folded || deckShown
-            let stageSteady = follows || steady.width != room.width || room.height > steady.height ? room : steady
-            let rest = follows ? nil : restBottom
-            let open = ScreenStage.rested(ScreenStage.open(room, maxY: global.minY + room.height, underTop: folded ? nil : underTop),
-                                          top: global.minY, restBottom: rest)
-            let laid = Self.picture(aspect, room: open, steady: ScreenStage.rested(stageSteady, top: global.minY, restBottom: rest),
-                                    zoom: zoom.scale, width: room.width)
-            let full = folded ? Self.picture(aspect, room: fullRoom, steady: fullRoom, zoom: zoom.scale) : laid
-            let lid = Self.picture(aspect, room: lidRoom, steady: lidRoom, zoom: zoom.scale).offsetBy(dx: 0, dy: area.picture.minY)
-            let lidFit = ScreenStage.layout(aspect, room: lidRoom, steady: lidRoom, scale: 1).fit
-            let from = origin.map { $0.offsetBy(dx: -global.minX, dy: -global.minY) } ?? full
-            let metrics = ScreenLaptopMetrics(size: deck.size)
-            let keysTop = deck.minY + metrics.top + (metrics.strip > 0 ? metrics.strip + metrics.gap : 0)
-            let deckBottom = folded ? g.safeAreaInsets.bottom : deckInset
-            let clear = from.maxY <= keysTop || from.maxY <= lid.maxY
-                ? 0 : (from.maxY - keysTop) / (from.maxY - lid.maxY)
-            let rooms = ScreenLaptopRooms(full: full.offsetBy(dx: global.minX, dy: global.minY),
-                                          clearAt: min(max(Double(clear), ScreenLaptopMotion.lightFloor), 0.9))
-            ZStack(alignment: .top) {
-                #if DEBUG
-                // The lid the picture fills, top bar to hinge, for a UI test
-                // to measure it against (the stage inside is moved there).
-                // The element is the lid's size: one the page's size lay
-                // over the keys and took XCUITest's taps on them.
-                if folded {
-                    Color.black.opacity(0.01)
-                        .frame(width: area.picture.width, height: area.picture.height)
-                        .accessibilityElement()
-                        .accessibilityLabel(Text(verbatim: "room"))
-                        .accessibilityIdentifier("screen.room")
-                        .allowsHitTesting(false)
-                        .offset(x: area.picture.minX, y: area.picture.minY)
-                        .frame(width: g.size.width, height: g.size.height, alignment: .topLeading)
-                        .allowsHitTesting(false)
+        GeometryReader {g in
+            WithPerceptionTracking {
+                // Read the proxy here, in the body, never in an action closure:
+                // an onChange that runs as the page turns (or under a sheet)
+                // finds the proxy's graph gone and SwiftUI faults on it
+                // (Discord: jym, Control sideways).
+                let global = g.frame(in: .global)
+                let size = g.size
+                let insets = g.safeAreaInsets
+                let split = ScreenLaptopSplit.make(height: g.size.height,
+                                                   divisions: ScreenLaptopPosture.divisions(in: g),
+                                                   middle: global.maxY / 2 - global.minY)
+                // Filling, the reader already stops at the keyboard when it is
+                // up (only the container's safe area is ignored).
+                let fullRoom = CGSize(width: g.size.width, height: fills && !folded ? g.size.height : Self.fullRoomHeight(
+                    size: g.size.height, bottomInset: g.safeAreaInsets.bottom, top: global.minY, visibleBottom: visibleBottom))
+                // The lid and the keys under it, as the page's picture area
+                // has them (the lid from the top bar's bottom edge).
+                // A status bar across the whole top (an iPhone's) keeps its row:
+                // the band starts under it. A status that only takes a corner
+                // (the Duo's pill) or a column leaves the top edge to the band,
+                // and a lid reaching the window's right edge keeps the corner clear.
+                let barTop = folded && barInLid ? max(0, windowTop - global.minY) : 0
+                let corner = barTop == 0 && windowMaxX > 0 && windowMaxX - global.maxX < 1 ? ScreenLidBand.statusCorner : 0
+                let band = folded && barInLid ? barTop + ScreenLidBand.height(content: barContent) : 0
+                let area = ScreenPictureArea.lid(page: g.size, split: split, top: band)
+                let lidRoom = area.picture.size
+                let deck = area.below ?? .zero
+                let room = folded ? lidRoom : fullRoom
+                let follows = folded || deckShown
+                let stageSteady = follows || steady.width != room.width || room.height > steady.height ? room : steady
+                let rest = follows ? nil : restBottom
+                let open = ScreenStage.rested(ScreenStage.open(room, maxY: global.minY + room.height, underTop: folded ? nil : underTop),
+                                              top: global.minY, restBottom: rest)
+                let laid = Self.picture(aspect, room: open, steady: ScreenStage.rested(stageSteady, top: global.minY, restBottom: rest),
+                                        zoom: zoom.scale, width: room.width)
+                let full = folded ? Self.picture(aspect, room: fullRoom, steady: fullRoom, zoom: zoom.scale) : laid
+                let lid = Self.picture(aspect, room: lidRoom, steady: lidRoom, zoom: zoom.scale).offsetBy(dx: 0, dy: area.picture.minY)
+                let lidFit = ScreenStage.layout(aspect, room: lidRoom, steady: lidRoom, scale: 1).fit
+                let from = origin.map { $0.offsetBy(dx: -global.minX, dy: -global.minY) } ?? full
+                let metrics = ScreenLaptopMetrics(size: deck.size)
+                let keysTop = deck.minY + metrics.top + (metrics.strip > 0 ? metrics.strip + metrics.gap : 0)
+                let deckBottom = folded ? g.safeAreaInsets.bottom : deckInset
+                let clear = from.maxY <= keysTop || from.maxY <= lid.maxY
+                    ? 0 : (from.maxY - keysTop) / (from.maxY - lid.maxY)
+                let rooms = ScreenLaptopRooms(full: full.offsetBy(dx: global.minX, dy: global.minY),
+                                              clearAt: min(max(Double(clear), ScreenLaptopMotion.lightFloor), 0.9))
+                ZStack(alignment: .top) {
+                    #if DEBUG
+                    // The lid the picture fills, top bar to hinge, for a UI test
+                    // to measure it against (the stage inside is moved there).
+                    // The element is the lid's size: one the page's size lay
+                    // over the keys and took XCUITest's taps on them.
+                    if folded {
+                        Color.black.opacity(0.01)
+                            .frame(width: area.picture.width, height: area.picture.height)
+                            .accessibilityElement()
+                            .accessibilityLabel(Text(verbatim: "room"))
+                            .accessibilityIdentifier("screen.room")
+                            .allowsHitTesting(false)
+                            .offset(x: area.picture.minX, y: area.picture.minY)
+                            .frame(width: g.size.width, height: g.size.height, alignment: .topLeading)
+                            .allowsHitTesting(false)
+                    }
+                    #endif
+                    if deckShown || deckReady {
+                        ScreenLaptopDeck(live: live, picture: lidFit, bottomInset: deckBottom,
+                                         lit: lit && deckShown, zoom: $zoom, lidRoom: lidRoom, aspect: aspect,
+                                         onLeave: onLeave, onClose: onClose)
+                            .frame(width: deck.width, height: deck.height)
+                            .offset(x: deck.minX, y: deck.minY)
+                            .opacity(deckShown ? 1 : 0)
+                            .accessibilityHidden(!deckShown)
+                    }
+                    // Not clipped: on the way the picture is drawn outside its
+                    // room (the Screen tab's place).
+                    screen()
+                        .frame(width: g.size.width, height: room.height)
+                        .modifier(ScreenLaptopLid(progress: progress, size: CGSize(width: g.size.width, height: room.height), laid: laid, from: from, to: lid))
+                    // Over the screen, as the top bar is: whatever the picture
+                    // draws past its room on the way stays under the bar.
+                    if barInLid {
+                        bar()
+                            .fixedSize(horizontal: false, vertical: true)
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barContent = $0 }
+                            .padding(.leading, ScreenLidBand.edge)
+                            .padding(.trailing, ScreenLidBand.edge + corner)
+                            .frame(width: g.size.width, height: max(band - barTop, ScreenLidBand.least))
+                            .contentShape(Rectangle())
+                            .accessibilityElement(children: .contain)
+                            .accessibilityIdentifier("screen.topBar")
+                            .padding(.top, barTop)
+                    }
                 }
-                #endif
-                if deckShown || deckReady {
-                    ScreenLaptopDeck(live: live, picture: lidFit, bottomInset: deckBottom,
-                                     lit: lit && deckShown, zoom: $zoom, lidRoom: lidRoom, aspect: aspect,
-                                     onLeave: onLeave, onClose: onClose)
-                        .frame(width: deck.width, height: deck.height)
-                        .offset(x: deck.minX, y: deck.minY)
-                        .opacity(deckShown ? 1 : 0)
-                        .accessibilityHidden(!deckShown)
+                .frame(width: g.size.width, height: g.size.height, alignment: .top)
+                .onChangeCompat(of: room, initial: true) { _, now in
+                    if follows || steady.width != now.width || now.height > steady.height { steady = now }
+                    if folded { Log.view.info("screen picture area: lid \(ScreenFullView.text(area.picture)) keys \(ScreenFullView.text(deck)) in \(VideoLog.text(size))") }
+                    Log.view.info("screen full room: \(VideoLog.text(now)) in \(VideoLog.text(size)) at y \(String(format: "%.1f", global.minY)) visible to \(visibleBottom.map { String(format: "%.1f", $0) } ?? "-") insets top \(String(format: "%.1f", insets.top)) bottom \(String(format: "%.1f", insets.bottom))\(folded ? " folded" : "")")
                 }
-                // Not clipped: on the way the picture is drawn outside its
-                // room (the Screen tab's place).
-                screen()
-                    .frame(width: g.size.width, height: room.height)
-                    .modifier(ScreenLaptopLid(progress: progress, size: CGSize(width: g.size.width, height: room.height), laid: laid, from: from, to: lid))
-                // Over the screen, as the top bar is: whatever the picture
-                // draws past its room on the way stays under the bar.
-                if barInLid {
-                    bar()
-                        .fixedSize(horizontal: false, vertical: true)
-                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barContent = $0 }
-                        .padding(.leading, ScreenLidBand.edge)
-                        .padding(.trailing, ScreenLidBand.edge + corner)
-                        .frame(width: g.size.width, height: max(band - barTop, ScreenLidBand.least))
-                        .contentShape(Rectangle())
-                        .accessibilityElement(children: .contain)
-                        .accessibilityIdentifier("screen.topBar")
-                        .padding(.top, barTop)
+                .onChangeCompat(of: rooms, initial: true) { _, now in onRooms(now) }
+                .onChangeCompat(of: band, initial: true) { _, now in
+                    if now > 0 { Log.view.info("screen lid bar: band \(String(format: "%.0f", now)) corner \(String(format: "%.0f", corner)) lid \(ScreenFullView.text(area.picture)) window right \(String(format: "%.0f", windowMaxX)) status top \(String(format: "%.0f", windowTop)) insets top \(String(format: "%.1f", insets.top)) trailing \(String(format: "%.1f", insets.trailing))") }
                 }
+                .onChangeCompat(of: insets.bottom, initial: true) { _, inset in if folded { deckInset = inset } }
+                .onChangeCompat(of: deckShown, initial: true) { [bottom = insets.bottom] _, now in if now { deckInset = bottom } }
             }
-            .frame(width: g.size.width, height: g.size.height, alignment: .top)
-            .onChange(of: room, initial: true) { _, now in
-                if follows || steady.width != now.width || now.height > steady.height { steady = now }
-                if folded { Log.view.info("screen picture area: lid \(ScreenFullView.text(area.picture)) keys \(ScreenFullView.text(deck)) in \(VideoLog.text(size))") }
-                Log.view.info("screen full room: \(VideoLog.text(now)) in \(VideoLog.text(size)) at y \(String(format: "%.1f", global.minY)) visible to \(visibleBottom.map { String(format: "%.1f", $0) } ?? "-") insets top \(String(format: "%.1f", insets.top)) bottom \(String(format: "%.1f", insets.bottom))\(folded ? " folded" : "")")
-            }
-            .onChange(of: rooms, initial: true) { _, now in onRooms(now) }
-            .onChange(of: band, initial: true) { _, now in
-                if now > 0 { Log.view.info("screen lid bar: band \(String(format: "%.0f", now)) corner \(String(format: "%.0f", corner)) lid \(ScreenFullView.text(area.picture)) window right \(String(format: "%.0f", windowMaxX)) status top \(String(format: "%.0f", windowTop)) insets top \(String(format: "%.1f", insets.top)) trailing \(String(format: "%.1f", insets.trailing))") }
-            }
-            .onChange(of: insets.bottom, initial: true) { _, inset in if folded { deckInset = inset } }
-            .onChange(of: deckShown, initial: true) { [bottom = insets.bottom] _, now in if now { deckInset = bottom } }
         }
         // The deck reaches the bottom edge and keeps its keys clear of the
         // home indicator itself; the screen's middle is the window's. The
@@ -704,7 +721,7 @@ struct ScreenLaptopLayout<Screen: View, Bar: View>: View {
                     windowTop = status.width >= windowMaxX - 1 && windowMaxX > 0 && status.minY < 1 && status.height >= 20 ? status.maxY : 0
                 }
         }
-        .onChange(of: folded, initial: true) { _, now in
+        .onChangeCompat(of: folded, initial: true) { _, now in
             if now {
                 live.claimKeyboard(owner)
                 live.keyboardShown = false
@@ -749,7 +766,8 @@ struct ScreenLaptopBacklight: ViewModifier {
     let order: Int
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         typealias M = ScreenLaptopMotion
         let animation: Animation = reduceMotion
             ? M.enter.animation(M.fade)
@@ -759,6 +777,10 @@ struct ScreenLaptopBacklight: ViewModifier {
             .scaleEffect(lit || reduceMotion ? 1 : 0.96)
             .animation(animation, value: lit)
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
 }
 
 // MARK: - Trackpad
@@ -798,13 +820,15 @@ struct ScreenLaptopTrackpad: View {
                 }
             }
             .overlay {
-                GeometryReader { g in
-                    PageTouchSurface(size: picture, pageSize: live.displaySize, zoom: zoom,
-                                     viewport: g.size, longPress: true, pointer: { live.cursor }, anchorDrag: true) { event in
-                        if case .scroll(_, let by) = event, let onScroll {
-                            onScroll(by)
-                        } else {
-                            Self.handle(event, live: live)
+                GeometryReader {g in
+                    WithPerceptionTracking {
+                        PageTouchSurface(size: picture, pageSize: live.displaySize, zoom: zoom,
+                                         viewport: g.size, longPress: true, pointer: { live.cursor }, anchorDrag: true) { event in
+                            if case .scroll(_, let by) = event, let onScroll {
+                                onScroll(by)
+                            } else {
+                                Self.handle(event, live: live)
+                            }
                         }
                     }
                 }

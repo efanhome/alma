@@ -1,4 +1,5 @@
 import SwiftUI
+import Perception
 
 /// What a hardware-keyboard command asks the chat list for. Each request
 /// is new, so the same key twice is heard twice.
@@ -113,30 +114,32 @@ struct ChatPalette: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 22)
             } else {
-                ScrollViewReader { proxy in
-                    ScrollView {
-                        VStack(spacing: 2) {
-                            ForEach(Array(items.enumerated()), id: \.element.id) { i, item in
-                                if i == 1, case .chat = item, query.isEmpty {
-                                    Text("Recent")
-                                        .font(.footnote.weight(.semibold))
-                                        .foregroundStyle(Theme.Text.secondary)
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                        .padding(.horizontal, 12)
-                                        .padding(.top, 10)
-                                        .padding(.bottom, 4)
+                ScrollViewReader {proxy in
+                    WithPerceptionTracking {
+                        ScrollView {
+                            VStack(spacing: 2) {
+                                ForEach(Array(items.enumerated()), id: \.element.id) { i, item in
+                                    if i == 1, case .chat = item, query.isEmpty {
+                                        Text("Recent")
+                                            .font(.footnote.weight(.semibold))
+                                            .foregroundStyle(Theme.Text.secondary)
+                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                            .padding(.horizontal, 12)
+                                            .padding(.top, 10)
+                                            .padding(.bottom, 4)
+                                    }
+                                    row(item, selected: i == selection)
+                                        .id(item.id)
+                                        .onTapGesture { selection = i; pick(items) }
                                 }
-                                row(item, selected: i == selection)
-                                    .id(item.id)
-                                    .onTapGesture { selection = i; pick(items) }
                             }
+                            .padding(8)
                         }
-                        .padding(8)
-                    }
-                    .scrollBounceBehavior(.basedOnSize)
-                    .onChange(of: selection) { _, i in
-                        guard items.indices.contains(i) else { return }
-                        proxy.scrollTo(items[i].id)
+                        .compatScrollBounceBehavior()
+                        .onChangeCompat(of: selection) { _, i in
+                            guard items.indices.contains(i) else { return }
+                            proxy.scrollTo(items[i].id)
+                        }
                     }
                 }
                 .frame(maxHeight: 420)
@@ -146,10 +149,8 @@ struct ChatPalette: View {
         .frame(maxWidth: 560)
         .modifier(FloatingChrome(shape: RoundedRectangle(cornerRadius: 24, style: .continuous), interactive: false))
         .shadow(color: Theme.shade(0.18), radius: 30, y: 12)
-        .onKeyPress(.downArrow) { move(1, items.count); return .handled }
-        .onKeyPress(.upArrow) { move(-1, items.count); return .handled }
-        .onKeyPress(.escape) { onClose(); return .handled }
-        .onChange(of: query) { _, _ in selection = 0 }
+        .compatKeyPressListNavigation(move: { by in move(by, items.count) }, close: onClose)
+        .onChangeCompat(of: query) { _, _ in selection = 0 }
         .onAppear { focused = true }
     }
 
@@ -210,9 +211,13 @@ private struct KeyHint: View {
     let keys: String
     init(_ keys: String) { self.keys = keys }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Text(keys)
             .font(.subheadline.monospacedDigit())
             .foregroundStyle(Theme.Text.tertiary)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

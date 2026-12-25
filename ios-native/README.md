@@ -29,9 +29,21 @@ State rules mirror the desktop `threadStateLedger`: live WebSocket writes
 are tracked in `ThreadLedger`, and a REST snapshot may only drop a message
 when it was requested after that message's last live write.
 
-## Toolchain
+## Toolchain (branch `ios-16.2-support`: iOS 16.2+)
 
-- Xcode 26 / Swift 6 (strict concurrency), iOS 17+
+- Xcode 26+ / Swift 6 (strict concurrency); deployment target **iOS 16.2** (app, widgets, share extension, tests).
+- Observation is back-ported via [Perception](https://github.com/pointfreeco/swift-perception) pinned to `2.0.11`:
+  `@Perceptible` / `@PerceptionIgnored` / `PerceptionRegistrar` delegate to native Observation on iOS 17+ and use
+  Perception's fine-grained tracking below iOS 17. Views and escaping view closures wrap their content in
+  `WithPerceptionTracking` (bodies forward via `_observedBody`). `@CompatBindable` replaces `@Bindable` on both OS paths.
+- Compatibility shims live in `Alma/Design/CompatOSModifiers.swift` and `CompatContentUnavailableView.swift`.
+- Known iOS 16.2 differences (native features kept on iOS 17+ via `#available`): Metal stitchable shader effects
+  (`Shimmer`, `SendRipple`, `TouchRipple`), keyframe animations (`SubagentFace`, `SendRipple`), `symbolEffect`/`blurReplace`/`numericText(value:)`
+  and `sensoryFeedback` fall back to static/opacity equivalents; empty states use `CompatContentUnavailableView`;
+  the Quick Chat home-screen widget uses `StaticConfiguration` (tap opens a new chat, no long-press intent picker).
+- Installing on your own iPhone: regenerate with `xcodegen generate` and build Debug (or Release with the iOS 27 SDK) with your
+  own Apple team (`DEVELOPMENT_TEAM`, bundle identifiers and entitlements/profile), then `simctl`/`devicectl` or Xcode install.
+  Free Personal Team signing requires removing `aps-environment` (push notifications then unavailable).
 - [XcodeGen](https://github.com/yonaskolb/XcodeGen): `brew install xcodegen`
 - SwiftPM dependencies (resolved by Xcode): swift-markdown-ui, Highlightr
 

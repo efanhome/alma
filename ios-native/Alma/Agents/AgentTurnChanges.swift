@@ -5,6 +5,7 @@
 // "+N −M"; a tap lists the files with their diffs.
 
 import SwiftUI
+import Perception
 
 struct AgentTurnChanges: Equatable {
     struct Change: Equatable {
@@ -121,7 +122,8 @@ struct AgentTurnChangesButton: View {
     let changes: AgentTurnChanges
     @Binding var showing: Bool
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Button {
             showing = true
         } label: {
@@ -136,6 +138,9 @@ struct AgentTurnChangesButton: View {
         .accessibilityLabel(Text("Changes"))
         .accessibilityValue(Text(verbatim: "+\(changes.added) −\(changes.removed)"))
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 struct AgentTurnChangesSheet: View {
@@ -159,21 +164,23 @@ struct AgentTurnChangesSheet: View {
                 // scrolls under it, until the next file's name pushes it off:
                 // deep in a long diff, which file it is stays in sight.
                 LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
-                    ForEach(changes.files) { file in
-                        Section {
-                            if open.contains(file.id) {
-                                VStack(alignment: .leading, spacing: 8) {
-                                    ForEach(Array(file.changes.enumerated()), id: \.offset) { _, change in
-                                        diff(change, path: file.path)
+                    WithPerceptionTracking {
+                        ForEach(changes.files) { file in
+                            Section {
+                                if open.contains(file.id) {
+                                    VStack(alignment: .leading, spacing: 8) {
+                                        ForEach(Array(file.changes.enumerated()), id: \.offset) { _, change in
+                                            diff(change, path: file.path)
+                                        }
                                     }
+                                    .padding(.bottom, 8)
                                 }
-                                .padding(.bottom, 8)
+                            } header: {
+                                header(file)
+                                    .padding(.vertical, 8)
+                                    // Opaque, so the diff passing under it is hidden.
+                                    .background(Theme.Surface.background)
                             }
-                        } header: {
-                            header(file)
-                                .padding(.vertical, 8)
-                                // Opaque, so the diff passing under it is hidden.
-                                .background(Theme.Surface.background)
                         }
                     }
                 }
@@ -244,7 +251,8 @@ private struct TurnChangeDiff: View {
         return h.finalize()
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let key = key
         Group {
             if let rows, rows.key == key {
@@ -271,4 +279,7 @@ private struct TurnChangeDiff: View {
             rows = (key, out.0, out.1)
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

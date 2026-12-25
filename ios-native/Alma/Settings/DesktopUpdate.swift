@@ -4,6 +4,7 @@
 // (nobody may be at it); the phone asks instead.
 
 import SwiftUI
+import Perception
 
 struct DesktopUpdate: Sendable, Equatable {
     /// The version the computer runs.
@@ -129,9 +130,13 @@ struct DesktopUpdateRows: View {
                 }
                 .disabled(u.checking)
                 .alert("Couldn't Check for Updates", isPresented: Binding(get: { checkError != nil }, set: { if !$0 { checkError = nil } })) {
-                    Button("OK", role: .cancel) {}
-                } message: {
-                    Text(checkError ?? "")
+                    WithPerceptionTracking {
+                        Button("OK", role: .cancel) {}
+                    }
+                }message: {
+                    WithPerceptionTracking {
+                        Text(checkError ?? "")
+                    }
                 }
             }
         }
@@ -162,22 +167,30 @@ struct UpdateAllDevicesRow: View {
         .accessibilityIdentifier("settings.updateAll")
         .disabled(app.updatingAll != nil)
         .confirmationDialog("Update Alma on all your devices?", isPresented: $confirming, titleVisibility: .visible) {
-            Button("Update All") {
-                Task {
-                    let outcomes = await app.updateAllDevices()
-                    guard !outcomes.isEmpty else { return }
-                    Haptics.notify(.success)
-                    summary = Self.summary(outcomes)
+            WithPerceptionTracking {
+                Button("Update All") {
+                    Task {
+                        let outcomes = await app.updateAllDevices()
+                        guard !outcomes.isEmpty else { return }
+                        Haptics.notify(.success)
+                        summary = Self.summary(outcomes)
+                    }
                 }
+                Button("Cancel", role: .cancel) {}
             }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Each one downloads its update and restarts on it. A reply being written there stops.")
+        }message: {
+            WithPerceptionTracking {
+                Text("Each one downloads its update and restarts on it. A reply being written there stops.")
+            }
         }
         .alert("Update All Devices", isPresented: Binding(get: { summary != nil }, set: { if !$0 { summary = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(summary ?? "")
+            WithPerceptionTracking {
+                Button("OK", role: .cancel) {}
+            }
+        }message: {
+            WithPerceptionTracking {
+                Text(summary ?? "")
+            }
         }
     }
 
@@ -211,31 +224,43 @@ private struct DesktopRestartConfirmation: ViewModifier {
 
     private var title: String { String(localized: "Restart Alma on the computer to update?") }
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         content
             .confirmationDialog(title, isPresented: $isPresented, titleVisibility: .visible) {
-                Button("Restart Now") {
-                    asking = true
-                    Task {
-                        let r = await app.installDesktopUpdate()
-                        asking = false
-                        if r == .restarting {
-                            Haptics.notify(.success)
-                        } else {
-                            result = r
+                WithPerceptionTracking {
+                    Button("Restart Now") {
+                        asking = true
+                        Task {
+                            let r = await app.installDesktopUpdate()
+                            asking = false
+                            if r == .restarting {
+                                Haptics.notify(.success)
+                            } else {
+                                result = r
+                            }
                         }
                     }
+                    Button("Cancel", role: .cancel) {}
                 }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text("Alma closes and reopens on the new version, which takes a few seconds. A reply being written stops.")
+            }message: {
+                WithPerceptionTracking {
+                    Text("Alma closes and reopens on the new version, which takes a few seconds. A reply being written stops.")
+                }
             }
             .alert(alertTitle, isPresented: Binding(get: { result != nil }, set: { if !$0 { result = nil } })) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(alertMessage)
+                WithPerceptionTracking {
+                    Button("OK", role: .cancel) {}
+                }
+            }message: {
+                WithPerceptionTracking {
+                    Text(alertMessage)
+                }
             }
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
 
     private var alertTitle: String {
         switch result {
@@ -257,7 +282,8 @@ private struct DesktopRestartConfirmation: ViewModifier {
 struct DesktopUpdateDot: ViewModifier {
     @AppEnvironment private var app
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         content.overlay(alignment: .topTrailing) {
             if app.desktopUpdate?.needsAttention == true, app.desktopRestarting == nil {
                 Circle()
@@ -269,6 +295,10 @@ struct DesktopUpdateDot: ViewModifier {
             }
         }
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
 }
 
 extension View {
@@ -293,7 +323,8 @@ struct DesktopUpdateNote: View {
         return "\(p.id)|\(v)"
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         ZStack {
             if shown != nil, let v = app.desktopUpdate?.version {
                 HStack(spacing: 12) {
@@ -337,7 +368,7 @@ struct DesktopUpdateNote: View {
         }
         .desktopRestartConfirmation(isPresented: $confirming, version: app.desktopUpdate?.version, asking: $asking, result: $result)
         .animation(.spring(response: 0.45, dampingFraction: 0.82), value: shown)
-        .onChange(of: confirming) { _, on in
+        .onChangeCompat(of: confirming) { _, on in
             // Answered (either way) is seen: the note's job is done.
             if !on { shown = nil }
         }
@@ -362,4 +393,7 @@ struct DesktopUpdateNote: View {
             if shown == key, !confirming { shown = nil }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

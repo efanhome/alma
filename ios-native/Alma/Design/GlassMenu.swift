@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import Perception
 
 /// A menu of our own, drawn as the system's: a glass card under the control
 /// that opens it, a row per action (a mark, a title, a line under it), a
@@ -28,7 +29,8 @@ struct GlassMenuButton: View {
     @Environment(\.glassMenuClose) private var close
     @Environment(\.isEnabled) private var isEnabled
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Button {
             close(action)
         } label: {
@@ -56,13 +58,17 @@ struct GlassMenuButton: View {
         .buttonStyle(GlassMenuRowStyle())
         .opacity(isEnabled ? 1 : 0.4)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// Between a `glassMenu`'s sections.
 struct GlassMenuDivider: View {
     @Environment(\.displayScale) private var scale
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Rectangle()
             .fill(Theme.Text.primary.opacity(0.12))
             .frame(height: 1 / scale)
@@ -70,6 +76,9 @@ struct GlassMenuDivider: View {
             .padding(.vertical, 5)
             .accessibilityHidden(true)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// A row under the finger: a soft plate inside the card, as the system's.
@@ -103,10 +112,11 @@ private struct GlassMenuModifier<Items: View>: ViewModifier {
     @State private var anchor = GlassMenuAnchor.Handle()
     @State private var presenter = GlassMenuPresenter()
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         content
             .background(GlassMenuAnchor(handle: anchor))
-            .onChange(of: isPresented) { _, shown in
+            .onChangeCompat(of: isPresented) { _, shown in
                 if shown {
                     guard let view = anchor.view else { isPresented = false; return }
                     presenter.present(from: view, items: AnyView(items())) { isPresented = false }
@@ -119,6 +129,10 @@ private struct GlassMenuModifier<Items: View>: ViewModifier {
                 isPresented = false
             }
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
 }
 
 /// The control's place in its window, read from UIKit: SwiftUI's global
@@ -200,7 +214,7 @@ private final class GlassMenuPresenter {
     }
 }
 
-@MainActor @Observable
+@MainActor @Perceptible
 private final class GlassMenuState {
     var shown = false
     func hide() { shown = false }
@@ -222,35 +236,37 @@ private struct GlassMenuOverlay: View {
     static let corner: CGFloat = 24
 
     var body: some View {
-        GeometryReader { geo in
-            let width = min(280, geo.size.width - Self.margin * 2)
-            let x = min(max(Self.margin, anchor.midX - width / 2), geo.size.width - Self.margin - width)
-            let below = anchor.maxY + Self.gap
-            // No room under it: over it (a control low on the screen).
-            let y = below + cardHeight > geo.size.height - Self.margin && anchor.minY - Self.gap - cardHeight > Self.margin
-                ? anchor.minY - Self.gap - cardHeight : below
-            let grows = UnitPoint(x: width > 0 ? (anchor.midX - x) / width : 0.5, y: y < anchor.minY ? 1 : 0)
-            ZStack(alignment: .topLeading) {
-                Color.clear
-                    .contentShape(Rectangle())
-                    .onTapGesture { close {} }
-                    .accessibilityHidden(true)
-                VStack(spacing: 0) { items }
-                    .padding(.vertical, 6)
-                    .frame(width: width)
-                    .environment(\.glassMenuClose) { then in close(then) }
-                    .floatingChrome(RoundedRectangle(cornerRadius: Self.corner, style: .continuous), interactive: false)
-                    .shadow(color: Theme.shade(0.18), radius: 24, y: 8)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { cardHeight = $0 }
-                    .scaleEffect(state.shown || reduceMotion ? 1 : 0.92, anchor: grows)
-                    .opacity(state.shown ? 1 : 0)
-                    .offset(x: x, y: y)
-                    .accessibilityElement(children: .contain)
-                    .accessibilityAddTraits(.isModal)
-                    .accessibilityAction(.escape) { close {} }
+        GeometryReader {geo in
+            WithPerceptionTracking {
+                let width = min(280, geo.size.width - Self.margin * 2)
+                let x = min(max(Self.margin, anchor.midX - width / 2), geo.size.width - Self.margin - width)
+                let below = anchor.maxY + Self.gap
+                // No room under it: over it (a control low on the screen).
+                let y = below + cardHeight > geo.size.height - Self.margin && anchor.minY - Self.gap - cardHeight > Self.margin
+                    ? anchor.minY - Self.gap - cardHeight : below
+                let grows = UnitPoint(x: width > 0 ? (anchor.midX - x) / width : 0.5, y: y < anchor.minY ? 1 : 0)
+                ZStack(alignment: .topLeading) {
+                    Color.clear
+                        .contentShape(Rectangle())
+                        .onTapGesture { close {} }
+                        .accessibilityHidden(true)
+                    VStack(spacing: 0) { items }
+                        .padding(.vertical, 6)
+                        .frame(width: width)
+                        .environment(\.glassMenuClose) { then in close(then) }
+                        .floatingChrome(RoundedRectangle(cornerRadius: Self.corner, style: .continuous), interactive: false)
+                        .shadow(color: Theme.shade(0.18), radius: 24, y: 8)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { cardHeight = $0 }
+                        .scaleEffect(state.shown || reduceMotion ? 1 : 0.92, anchor: grows)
+                        .opacity(state.shown ? 1 : 0)
+                        .offset(x: x, y: y)
+                        .accessibilityElement(children: .contain)
+                        .accessibilityAddTraits(.isModal)
+                        .accessibilityAction(.escape) { close {} }
+                }
+                // Turned or resized, the control is somewhere else: put it away.
+                .onChangeCompat(of: geo.size) { old, new in if old.width > 0, old != new { close {} } }
             }
-            // Turned or resized, the control is somewhere else: put it away.
-            .onChange(of: geo.size) { old, new in if old.width > 0, old != new { close {} } }
         }
         .ignoresSafeArea()
         .onAppear { state.shown = true }

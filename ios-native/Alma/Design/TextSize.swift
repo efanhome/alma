@@ -1,6 +1,7 @@
 import MarkdownUI
 import SwiftUI
 import UIKit
+import Perception
 
 /// Settings → Appearance → Text Size: Alma's text a step smaller or larger
 /// than the phone's own size (Discord: Sam, EC). Standard leaves the phone's
@@ -79,7 +80,8 @@ struct TextSizeOverride: ViewModifier {
     /// so relative stepping cannot feed back into itself when `applyToWindows` runs.
     @State private var systemCategory: UIContentSizeCategory = UIApplication.shared.preferredContentSizeCategory
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         let size = TextSize(rawValue: raw) ?? .standard
         let base = DynamicTypeSize(systemCategory) ?? .large
         // Always the same modifier, so a change doesn't rebuild the app (and
@@ -89,7 +91,7 @@ struct TextSizeOverride: ViewModifier {
                 systemCategory = UIApplication.shared.preferredContentSizeCategory
                 Self.applyToWindows(size, systemCategory: systemCategory)
             }
-            .onChange(of: raw) { _, _ in
+            .onChangeCompat(of: raw) { _, _ in
                 Self.applyToWindows(TextSize.current, systemCategory: systemCategory)
             }
             .onReceive(NotificationCenter.default.publisher(for: UIContentSizeCategory.didChangeNotification)) { _ in
@@ -99,6 +101,9 @@ struct TextSizeOverride: ViewModifier {
             }
     }
 
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
     /// UIKit's half: text views (SelectableText) and their sheets.
     @MainActor static func applyToWindows(
         _ size: TextSize,
@@ -106,6 +111,7 @@ struct TextSizeOverride: ViewModifier {
     ) {
         let category = size.resolvedContentSize(from: systemCategory)
         for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
+            guard #available(iOS 17.0, *) else { continue }
             for window in scene.windows {
                 if let category {
                     window.traitOverrides.preferredContentSizeCategory = category

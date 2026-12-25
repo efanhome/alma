@@ -6,6 +6,7 @@
 // app/hdc_rewind.go.
 
 import SwiftUI
+import Perception
 
 enum HerdrRewind {
     /// What a message can be rewound by, as the Mac names it.
@@ -359,7 +360,11 @@ struct AgentRewindSheet: View {
     var body: some View {
         NavigationStack(path: $path) {
             root
-                .navigationDestination(for: String.self) { id in options(id) }
+                .navigationDestination(for: String.self) {id in
+            WithPerceptionTracking {
+                options(id)
+            }
+        }
         }
         .interactiveDismissDisabled(busy)
         .presentationDetents([.medium, .large])
@@ -467,7 +472,8 @@ private struct AgentRewindOptions: View {
     @State private var checking = false
     @State private var error: String?
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         List {
             Section {
                 Text(point.said)
@@ -528,6 +534,8 @@ private struct AgentRewindOptions: View {
         .task(id: point.id) { await check() }
         .animation(Motion.snappy, value: error)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     /// What putting the code back would change, while the mode does.
     private var previewLine: String? {

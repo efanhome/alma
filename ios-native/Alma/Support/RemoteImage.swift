@@ -5,6 +5,7 @@
 import ImageIO
 import SwiftUI
 import UIKit
+import Perception
 
 /// Images in chats are kept at the size they are drawn, not as sent: a
 /// Mac screenshot decodes to 30 MB, and an agent's session holds dozens.
@@ -249,7 +250,8 @@ struct RemoteImage: View {
         return "\(gen):\(hasAPI):\(online):\(route)"
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let shown = image ?? ImageCache.shared.cached(url, scope: resolvedScope)
         Group {
             if let shown {
@@ -292,7 +294,7 @@ struct RemoteImage: View {
                     .accessibilityAddTraits(failed ? .isButton : [])
             }
         }
-        .onChange(of: linkSignal) { _, _ in
+        .onChangeCompat(of: linkSignal) { _, _ in
             // Auto-retry a failed image as soon as its link comes back up.
             if failed, image == nil, resolvedAPI != nil {
                 failed = false
@@ -345,6 +347,9 @@ struct RemoteImage: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// A picture's size from its shape alone: as tall as `maxHeight` lets it,

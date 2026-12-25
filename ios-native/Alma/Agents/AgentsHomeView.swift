@@ -3,6 +3,7 @@
 // same navigation path, so a notification can open one directly.
 
 import SwiftUI
+import Perception
 
 /// The ids of agent pages in the threads list's path. A pane's id matches
 /// the `herdr:<pane>` thread id its notifications carry.
@@ -91,7 +92,11 @@ enum AgentRoute {
 private struct PanePage: View {
     let paneID: String
 
-    var body: some View { AgentPaneView(paneID: paneID) }
+    @ViewBuilder
+    var _observedBody: some View { AgentPaneView(paneID: paneID) }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 extension EnvironmentValues {
@@ -120,7 +125,8 @@ private struct AgentsStandaloneChrome<TitleMenu: View, PageHeader: View, SwitchB
     @ViewBuilder let pageHeader: () -> PageHeader
     @ViewBuilder let sideSwitch: () -> SwitchBar
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         if standalone {
             content
                 .routeTitle(title, menuShown: menuShown, inHeading: inHeading, headingGone: headingGone, mark: mark, subtitle: subtitle) {
@@ -141,6 +147,10 @@ private struct AgentsStandaloneChrome<TitleMenu: View, PageHeader: View, SwitchB
             content
         }
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
 }
 
 /// Content SwiftUI builds only when it shows it. `contextMenu` and
@@ -150,7 +160,11 @@ private struct AgentsStandaloneChrome<TitleMenu: View, PageHeader: View, SwitchB
 struct Deferred<Content: View>: View {
     let content: () -> Content
     init(@ViewBuilder _ content: @escaping () -> Content) { self.content = content }
-    var body: some View { content() }
+    @ViewBuilder
+    var _observedBody: some View { content() }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 @MainActor private enum AgentMenuIcons { static var cache: [String: UIImage] = [:] }
@@ -439,7 +453,8 @@ struct AgentsHomeView: View {
     /// chats they find (AgentSearch.swift), in one section.
     @State private var query = ""
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let _ = BodyStats.agentsHome &+= 1
         let _ = seedTick
         // Held under a page, the list is the one last built: building it
@@ -490,7 +505,7 @@ struct AgentsHomeView: View {
                 // Told at once, in the change's own transaction: a turn
                 // later the list would move without the animation the
                 // change was made with (a section folding).
-                page = withObservationTracking { AnyView(fullPage(active: true)) } onChange: { [frozen, n = frozen.build] in
+                page = withPerceptionTracking { AnyView(fullPage(active: true)) } onChange: { [frozen, n = frozen.build] in
                     if Thread.isMainThread {
                         MainActor.assumeIsolated { frozen.noteChange(n) }
                     } else {
@@ -542,6 +557,8 @@ struct AgentsHomeView: View {
                 }
             }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     /// What the list is drawn from besides the models it reads (observation
     /// watches those): its settings, its own state and what it is handed.
@@ -612,7 +629,7 @@ struct AgentsHomeView: View {
         .animation(Motion.snappy, value: chatSort)
         .animation(Motion.snappy, value: spaceSort)
         .animation(Motion.snappy, value: byWorkspace)
-        .onChange(of: sidebarSelection?.wrappedValue, initial: true) { _, route in
+        .onChangeCompat(of: sidebarSelection?.wrappedValue, initial: true) { _, route in
             // Only when it differs: a tuple set to what it was, nil on
             // every phone, still counts as a change and built the list twice.
             let now = route.flatMap { pinned(route: $0, snapshot: snapshot, urgent: urgent) }
@@ -626,7 +643,7 @@ struct AgentsHomeView: View {
         // Archiving a chat unpins it (archiveButton).
         // The pins the phone kept itself go up to a Mac that keeps them,
         // once, unless it has some already.
-        .onChange(of: agents?.here?.model.pinned, initial: true) { _, pins in
+        .onChangeCompat(of: agents?.here?.model.pinned, initial: true) { _, pins in
             guard active, let here = agents?.here?.model, let pins, !pinnedRaw.isEmpty, !pinsMoving else { return }
             guard pins.isEmpty else { pinnedRaw = ""; return }
             // Tried once while the list is up; kept here until the Mac has them.
@@ -634,23 +651,22 @@ struct AgentsHomeView: View {
             let old = pinnedRaw.split(separator: "\n").map(String.init)
             Task { if (try? await here.setPins(old)) != nil { pinnedRaw = "" } }
         }
-        .onChange(of: agents?.here?.model.pinnedWorkspaces, initial: true) { _, pins in
+        .onChangeCompat(of: agents?.here?.model.pinnedWorkspaces, initial: true) { _, pins in
             guard active, let here = agents?.here?.model, let pins, !pinnedWorkspacesRaw.isEmpty, !wsPinsMoving else { return }
             guard pins.isEmpty else { pinnedWorkspacesRaw = ""; return }
             wsPinsMoving = true
             let old = pinnedWorkspacesRaw.split(separator: "\n").map(String.init)
             Task { if (try? await here.setWorkspacePins(old)) != nil { pinnedWorkspacesRaw = "" } }
         }
-        .onChange(of: snapshot, initial: true) { _, snap in
+        .onChangeCompat(of: snapshot, initial: true) { _, snap in
             guard active, let agents, !laterRaw.isEmpty else { return }
             // A chat goes only by its own computer's word: one not
             // answering, or not listed, keeps its chats put off.
             let kept = laterUntil.filter { $0.value > .now && (snap.tab($0.key) != nil || !agents.isLive($0.key)) }
             if kept != laterUntil { laterUntil = kept }
         }
-        .sensoryFeedback(trigger: active ? (agents?.needsYou ?? []).map(\.id) : []) { old, new in
-            guard active else { return nil }
-            return Set(new).isSubset(of: Set(old)) ? nil : .warning
+        .compatSensoryWarningFeedback(trigger: active ? (agents?.needsYou ?? []).map(\.id) : []) { old, new in
+            active && !Set(new).isSubset(of: Set(old))
         }
         .modifier(AgentsStandaloneChrome(
             standalone: !embeddedInPhoneHost,
@@ -775,33 +791,40 @@ struct AgentsHomeView: View {
             }
         }
         #endif
-        .sheet(isPresented: $creatingWorkspace) {
-            // On the computer on screen, or the one the list is filtered
-            // to; with several listed, the sheet picks among them.
-            if let agents, let first = workspaceTarget(agents, snapshot) {
-                let up = agents.members.filter { $0.model.connected && $0.model.herdrOnline }
-                NewWorkspaceSheet(computers: up.contains { $0.id == first.id } ? up : [first] + up, computerID: first.id, folders: folders) { target, ws, pane in
-                    selected = ws.map { HerdrScope.scoped($0, target.scope) } ?? selected
-                    if let pane { app.requestedThreadId = AgentRoute.pane(HerdrScope.scoped(pane, target.scope)) }
+        .sheet(isPresented: $creatingWorkspace) { _pw0 in
+        WithPerceptionTracking {
+                // On the computer on screen, or the one the list is filtered
+                // to; with several listed, the sheet picks among them.
+                if let agents, let first = workspaceTarget(agents, snapshot) {
+                    let up = agents.members.filter { _pw0.model.connected && _pw0.model.herdrOnline }
+                    NewWorkspaceSheet(computers: up.contains { _pw0.id == first.id } ? up : [first] + up, computerID: first.id, folders: folders) { target, ws, pane in
+                        selected = ws.map { HerdrScope.scoped(_pw0, target.scope) } ?? selected
+                        if let pane { app.requestedThreadId = AgentRoute.pane(HerdrScope.scoped(pane, target.scope)) }
+                    }
+                }
+            
+        }
+    }
+        .sheet(item: $foldersOf) {ws in
+            WithPerceptionTracking {
+                let member = fleet?.member(for: ws.id)
+                MoreFoldersSheet(title: ws.title, initial: ws.extraDirs,
+                                 api: member.flatMap { $0.scope == nil ? nil : AlmaAPI(backend: $0.model.backend) }) { dirs in
+                    guard let fleet else { throw AgentError(message: String(localized: "That computer isn't connected.")) }
+                    return try await fleet.setWorkspaceDirs(ws, dirs)
                 }
             }
         }
-        .sheet(item: $foldersOf) { ws in
-            let member = fleet?.member(for: ws.id)
-            MoreFoldersSheet(title: ws.title, initial: ws.extraDirs,
-                             api: member.flatMap { $0.scope == nil ? nil : AlmaAPI(backend: $0.model.backend) }) { dirs in
-                guard let fleet else { throw AgentError(message: String(localized: "That computer isn't connected.")) }
-                return try await fleet.setWorkspaceDirs(ws, dirs)
-            }
-        }
-        .sheet(item: $worktreeOf) { ws in
-            WorktreeSheet(title: ws.title, initial: ws.worktree) { on, base in
-                guard let fleet else { throw AgentError(message: String(localized: "That computer isn't connected.")) }
-                return try await fleet.setWorktree(ws, on: on, base: base)
+        .sheet(item: $worktreeOf) {ws in
+            WithPerceptionTracking {
+                WorktreeSheet(title: ws.title, initial: ws.worktree) { on, base in
+                    guard let fleet else { throw AgentError(message: String(localized: "That computer isn't connected.")) }
+                    return try await fleet.setWorktree(ws, on: on, base: base)
+                }
             }
         }
         .modifier(AgentListSearch(query: $query, sidebar: sidebarSelection != nil, openPage: sidebarSelection?.wrappedValue, focusRequest: searchFocus, on: !asSide))
-        .onChange(of: searchFocus) { _, _ in
+        .onChangeCompat(of: searchFocus) { _, _ in
             guard asSide else { return }
             withAnimation(Motion.snappy) { sideSearchShown = true }
             sideSearchFocused = true
@@ -833,12 +856,12 @@ struct AgentsHomeView: View {
                             .foregroundStyle(Theme.Text.secondary)
                     }
                 } else {
-                    ContentUnavailableView.search(text: query.trimmingCharacters(in: .whitespaces))
+                    CompatContentUnavailableView.search(text: query.trimmingCharacters(in: .whitespaces))
                 }
             } else if agents?.connected != true, snapshot.workspaces.isEmpty {
                 AgentsConnectingOverlay { agents?.kick() }
             } else if snapshot.workspaces.isEmpty, agents?.herdrOnline == true {
-                ContentUnavailableView {
+                CompatContentUnavailableView {
                     Label("No workspaces", systemImage: "square.stack.3d.up.slash")
                 } description: {
                     Text("Open a folder on your computer to start an agent in it.")
@@ -851,18 +874,28 @@ struct AgentsHomeView: View {
         .modifier(PRMergeDialog(agents: agents?.primary?.model, merging: $merging))
         .leadHandOff(context: handOff, isPresented: $handOffShown)
         .alert("Couldn't archive the chat", isPresented: Binding(get: { archiveError != nil }, set: { if !$0 { archiveError = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(archiveError ?? "")
+            WithPerceptionTracking {
+                Button("OK", role: .cancel) {}
+            }
+        }message: {
+            WithPerceptionTracking {
+                Text(archiveError ?? "")
+            }
         }
         .alert("Couldn't change the worktree setting", isPresented: Binding(get: { worktreeError != nil }, set: { if !$0 { worktreeError = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(worktreeError ?? "")
+            WithPerceptionTracking {
+                Button("OK", role: .cancel) {}
+            }
+        }message: {
+            WithPerceptionTracking {
+                Text(worktreeError ?? "")
+            }
         }
-        .confirmationDialog("Later", isPresented: Binding { snoozing != nil } set: { if !$0 { snoozing = nil } }, presenting: snoozing) { tab in
-            ForEach(LaterChoice.all(from: .now), id: \.date) { choice in
-                Button(choice.title) { setLater(tab, choice.date) }
+        .confirmationDialog("Later", isPresented: Binding { snoozing != nil } set: { if !$0 { snoozing = nil } }, presenting: snoozing) {tab in
+            WithPerceptionTracking {
+                ForEach(LaterChoice.all(from: .now), id: \.date) { choice in
+                    Button(choice.title) { setLater(tab, choice.date) }
+                }
             }
         }
         .overlay(alignment: .bottom) {
@@ -1050,70 +1083,73 @@ struct AgentsHomeView: View {
     /// Needs You scrolled away, and the time × project scrubber.
     @ViewBuilder
     private func scrollingList(agents: AgentFleet?, snapshot: HerdrSnapshot, urgent: [HerdrPane], later: [String: Date], hits: [SearchHit]?) -> some View {
-        ScrollViewReader { proxy in Group {
-            if sidebarSelection != nil {
-                List { rows(online: agents?.herdrOnline ?? true, offlineReason: agents?.herdrOfflineReason, snapshot: snapshot, urgent: urgent, hits: hits) }
-                    .listStyle(.sidebar)
-                    // The sidebar's own margins are for a narrow column with
-                    // a window edge beside it; a whole phone screen with the
-                    // rail clearing the right edge needs only the page's.
-                    .contentMargins(.leading, rail ? 0 : nil, for: .scrollContent)
-                    // One space's chats have no header under the bar, and
-                    // the sidebar's gap between sections stood empty there.
-                    .listSectionSpacing(rail ? .compact : .default)
-                    .onScrolledPast(40) { headingGone = $0 }
-            } else {
-                // Rows straight on the page, no card behind them.
-                // Grouped, not plain: a plain list pins its headers, and
-                // the workspace bar would stick to the top.
-                List { rows(online: agents?.herdrOnline ?? true, offlineReason: agents?.herdrOfflineReason, snapshot: snapshot, urgent: urgent, hits: hits) }
-                    .listStyle(.grouped)
-                    .modifier(PullPast(on: asSide) { sidePulled($0) })
-                    // The search field, at the band's foot over the rows
-                    // (BandCollapse), as over the chats' list.
-                    .onScrollMovement { if !$0, asSide { searchCollapse.settle() } }
-                    .onChange(of: sideSearchInList, initial: true) { _, on in searchCollapse.makeRoom(on) }
-                    .background { if asSide { ListScrollViewFinder(collapse: searchCollapse) } }
-                    .overlay(alignment: .top) {
-                        if sideSearchInList {
-                            SearchFieldSlot(collapse: searchCollapse, fill: Theme.Surface.background) {
-                                sideSearch
-                                    .padding(.horizontal, Theme.Spacing.gutter)
-                                    .padding(.bottom, 6)
+        ScrollViewReader {proxy in
+            WithPerceptionTracking {
+                Group {
+                            if sidebarSelection != nil {
+                                List { rows(online: agents?.herdrOnline ?? true, offlineReason: agents?.herdrOfflineReason, snapshot: snapshot, urgent: urgent, hits: hits) }
+                                    .listStyle(.sidebar)
+                                    // The sidebar's own margins are for a narrow column with
+                                    // a window edge beside it; a whole phone screen with the
+                                    // rail clearing the right edge needs only the page's.
+                                    .compatContentMargins(.leading, rail ? 0 : nil)
+                                    // One space's chats have no header under the bar, and
+                                    // the sidebar's gap between sections stood empty there.
+                                    .compatListSectionSpacingCompact(rail)
+                                    .onScrolledPast(40) { headingGone = $0 }
+                            } else {
+                                // Rows straight on the page, no card behind them.
+                                // Grouped, not plain: a plain list pins its headers, and
+                                // the workspace bar would stick to the top.
+                                List { rows(online: agents?.herdrOnline ?? true, offlineReason: agents?.herdrOfflineReason, snapshot: snapshot, urgent: urgent, hits: hits) }
+                                    .listStyle(.grouped)
+                                    .modifier(PullPast(on: asSide) { sidePulled($0) })
+                                    // The search field, at the band's foot over the rows
+                                    // (BandCollapse), as over the chats' list.
+                                    .onScrollMovement { if !$0, asSide { searchCollapse.settle() } }
+                                    .onChangeCompat(of: sideSearchInList, initial: true) { _, on in searchCollapse.makeRoom(on) }
+                                    .background { if asSide { ListScrollViewFinder(collapse: searchCollapse) } }
+                                    .overlay(alignment: .top) {
+                                        if sideSearchInList {
+                                            SearchFieldSlot(collapse: searchCollapse, fill: Theme.Surface.background) {
+                                                sideSearch
+                                                    .padding(.horizontal, Theme.Spacing.gutter)
+                                                    .padding(.bottom, 6)
+                                            }
+                                            .transition(.opacity.animation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.2)))
+                                        }
+                                    }
                             }
-                            .transition(.opacity.animation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.2)))
                         }
-                    }
+                        // The list only: applied outside `.computerCover` / `.simulatorLauncher` /
+                        // `.sheet`, SwiftUI propagates `\.refresh` into every presented cover and
+                        // attaches a `UIRefreshControl` (forcing `alwaysBounceVertical = true`)
+                        // to horizontal scroll bars like `ScreenQuickRow`.
+                        .refreshable { agents?.kick() }
+                        .coordinateSpace(name: "herdrList")
+                        .onScrolledPast(trayEnd(urgent: urgent)) { gone in
+                            if gone != trayGone { withAnimation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.2)) { trayGone = gone } }
+                        }
+                        #if DEBUG
+                        // ALMA_DEV_HERDR_SCROLL=<tab>: the list scrolled to that chat (the pill shows).
+                        .task {
+                            guard let tab = ProcessInfo.processInfo.environment["ALMA_DEV_HERDR_SCROLL"] else { return }
+                            try? await Task.sleep(for: .seconds(1.5))
+                            earlierFolded = false
+                            scrollTarget = Self.rowID(tab)
+                        }
+                        #endif
+                        .onChangeCompat(of: scrollTarget) { _, id in
+                            guard let id else { return }
+                            // After the update that unfolded or filtered the list has laid
+                            // the row out.
+                            Task {
+                                try? await Task.sleep(for: .milliseconds(80))
+                                withAnimation(.timingCurve(0.77, 0, 0.175, 1, duration: 0.3)) { proxy.scrollTo(id, anchor: .top) }
+                                scrollTarget = nil
+                            }
+                        }
             }
-        }
-        // The list only: applied outside `.computerCover` / `.simulatorLauncher` /
-        // `.sheet`, SwiftUI propagates `\.refresh` into every presented cover and
-        // attaches a `UIRefreshControl` (forcing `alwaysBounceVertical = true`)
-        // to horizontal scroll bars like `ScreenQuickRow`.
-        .refreshable { agents?.kick() }
-        .coordinateSpace(.named("herdrList"))
-        .onScrolledPast(trayEnd(urgent: urgent)) { gone in
-            if gone != trayGone { withAnimation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.2)) { trayGone = gone } }
-        }
-        #if DEBUG
-        // ALMA_DEV_HERDR_SCROLL=<tab>: the list scrolled to that chat (the pill shows).
-        .task {
-            guard let tab = ProcessInfo.processInfo.environment["ALMA_DEV_HERDR_SCROLL"] else { return }
-            try? await Task.sleep(for: .seconds(1.5))
-            earlierFolded = false
-            scrollTarget = Self.rowID(tab)
-        }
-        #endif
-        .onChange(of: scrollTarget) { _, id in
-            guard let id else { return }
-            // After the update that unfolded or filtered the list has laid
-            // the row out.
-            Task {
-                try? await Task.sleep(for: .milliseconds(80))
-                withAnimation(.timingCurve(0.77, 0, 0.175, 1, duration: 0.3)) { proxy.scrollTo(id, anchor: .top) }
-                scrollTarget = nil
-            }
-        }
         }
         .overlay(alignment: .top) {
             if trayGone, hits == nil, !editMode.isEditing, let agents {
@@ -1128,7 +1164,7 @@ struct AgentsHomeView: View {
         .overlay {
             if hits == nil, !byWorkspace, !editMode.isEditing, let grid = scrubGrid(snapshot, urgent: urgent) {
                 AgentScrubber(grid: grid) { tab, row, column in land(on: tab, row: row, column: column, snapshot: snapshot) }
-                    .coordinateSpace(.named("agentScrub"))
+                    .coordinateSpace(name: "agentScrub")
             }
         }
     }
@@ -2317,7 +2353,7 @@ struct AgentsHomeView: View {
             sideSearchFocused = false
             withAnimation(Motion.snappy) { sideSearchShown = false }
         }
-        .onChange(of: sideSearchFocused) { _, focused in
+        .onChangeCompat(of: sideSearchFocused) { _, focused in
             if !focused, query.isEmpty { withAnimation(Motion.snappy) { sideSearchShown = false } }
         }
     }
@@ -2823,7 +2859,8 @@ private struct RenameTabSheet: View {
         _label = State(initialValue: current)
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         NavigationStack {
             Form {
                 Section {
@@ -2861,6 +2898,8 @@ private struct RenameTabSheet: View {
         .presentationDetents([.medium])
     }
 
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
     private var trimmed: String { label.trimmingCharacters(in: .whitespaces) }
 
     private func submit() {
@@ -2885,66 +2924,87 @@ private struct TabDialogs: ViewModifier {
     @Binding var closingSpace: HerdrWorkspace?
     @Binding var startError: String?
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         content
             .alert("Couldn't start the agent", isPresented: Binding(get: { startError != nil }, set: { if !$0 { startError = nil } })) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(startError ?? "")
+                WithPerceptionTracking {
+                    Button("OK", role: .cancel) {}
+                }
+            }message: {
+                WithPerceptionTracking {
+                    Text(startError ?? "")
+                }
             }
             // A sheet, not an alert: iOS 26 lays an alert's text field out
             // wider than the alert, and an alert has no room for the titles
             // the tab's agents gave their sessions.
-            .sheet(item: $renaming) { tab in
-                RenameTabSheet(tab: tab, titles: agents?.snapshot.sessionTitles(of: tab) ?? []) { label in
-                    Task { try? await agents?.rename(tab, to: label) }
+            .sheet(item: $renaming) {tab in
+                WithPerceptionTracking {
+                    RenameTabSheet(tab: tab, titles: agents?.snapshot.sessionTitles(of: tab) ?? []) { label in
+                        Task { try? await agents?.rename(tab, to: label) }
+                    }
                 }
             }
             // An alert, not a confirmation dialog: on iOS 26 that is a popover
             // anchored to the row or its swipe button, and goes away when the
             // swipe closes or a running agent redraws the row.
             .alert("Close “\(closing?.displayName ?? "")”?", isPresented: Binding(get: { closing != nil }, set: { if !$0 { closing = nil } })) {
-                Button("Cancel", role: .cancel) {}
-                Button("Close Tab", role: .destructive) {
-                    if let tab = closing { Task { try? await agents?.close(tab) } }
+                WithPerceptionTracking {
+                    Button("Cancel", role: .cancel) {}
+                    Button("Close Tab", role: .destructive) {
+                        if let tab = closing { Task { try? await agents?.close(tab) } }
+                    }
                 }
-            } message: {
-                Text("Everything running in this tab on your computer stops.")
+            }message: {
+                WithPerceptionTracking {
+                    Text("Everything running in this tab on your computer stops.")
+                }
             }
-            .sheet(item: $renamingSpace) { ws in
-                RenameTabSheet(workspace: ws) { label in
-                    Task {
-                        do { try await agents?.rename(ws, to: label) } catch { Haptics.notify(.error) }
+            .sheet(item: $renamingSpace) {ws in
+                WithPerceptionTracking {
+                    RenameTabSheet(workspace: ws) { label in
+                        Task {
+                            do { try await agents?.rename(ws, to: label) } catch { Haptics.notify(.error) }
+                        }
                     }
                 }
             }
             .alert("Close “\(closingSpace?.label ?? "")”?", isPresented: Binding(get: { closingSpace != nil }, set: { if !$0 { closingSpace = nil } })) {
-                Button("Cancel", role: .cancel) {}
-                Button("Close Workspace", role: .destructive) {
-                    guard let ws = closingSpace else { return }
-                    Haptics.notify(.warning)
-                    Task {
-                        do { try await agents?.close(ws) } catch { Haptics.notify(.error) }
+                WithPerceptionTracking {
+                    Button("Cancel", role: .cancel) {}
+                    Button("Close Workspace", role: .destructive) {
+                        guard let ws = closingSpace else { return }
+                        Haptics.notify(.warning)
+                        Task {
+                            do { try await agents?.close(ws) } catch { Haptics.notify(.error) }
+                        }
                     }
                 }
-            } message: {
-                Text("Every tab in this workspace closes, and their agents quit.")
+            }message: {
+                WithPerceptionTracking {
+                    Text("Every tab in this workspace closes, and their agents quit.")
+                }
             }
             // A tab closed on the Mac meanwhile has nothing left to ask about.
             // Read only while one is asked about: otherwise every change of
             // herdr's state ran this list's modifiers again (PM-382).
-            .onChange(of: closing != nil || renaming != nil ? agents?.snapshot.tabs.map(\.id) : nil) { _, ids in
+            .onChangeCompat(of: closing != nil || renaming != nil ? agents?.snapshot.tabs.map(\.id) : nil) { _, ids in
                 guard let ids else { return }
                 if let tab = closing, !ids.contains(tab.id) { closing = nil }
                 if let tab = renaming, !ids.contains(tab.id) { renaming = nil }
             }
             // Nor a workspace.
-            .onChange(of: closingSpace != nil || renamingSpace != nil ? agents?.snapshot.workspaces.map(\.id) : nil) { _, ids in
+            .onChangeCompat(of: closingSpace != nil || renamingSpace != nil ? agents?.snapshot.workspaces.map(\.id) : nil) { _, ids in
                 guard let ids else { return }
                 if let ws = closingSpace, !ids.contains(ws.id) { closingSpace = nil }
                 if let ws = renamingSpace, !ids.contains(ws.id) { renamingSpace = nil }
             }
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
 }
 
 private struct TabRow: View {
@@ -2981,7 +3041,8 @@ private struct TabRow: View {
     }
     private var title: String { snapshot.title(of: tab) }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let panes = snapshot.panes(in: tab)
         let lead = snapshot.leadPane(in: tab)
         HStack(spacing: 12) {
@@ -3047,7 +3108,7 @@ private struct TabRow: View {
             if lead?.agent != nil || note != nil {
                 StatusAccessory(status: status, note: note)
                     .id(note.map { "\($0)" } ?? status.rawValue)
-                    .transition(.blurReplace)
+                    .compatBlurReplaceTransition()
             }
         }
         // Greyed: its state is the last the computer sent.
@@ -3057,6 +3118,8 @@ private struct TabRow: View {
         .animation(Motion.snappy, value: status)
         .animation(Motion.snappy, value: note)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func subtitle(_ pane: HerdrPane?, count: Int) -> String {
         var parts: [String] = []
@@ -3129,7 +3192,8 @@ private struct KidTreeLine: View {
     private static let parentStem: CGFloat = 8
     private static let strokeWidth: CGFloat = 1
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Canvas { ctx, size in
             guard size.width > 0, size.height > 0 else { return }
             let rawX = leadX + Self.trunkOffset
@@ -3169,6 +3233,9 @@ private struct KidTreeLine: View {
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// Another agent in a tab, indented under the tab's row: its own title
@@ -3187,7 +3254,8 @@ private struct AgentPaneRow: View {
         return pane.agent.flatMap { AgentKind(rawValue: $0)?.title } ?? pane.displayName
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 4) {
@@ -3207,11 +3275,14 @@ private struct AgentPaneRow: View {
             Spacer(minLength: 0)
             StatusAccessory(status: status)
                 .id(status.rawValue)
-                .transition(.blurReplace)
+                .compatBlurReplaceTransition()
         }
         .padding(.leading, Self.indent)
         .animation(Motion.snappy, value: status)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// The row the finished agents another started fold into, under their
@@ -3222,7 +3293,8 @@ private struct KidFoldRow: View {
     let toggle: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Button(action: toggle) {
             HStack(spacing: 8) {
                 Image(systemName: "chevron.down")
@@ -3244,6 +3316,9 @@ private struct KidFoldRow: View {
         .accessibilityValue(open ? "Expanded" : "Collapsed")
         .accessibilityIdentifier("agentsKidFold")
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// Compact trailing fold button on a parent tab row that has nested child
@@ -3255,7 +3330,8 @@ private struct ParentFoldButton: View {
     let action: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let showCount = folded && count > 0
         Button(action: action) {
             HStack(spacing: 3) {
@@ -3284,8 +3360,10 @@ private struct ParentFoldButton: View {
         .accessibilityValue(folded ? "Collapsed" : "Expanded")
         .accessibilityIdentifier("agentsParentFold:" + tabID)
     }
-}
 
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
+}
 
 /// One tap to show a single workspace. A dot marks one with an agent
 /// waiting on you.
@@ -3301,25 +3379,27 @@ private struct WorkspaceBar<Menu: View>: View {
 
     var body: some View {
         let pinnedSet = Set(pinned)
-        ScrollViewReader { proxy in
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    chip(String(localized: "All"), id: "", waiting: false)
-                    ForEach(snapshot.workspaces(sortedBy: spaceSort, pinned: pinned)) { ws in
-                        chip(ws.label, machine: machine(ws), id: ws.id, muted: ws.ids.contains(where: muted.contains), pinned: ws.ids.contains(where: pinnedSet.contains), waiting: snapshot.panes.contains { $0.workspaceID == ws.id && $0.agentStatus == .blocked })
-                            .contextMenu { menu(ws) }
+        ScrollViewReader {proxy in
+            WithPerceptionTracking {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        chip(String(localized: "All"), id: "", waiting: false)
+                        ForEach(snapshot.workspaces(sortedBy: spaceSort, pinned: pinned)) { ws in
+                            chip(ws.label, machine: machine(ws), id: ws.id, muted: ws.ids.contains(where: muted.contains), pinned: ws.ids.contains(where: pinnedSet.contains), waiting: snapshot.panes.contains { $0.workspaceID == ws.id && $0.agentStatus == .blocked })
+                                .contextMenu { menu(ws) }
+                        }
                     }
+                    .padding(.horizontal, inset)
+                    .padding(.vertical, 2)
+                    .background { HorizontalScrollLock() }
                 }
-                .padding(.horizontal, inset)
-                .padding(.vertical, 2)
-                .background { HorizontalScrollLock() }
+                .compatScrollBounceBehavior(axes: .vertical)
+                .noScrollEdges()
+                .compatScrollClipDisabled()
+                .onAppear { proxy.scrollTo(selected, anchor: .center) }
+                // A space chosen from the title comes into view on the bar.
+                .onChangeCompat(of: selected) { _, id in withAnimation(Motion.snappy) { proxy.scrollTo(id, anchor: .center) } }
             }
-            .scrollBounceBehavior(.basedOnSize, axes: .vertical)
-            .noScrollEdges()
-            .scrollClipDisabled()
-            .onAppear { proxy.scrollTo(selected, anchor: .center) }
-            // A space chosen from the title comes into view on the bar.
-            .onChange(of: selected) { _, id in withAnimation(Motion.snappy) { proxy.scrollTo(id, anchor: .center) } }
         }
     }
 
@@ -3365,16 +3445,20 @@ private struct BoardsProbe: View {
     /// Bumped to ask again.
     @State private var ask = 0
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Color.clear
             .task(id: "\(app.connectionGeneration)|\(computer ?? "")|\(ask)") {
                 let computer = computer
                 app.boards.show(computer: computer, pairing: computer ?? app.pairing?.id)
                 await app.boards.probe { app.api(on: computer) }
             }
-            .onChange(of: scenePhase) { _, phase in if phase == .active { ask &+= 1 } }
-            .onChange(of: linkUp) { _, up in if up { ask &+= 1 } }
+            .onChangeCompat(of: scenePhase) { _, phase in if phase == .active { ask &+= 1 } }
+            .onChangeCompat(of: linkUp) { _, up in if up { ask &+= 1 } }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// A row that opens another list: a quiet tile, a title and how many.
@@ -3384,7 +3468,8 @@ struct ListLinkRow: View {
     /// How many; nil shows none.
     let count: Int?
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HStack(spacing: 12) {
             ListLinkTile(systemImage: systemImage)
             Text(title).foregroundStyle(Theme.Text.primary)
@@ -3392,13 +3477,17 @@ struct ListLinkRow: View {
             if let count { Text("\(count)").foregroundStyle(.secondary).monospacedDigit() }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// The quiet tile at the head of a list row.
 struct ListLinkTile: View {
     let systemImage: String
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         RoundedRectangle(cornerRadius: 9, style: .continuous)
             .fill(Theme.Surface.composer)
             .frame(width: 36, height: 36)
@@ -3408,6 +3497,9 @@ struct ListLinkTile: View {
                     .foregroundStyle(Theme.Text.secondary)
             }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// The trailing edge of a row: a quiet word for an agent waiting on you, a
@@ -3417,7 +3509,8 @@ struct StatusAccessory: View {
     /// What the agent needs, finer than its status, when known.
     var note: RowNote?
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Group {
             if let note {
                 noted(note)
@@ -3428,19 +3521,23 @@ struct StatusAccessory: View {
         .animation(Motion.snappy, value: status)
     }
 
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
     @ViewBuilder
     private func noted(_ note: RowNote) -> some View {
         switch note {
         case .snoozed(let until, let autoResume):
-            TimelineView(.periodic(from: .now, by: 15)) { ctx in
-                HStack(spacing: 4) {
-                    Image(systemName: "clock").font(.caption.weight(.semibold))
-                    Text(HerdrSnoozeFormat.subtitle(until: until, autoResume: autoResume, now: ctx.date))
-                        .font(.caption)
-                        .monospacedDigit()
-                        .lineLimit(1)
+            TimelineView(.periodic(from: .now, by: 15)) {ctx in
+                WithPerceptionTracking {
+                    HStack(spacing: 4) {
+                        Image(systemName: "clock").font(.caption.weight(.semibold))
+                        Text(HerdrSnoozeFormat.subtitle(until: until, autoResume: autoResume, now: ctx.date))
+                            .font(.caption)
+                            .monospacedDigit()
+                            .lineLimit(1)
+                    }
+                    .foregroundStyle(Theme.Text.secondary)
                 }
-                .foregroundStyle(Theme.Text.secondary)
             }
         case .usageLimit:
             HStack(spacing: 5) {
@@ -3505,7 +3602,8 @@ struct AgentWorkingIndicator: View {
     /// One pass of the light through the matrix.
     static let period = 1.6
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         if let time {
             canvas(time)
         } else if plain {
@@ -3517,6 +3615,8 @@ struct AgentWorkingIndicator: View {
                 .accessibilityLabel("Working")
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     /// One pass on the desktop's clock, 25 frames a second.
     static func clip(_ size: CGFloat) -> FrameLoop.Clip {
@@ -3581,7 +3681,8 @@ struct AgentTabView: View {
     @Environment(\.chatHeaderInPage) private var headerInPage
     let tabID: String
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let agents = app.agents(on: computer)
         let snapshot = agents?.snapshot ?? .empty
         let tab = snapshot.tab(tabID)
@@ -3620,15 +3721,19 @@ struct AgentTabView: View {
         }
         .overlay {
             if tab == nil, agents?.connected == true {
-                ContentUnavailableView("Tab closed", systemImage: "rectangle.slash")
+                CompatContentUnavailableView("Tab closed", systemImage: "rectangle.slash")
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// Where a new tab will appear, while the Mac opens it.
 private struct StartingRow: View {
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Starting…").font(.body.weight(.medium)).foregroundStyle(Theme.Text.primary)
@@ -3640,6 +3745,9 @@ private struct StartingRow: View {
         }
         .padding(.vertical, 2)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// A new herdr workspace: a folder on the Mac (picked by walking its folders,
@@ -3799,38 +3907,40 @@ private struct NewWorkspaceSheet: View {
                     }
                 }
             }
-            .navigationDestination(for: String.self) { p in
-                ComputerFolderPage(
-                    api: api,
-                    path: p, isRoot: p == browse.first, showHidden: $showHidden, busy: false,
-                    pickTitle: { _ in browsingExtra ? "Add Folder" : "Use This Folder" },
-                    onUp: { listing in
-                        guard let parent = listing.parent, !browse.isEmpty else { return }
-                        Haptics.selection()
-                        browse[0] = parent
-                    },
-                    onHome: {
-                        Haptics.selection()
-                        browse = ["~"]
-                    },
-                    onPick: { p in
-                        Haptics.selection()
-                        if browsingExtra {
-                            extraDirs = MoreFolders.adding(p, to: extraDirs)
-                        } else {
-                            folder = p
-                        }
-                        browse = []
-                    },
-                    onOpen: { browse.append($0) }
-                )
-                .id(p)
+            .navigationDestination(for: String.self) {p in
+                WithPerceptionTracking {
+                    ComputerFolderPage(
+                        api: api,
+                        path: p, isRoot: p == browse.first, showHidden: $showHidden, busy: false,
+                        pickTitle: { _ in browsingExtra ? "Add Folder" : "Use This Folder" },
+                        onUp: { listing in
+                            guard let parent = listing.parent, !browse.isEmpty else { return }
+                            Haptics.selection()
+                            browse[0] = parent
+                        },
+                        onHome: {
+                            Haptics.selection()
+                            browse = ["~"]
+                        },
+                        onPick: { p in
+                            Haptics.selection()
+                            if browsingExtra {
+                                extraDirs = MoreFolders.adding(p, to: extraDirs)
+                            } else {
+                                folder = p
+                            }
+                            browse = []
+                        },
+                        onOpen: { browse.append($0) }
+                    )
+                    .id(p)
+                }
             }
             .interactiveDismissDisabled(creating)
         }
         .tint(Theme.accent)
         // Walking folders wants the room; the form itself fits half the screen.
-        .onChange(of: browse.isEmpty) { _, empty in
+        .onChangeCompat(of: browse.isEmpty) { _, empty in
             if !empty { detent = .large }
         }
         .presentationDetents([.medium, .large], selection: $detent)
@@ -3839,7 +3949,7 @@ private struct NewWorkspaceSheet: View {
             await agents.loadAgents()
             if let a = agent, !agents.startable.contains(a) { agent = agents.startable.first }
         }
-        .onChange(of: computerID) {
+        .onChangeCompat(of: computerID) {
             folder = ""
             extraDirs = []
             extraTyped = ""
@@ -3898,7 +4008,8 @@ private struct MigrateNote: View {
     let close: () -> Void
     let open: (String) -> Void
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let m = migration
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -3954,6 +4065,8 @@ private struct MigrateNote: View {
         .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Theme.Surface.separator, lineWidth: 0.5))
     }
 
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
     private func line(_ sk: HerdrMigration.Skipped) -> String {
         var text = "\(sk.title) · \(HerdrMigration.why(sk.reason))"
         if let pane = snapshot.pane(sk.paneID), let ws = snapshot.workspace(pane.workspaceID), !ws.label.isEmpty {
@@ -3967,7 +4080,8 @@ private struct CoreSetupRow: View {
     let setup: HerdrSetup
     let agents: AgentsModel
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(spacing: 10) {
             switch setup.phase {
             case .installing, .starting:
@@ -3994,6 +4108,9 @@ private struct CoreSetupRow: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 12)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// What a row says beside a chat, finer than herdr's status: what a
@@ -4046,7 +4163,8 @@ struct UndoToast: View {
     let text: String
     let undo: () -> Void
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HStack(spacing: 12) {
             Text(text)
                 .font(.subheadline)
@@ -4063,6 +4181,9 @@ struct UndoToast: View {
         .floatingChrome(Capsule())
         .transition(.floatUp)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// The Agents list's search field, where the chats list has its own: on a
@@ -4079,7 +4200,8 @@ private struct AgentListSearch: ViewModifier {
     var on = true
     @FocusState private var focused: Bool
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         if !on {
             content
         } else if !sidebar, #available(iOS 26.0, *) {
@@ -4087,11 +4209,15 @@ private struct AgentListSearch: ViewModifier {
                 .searchable(text: $query, prompt: Text("Search"))
                 .searchFocused($focused)
                 .toolbar { DefaultToolbarItem(kind: .search, placement: .bottomBar) }
-                .onChange(of: focusRequest) { _, _ in focused = true }
+                .onChangeCompat(of: focusRequest) { _, _ in focused = true }
         } else {
             content.modifier(ListSearch(query: $query, openPage: openPage, focusRequest: focusRequest))
         }
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
 }
 
 /// How far a list is pulled down past its top (positive), or scrolled up
@@ -4100,13 +4226,18 @@ private struct PullPast: ViewModifier {
     let on: Bool
     let report: (CGFloat) -> Void
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         if on, #available(iOS 18.0, *) {
             content.onScrollGeometryChange(for: CGFloat.self) { -($0.contentOffset.y + $0.contentInsets.top) } action: { _, d in report(d) }
         } else {
             content
         }
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
 }
 
 /// Stands in at the top for Needs You once it scrolled away: how many wait
@@ -4116,7 +4247,8 @@ private struct QueuePill: View {
     let done: Int
     let tap: () -> Void
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         if blocked + done > 0 {
             Button(action: tap) {
                 HStack(spacing: 10) {
@@ -4146,6 +4278,9 @@ private struct QueuePill: View {
             .accessibilityLabel(Text("\(blocked) waiting on you, \(done) finished"))
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 // A List finds a row for ScrollViewReader by its ForEach identity: an .id()
@@ -4158,14 +4293,14 @@ extension HerdrTab {
     var agentsPinRowID: String { AgentsHomeView.pinRowID(id) }
 }
 
-
 /// A computer's name over its workspaces, when the list is by workspace
 /// and holds several computers.
 private struct ComputerHeader: View {
     let title: String
     var offline = false
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HStack(spacing: 6) {
             Image(systemName: "desktopcomputer")
             Text(title).lineLimit(1)
@@ -4177,6 +4312,9 @@ private struct ComputerHeader: View {
         .foregroundStyle(Theme.Text.primary)
         .padding(.top, 6)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// Quiet connecting overlay that escalates past 10s with elapsed seconds and a
@@ -4188,7 +4326,8 @@ private struct AgentsConnectingOverlay: View {
 
     private static let escalateAfter = 10
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(spacing: 10) {
             ProgressView()
             if elapsed >= Self.escalateAfter {
@@ -4219,4 +4358,7 @@ private struct AgentsConnectingOverlay: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

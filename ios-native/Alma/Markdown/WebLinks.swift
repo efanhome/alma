@@ -2,6 +2,7 @@ import MarkdownUI
 import os
 import SwiftUI
 import UIKit
+import Perception
 
 /// Web links in chat, the way the desktop shows them: the site's favicon in
 /// front of the link, sitting in the line like a glyph. Typed text gets its
@@ -327,7 +328,8 @@ struct LinkedText: View {
     /// prompt with hundreds of links overflowed the main thread's stack.
     static let maxGlyphs = 24
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let pieces = UserCode.parts(text)
         if pieces.contains(where: { if case .fence = $0 { true } else { false } }) {
             // Each ``` fence a block of its own, as in the chat's bubbles.
@@ -343,6 +345,8 @@ struct LinkedText: View {
             words
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private var words: some View {
         let parts = WebLinks.split(text)

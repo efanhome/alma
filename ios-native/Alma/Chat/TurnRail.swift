@@ -4,6 +4,7 @@
 // conversation on that message. Alma's chats and herdr agents both have it.
 
 import os
+import Perception
 import SwiftUI
 import UIKit
 
@@ -24,13 +25,13 @@ struct TurnRailMark: Identifiable, Equatable {
 /// went by under a scroll, and the first measure of the reading area, ran the
 /// whole page and its composer again (PM-409).
 @MainActor
-@Observable
+@Perceptible
 final class TurnRailReading {
     private(set) var current: Int?
-    @ObservationIgnored private let tracker = TurnRailTracker()
-    @ObservationIgnored private var opened = false
+    @PerceptionIgnored private let tracker = TurnRailTracker()
+    @PerceptionIgnored private var opened = false
     /// The height of the reading area.
-    @ObservationIgnored private(set) var viewport: CGFloat = 0
+    @PerceptionIgnored private(set) var viewport: CGFloat = 0
 
     /// Called as the page is made, before anything has drawn the rail: the
     /// message it opens on is lit from the first frame. Found out only once
@@ -627,26 +628,28 @@ struct TurnRail: View {
     private static let glide = Animation.spring(response: 0.2, dampingFraction: 1)
 
     var body: some View {
-        GeometryReader { box in
-            let rail = railFrame(box.size)
-            ZStack(alignment: .topLeading) {
-                ticks(rail, box.size)
-                if let pick, marks.indices.contains(pick) {
-                    card(pick, rail, box.size)
-                        .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.95, anchor: .trailing)))
+        GeometryReader {box in
+            WithPerceptionTracking {
+                let rail = railFrame(box.size)
+                ZStack(alignment: .topLeading) {
+                    ticks(rail, box.size)
+                    if let pick, marks.indices.contains(pick) {
+                        card(pick, rail, box.size)
+                            .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.95, anchor: .trailing)))
+                    }
+                    touchArea(rail, box.size)
                 }
-                touchArea(rail, box.size)
+                .animation(pick == nil ? Self.leave : Self.enter, value: pick == nil)
             }
-            .animation(pick == nil ? Self.leave : Self.enter, value: pick == nil)
         }
         .background { TurnRailAnchor(grip: grip, onSync: arm) }
         .onGeometryChange(for: CGSize.self) { $0.size } action: {
             grip.size = $0
             arm()
         }
-        .onChange(of: marks) { arm() }
+        .onChangeCompat(of: marks) { arm() }
         .onAppear { arm() }
-        .sensoryFeedback(.selection, trigger: pick) { _, new in new != nil }
+        .compatSensoryWarningFeedback(trigger: pick) { _, new in new != nil }
         #if DEBUG
         // ALMA_DEV_TURN_RAIL=<index>: the card open on that message;
         // ALMA_DEV_TURN_RAIL_JUMP=<index>: a moment in, a jump to it.
@@ -857,7 +860,7 @@ struct TurnRail: View {
                 Text("\(i + 1) / \(marks.count)")
                     .font(.caption2.monospacedDigit())
                     .foregroundStyle(Theme.Text.secondary)
-                    .contentTransition(.numericText(value: Double(i)))
+                    .contentTransition(.numericText())
                 Text(marks[i].text)
                     .font(.subheadline)
                     .foregroundStyle(Theme.Text.primary)
@@ -1029,7 +1032,7 @@ extension View {
             .overlay {
                 if shown {
                     TurnRail(marks: marks, reading: reading, hold: hold, grip: grip, jump: jump)
-                        .coordinateSpace(.named("turnRail"))
+                        .coordinateSpace(name: "turnRail")
                         .transition(.opacity)
                 }
             }

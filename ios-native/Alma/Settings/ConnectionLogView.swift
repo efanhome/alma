@@ -4,6 +4,7 @@
 import CoreTransferable
 import SwiftUI
 import UniformTypeIdentifiers
+import Perception
 
 /// How far back an exported log reaches.
 enum LogRange: String, CaseIterable, Identifiable {
@@ -48,20 +49,22 @@ struct ConnectionLogView: View {
     var body: some View {
         Group {
             if entries.isEmpty {
-                ContentUnavailableView("Nothing logged yet", systemImage: "waveform.path", description: Text("Connection and send activity shows up here."))
+                CompatContentUnavailableView("Nothing logged yet", systemImage: "waveform.path", description: Text("Connection and send activity shows up here."))
             } else {
-                ScrollViewReader { proxy in
-                    List {
-                        ForEach(entries) { e in
-                            Row(entry: e)
-                                .listRowInsets(EdgeInsets(top: SettingsGrid.plainRowPadY, leading: SettingsGrid.pageMarginX, bottom: SettingsGrid.plainRowPadY, trailing: SettingsGrid.pageMarginX))
-                                .listRowSeparator(.hidden)
-                                .listRowBackground(Color.clear)
-                                .id(e.id)
+                ScrollViewReader {proxy in
+                    WithPerceptionTracking {
+                        List {
+                            ForEach(entries) { e in
+                                Row(entry: e)
+                                    .listRowInsets(EdgeInsets(top: SettingsGrid.plainRowPadY, leading: SettingsGrid.pageMarginX, bottom: SettingsGrid.plainRowPadY, trailing: SettingsGrid.pageMarginX))
+                                    .listRowSeparator(.hidden)
+                                    .listRowBackground(Color.clear)
+                                    .id(e.id)
+                            }
                         }
+                        .listStyle(.plain)
+                        .onAppear { if let last = entries.last { proxy.scrollTo(last.id, anchor: .bottom) } }
                     }
-                    .listStyle(.plain)
-                    .onAppear { if let last = entries.last { proxy.scrollTo(last.id, anchor: .bottom) } }
                 }
             }
         }
@@ -121,7 +124,8 @@ struct ConnectionLogView: View {
     private struct Row: View {
         let entry: LogEntry
 
-        var body: some View {
+        @ViewBuilder
+        var _observedBody: some View {
             VStack(alignment: .leading, spacing: SettingsGrid.plainRowGapY) {
                 HStack(spacing: SettingsGrid.plainRowGapX) {
                     Text(LogStore.stamp.string(from: entry.at))
@@ -137,5 +141,8 @@ struct ConnectionLogView: View {
                     .textSelection(.enabled)
             }
         }
+
+        var body: some View { WithPerceptionTracking { _observedBody } }
+
     }
 }

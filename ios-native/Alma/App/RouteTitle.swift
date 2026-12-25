@@ -5,6 +5,7 @@
 
 import SwiftUI
 import UIKit
+import Perception
 
 private struct RouteTitle<MenuContent: View>: ViewModifier {
     @AppEnvironment private var app
@@ -45,7 +46,8 @@ private struct RouteTitle<MenuContent: View>: ViewModifier {
         }
     }
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         content
             .navigationTitle(title)
             // Beside the back button the bar draws no title of its own. A
@@ -74,6 +76,9 @@ private struct RouteTitle<MenuContent: View>: ViewModifier {
                 }
             }
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
 
     @ViewBuilder private var principal: some View {
         if inHeading {
@@ -121,7 +126,8 @@ private struct RouteTitleLabel: View {
     /// A quiet second line: the link to the Mac while it isn't up.
     var subtitle: String?
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         WidthCap(width: maxWidth) {
             VStack(spacing: 0) {
                 content
@@ -136,6 +142,8 @@ private struct RouteTitleLabel: View {
             .animation(Motion.snappy, value: subtitle)
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private var content: some View {
         HStack(spacing: large ? 7 : 5) {
@@ -191,7 +199,8 @@ struct RouteTitleMenu<MenuContent: View>: View {
     var maxWidth: CGFloat?
     @ViewBuilder let menu: () -> MenuContent
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         if menuShown {
             Menu { menu() } label: { label(chevron: true) }
                 .buttonStyle(.plain)
@@ -200,6 +209,8 @@ struct RouteTitleMenu<MenuContent: View>: View {
             label(chevron: false).accessibilityAddTraits(.isHeader)
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func label(chevron: Bool) -> some View {
         RouteTitleLabel(title: title, chevron: chevron, route: app.shownRoute, road: app.shownRoad, dot: app.shownLinkDot, mark: mark, maxWidth: maxWidth, subtitle: subtitle)
@@ -231,18 +242,23 @@ extension View {
 struct PageHeaderGroup<Content: View>: View {
     @ViewBuilder let content: () -> Content
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HStack(spacing: 0) { content() }
             .padding(.horizontal, 2)
             .personalGlass(Capsule())
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// Back, as a round glass button in a header the page draws itself.
 struct PageHeaderBack: View {
     @Environment(\.dismiss) private var dismiss
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Button {
             Haptics.selection()
             dismiss()
@@ -252,6 +268,9 @@ struct PageHeaderBack: View {
         .buttonStyle(.pressable)
         .accessibilityLabel("Back")
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// The bar hidden and a header drawn in the page instead, so it moves with
@@ -262,7 +281,8 @@ struct HeaderInPage<Header: View>: ViewModifier {
     let on: Bool
     @ViewBuilder let header: () -> Header
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         content
             .toolbar(on ? .hidden : .automatic, for: .navigationBar)
             .background { if on { EdgeSwipeBack().frame(width: 0, height: 0) } }
@@ -275,6 +295,10 @@ struct HeaderInPage<Header: View>: ViewModifier {
                 }
             }
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
 }
 
 extension View {
@@ -288,13 +312,18 @@ extension View {
 private struct BarTitleRemoved: ViewModifier {
     let removed: Bool
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         if #available(iOS 18.0, *) {
             content.toolbar(removing: removed ? .title : nil)
         } else {
             content
         }
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
 }
 
 /// Offers its content no more than `width`, so a title's text truncates
@@ -414,7 +443,7 @@ private struct TitleRoom: UIViewRepresentable {
             // name was cut to nothing, a chevron and road glyph alone up top.
             let title = convert(bounds, to: bar)
             func frames(_ items: [UIBarButtonItem]) -> [CGRect] {
-                items.filter { !$0.isHidden }.compactMap { $0.frame(in: bar) }
+                items.filter { !$0.isHidden }.compactMap { compatBarButtonFrame($0, in: bar) }
                     .filter { !$0.isNull && !$0.isEmpty && $0.origin != .zero && $0.minY < title.maxY && $0.maxY > title.minY }
             }
             var left = frames(leading).map(\.maxX).max()
@@ -452,7 +481,8 @@ private struct TitleRoom: UIViewRepresentable {
 struct RouteBadge: ViewModifier {
     @AppEnvironment private var app
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         content.overlay {
             if let route = app.shownRoute {
                 // Shown on the computer's screen, centred in it: one glyph,
@@ -469,6 +499,10 @@ struct RouteBadge: ViewModifier {
         }
         .animation(Motion.snappy, value: app.shownRoute)
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
 }
 
 /// The title as a screen's heading, for a narrow column whose bar has no
@@ -480,7 +514,8 @@ struct RouteHeading<MenuContent: View>: View {
     var mark: String?
     @ViewBuilder let menu: () -> MenuContent
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Group {
             if menuShown {
                 Menu { menu() } label: { RouteTitleLabel(title: title, chevron: true, route: app.shownRoute, road: app.shownRoad, dot: app.shownLinkDot, large: true, mark: mark) }
@@ -492,6 +527,9 @@ struct RouteHeading<MenuContent: View>: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityAddTraits(.isHeader)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 extension AppModel {

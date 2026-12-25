@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import Perception
 
 extension EnvironmentValues {
     /// Opens a link in the paired computer's browser, where its sign-ins
@@ -70,7 +71,8 @@ struct LinkMenuItems: View {
         return out
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let links = Self.links(in: text)
         if links.count == 1, let url = links.first {
             Section { choices(url) }
@@ -86,6 +88,8 @@ struct LinkMenuItems: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     @ViewBuilder private func choices(_ url: URL) -> some View {
         Button {

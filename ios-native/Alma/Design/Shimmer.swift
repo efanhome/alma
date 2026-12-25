@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import Perception
 
 /// A highlight that sweeps across the text, like the desktop's
 /// `.shimmer-text`: a band that travels from fully off the leading edge to
@@ -19,7 +20,8 @@ private struct Shimmer: ViewModifier {
     /// Visual effects off (or Reduce Motion): the label stays as it is.
     @PlainEffects private var plain
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         if !active || plain {
             content
         } else if translucent {
@@ -35,6 +37,10 @@ private struct Shimmer: ViewModifier {
                 .compositingGroup()
         }
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
 }
 
 /// The sweep, on the wall clock: every label's band is at the same place in
@@ -49,7 +55,7 @@ struct ShimmerSweep: UIViewRepresentable {
 
     func makeUIView(context: Context) -> SweepView { SweepView() }
     func updateUIView(_ view: SweepView, context: Context) {
-        view.light = Self.light.resolve(in: context.environment).cgColor
+        view.light = UIColor(Self.light).cgColor
     }
 
     final class SweepView: UIView {
@@ -135,9 +141,11 @@ struct ShaderShimmer<Content: View>: View {
     let content: Content
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 60)) { timeline in
-            let phase = timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: ShimmerSweep.period) / ShimmerSweep.period
-            content.modifier(ShimmerBand(phase: phase))
+        TimelineView(.animation(minimumInterval: 1.0 / 60)) {timeline in
+            WithPerceptionTracking {
+                let phase = timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: ShimmerSweep.period) / ShimmerSweep.period
+                content.modifier(ShimmerBand(phase: phase))
+            }
         }
     }
 }
@@ -146,17 +154,26 @@ struct ShaderShimmer<Content: View>: View {
 struct ShimmerBand: ViewModifier {
     let phase: Double
 
-    func body(content: Content) -> some View {
-        content.visualEffect { [phase] view, proxy in
-            let width = proxy.size.width
-            let band = ShimmerSweep.band(width)
-            return view.colorEffect(ShaderLibrary.shimmerBand(
-                .float(-band / 2 + phase * (width + band)),
-                .float(band / 2),
-                .color(Color.primary.opacity(0.75))
-            ))
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
+        if #available(iOS 17.0, *) {
+            content.visualEffect { [phase] view, proxy in
+                let width = proxy.size.width
+                let band = ShimmerSweep.band(width)
+                return view.colorEffect(ShaderLibrary.shimmerBand(
+                    .float(-band / 2 + phase * (width + band)),
+                    .float(band / 2),
+                    .color(Color.primary.opacity(0.75))
+                ))
+            }
+        } else {
+            content
         }
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
 }
 
 extension View {

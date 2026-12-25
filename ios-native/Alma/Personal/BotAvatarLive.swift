@@ -16,6 +16,7 @@
 // Everything is in the 32×32 space the shapes are drawn in.
 
 import SwiftUI
+import Perception
 
 enum BotMood: Int, Sendable {
     case idle, thinking, notify, error, sleep
@@ -399,15 +400,17 @@ struct BotLiveFace: View {
         let _ = settle
         Group {
             if !still && a.moving(at: .now) {
-                TimelineView(.animation(minimumInterval: a.frameInterval(at: .now))) { tl in
-                    canvas(a, at: tl.date, still: still)
+                TimelineView(.animation(minimumInterval: a.frameInterval(at: .now))) {tl in
+                    WithPerceptionTracking {
+                        canvas(a, at: tl.date, still: still)
+                    }
                 }
             } else {
                 canvas(a, at: .now, still: still)
             }
         }
         .frame(width: size, height: size)
-        .onChange(of: mood) { old, new in
+        .onChangeCompat(of: mood) { old, new in
             let now = Date.now
             let cur = anim ?? BotLiveAnim(mood: old, since: .distantPast)
             let (from, _) = cur.pose(shape: shapeIndex, at: now, still: still)

@@ -1,6 +1,7 @@
 #if DEBUG
 import SwiftUI
 import UIKit
+import Perception
 
 /// `ALMA_DEV_SCREEN=appearance`: a stand-in for the chat list that opens
 /// Settings as a sheet, the way ThreadsView does, with probes that report
@@ -21,8 +22,10 @@ struct DevAppearanceSurface: View {
         }
         .overlay(alignment: .bottomLeading) { AppearanceProbe(name: "root").frame(width: 4, height: 4) }
         .sheet(isPresented: $showSettings) {
-            SettingsView()
-                .overlay(alignment: .bottomLeading) { AppearanceProbe(name: "sheet").frame(width: 4, height: 4) }
+            WithPerceptionTracking {
+                SettingsView()
+                    .overlay(alignment: .bottomLeading) { AppearanceProbe(name: "sheet").frame(width: 4, height: 4) }
+            }
         }
     }
 }
@@ -45,7 +48,7 @@ final class AppearanceProbeView: UIView {
         isAccessibilityElement = true
         accessibilityIdentifier = "probe.\(name)"
         accessibilityLabel = "probe \(name)"
-        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (v: AppearanceProbeView, _: UITraitCollection) in v.refresh() }
+        if #available(iOS 17.0, *) { registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (v: AppearanceProbeView, _: UITraitCollection) in v.refresh() } }
         // Overrides set on other views don't always reach this one as a
         // trait change in time for a reader; poll as well.
         timer = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] _ in
@@ -57,6 +60,11 @@ final class AppearanceProbeView: UIView {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
+        refresh()
+    }
+
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
         refresh()
     }
 
@@ -89,26 +97,29 @@ final class AppearanceProbeView: UIView {
         }
         // Who holds a `traitOverrides` light/dark between here and the window.
         var pins: [String] = []
-        var node: UIView? = self
-        while let n = node {
-            if n.traitOverrides.contains(UITraitUserInterfaceStyle.self) { pins.append("v.\(type(of: n)):\(w(n.traitOverrides.userInterfaceStyle))") }
-            if let vc = n.next as? UIViewController, vc.traitOverrides.contains(UITraitUserInterfaceStyle.self) {
-                pins.append("vc.\(type(of: vc)):\(w(vc.traitOverrides.userInterfaceStyle))")
+        if #available(iOS 17.0, *) {
+            var node: UIView? = self
+            while let n = node {
+                if n.traitOverrides.contains(UITraitUserInterfaceStyle.self) { pins.append("v.\(type(of: n)):\(w(n.traitOverrides.userInterfaceStyle))") }
+                if let vc = n.next as? UIViewController, vc.traitOverrides.contains(UITraitUserInterfaceStyle.self) {
+                    pins.append("vc.\(type(of: vc)):\(w(vc.traitOverrides.userInterfaceStyle))")
+                }
+                node = n.superview
             }
-            node = n.superview
-        }
-        // A presentation's own controller (SwiftUI's sheet pin lives here).
-        var top = window?.rootViewController
-        while let v = top {
-            if let pc = v.presentationController, v.presentingViewController != nil {
-                if pc.traitOverrides.contains(UITraitUserInterfaceStyle.self) { pins.append("pc.\(type(of: pc)):\(w(pc.traitOverrides.userInterfaceStyle))") }
-                if let o = pc.overrideTraitCollection, o.userInterfaceStyle != .unspecified { pins.append("pcOverride:\(w(o.userInterfaceStyle))") }
+            // A presentation's own controller (SwiftUI's sheet pin lives here).
+            var top = window?.rootViewController
+            while let v = top {
+                if let pc = v.presentationController, v.presentingViewController != nil {
+                    if pc.traitOverrides.contains(UITraitUserInterfaceStyle.self) { pins.append("pc.\(type(of: pc)):\(w(pc.traitOverrides.userInterfaceStyle))") }
+                    if let o = pc.overrideTraitCollection, o.userInterfaceStyle != .unspecified { pins.append("pcOverride:\(w(o.userInterfaceStyle))") }
+                }
+                top = v.presentedViewController
             }
-            top = v.presentedViewController
+            if let scene = window?.windowScene, scene.traitOverrides.contains(UITraitUserInterfaceStyle.self) {
+                pins.append("scene:\(w(scene.traitOverrides.userInterfaceStyle))")
+            }
         }
-        if let scene = window?.windowScene, scene.traitOverrides.contains(UITraitUserInterfaceStyle.self) {
-            pins.append("scene:\(w(scene.traitOverrides.userInterfaceStyle))")
-        }
+
         let kb = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
             .flatMap(\.windows)
             .first { "\(type(of: $0))".contains("Keyboard") || "\(type(of: $0))".contains("TextEffects") }

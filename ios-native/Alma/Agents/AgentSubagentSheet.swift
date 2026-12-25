@@ -3,6 +3,7 @@
 // followed while it runs.
 
 import SwiftUI
+import Perception
 
 extension EnvironmentValues {
     /// The herdr pane whose chat is on screen, so a subagent's card can ask for its transcript.
@@ -30,7 +31,7 @@ final class HerdrArrivals {
 }
 
 @MainActor
-@Observable
+@Perceptible
 final class AgentSubagentModel {
     enum Phase: Equatable {
         case loading
@@ -110,7 +111,8 @@ struct AgentSubagentSheet: View {
 
     private var running: Bool { !tool.done && !model.finished }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         NavigationStack {
             content
                 .navigationTitle(model.agentType ?? tool.string("subagent_type") ?? String(localized: "Subagent"))
@@ -127,6 +129,8 @@ struct AgentSubagentSheet: View {
             await model.run(backend)
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     @ViewBuilder private var content: some View {
         switch model.phase {
@@ -146,7 +150,7 @@ struct AgentSubagentSheet: View {
                 .padding(Theme.Spacing.gutter)
             }
         case .failed(let message):
-            ContentUnavailableView("Couldn't load the subagent", systemImage: "exclamationmark.triangle", description: Text(message))
+            CompatContentUnavailableView("Couldn't load the subagent", systemImage: "exclamationmark.triangle", description: Text(message))
         case .ready:
             let groups = AgentChatGroup.grouping(model.items, hiding: BackgroundEvent.superseded(model.items))
             let held = AgentChatGroup.held(model.items, working: running)
@@ -154,27 +158,29 @@ struct AgentSubagentSheet: View {
             let subagentSig = "\(paneID)|\(tool.id)|\(groups.count)|\(running)"
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 14) {
-                    header
-                    // Tool calls and thinking between two messages fold into
-                    // one line, as in the pane: drawn one by one, a long
-                    // subagent was a wall of cards to scroll through
-                    // (Discord: tangcuyu).
-                    ForEach(groups) { group in
-                        AgentChatGroupView(
-                            group: group,
-                            held: group.isSteps && held.contains(group.id),
-                            liveThought: group.isSteps && liveThoughtID != nil && group.items.last?.id == liveThoughtID
-                        ).id(group.id)
-                    }
-                    if running {
-                        ProgressView().frame(maxWidth: .infinity).padding(.vertical, 8)
+                    WithPerceptionTracking {
+                        header
+                        // Tool calls and thinking between two messages fold into
+                        // one line, as in the pane: drawn one by one, a long
+                        // subagent was a wall of cards to scroll through
+                        // (Discord: tangcuyu).
+                        ForEach(groups) { group in
+                            AgentChatGroupView(
+                                group: group,
+                                held: group.isSteps && held.contains(group.id),
+                                liveThought: group.isSteps && liveThoughtID != nil && group.items.last?.id == liveThoughtID
+                            ).id(group.id)
+                        }
+                        if running {
+                            ProgressView().frame(maxWidth: .infinity).padding(.vertical, 8)
+                        }
                     }
                 }
                 .padding(.horizontal, Theme.Spacing.gutter)
                 .padding(.vertical, 12)
             }
             // It opens at its tail, where the latest steps and its answer are.
-            .defaultScrollAnchor(.bottom)
+            .compatDefaultScrollAnchorBottom()
             .scrollDismissesKeyboard(.interactively)
             .task(id: subagentSig) {
                 guard let backend = app.backend(on: computer) else { return }
@@ -276,7 +282,7 @@ struct SubagentPill: View {
                 Text("\(count)")
                     .font(.footnote.weight(.semibold).monospacedDigit())
                     .foregroundStyle(Theme.Text.primary)
-                    .contentTransition(.numericText(value: Double(count)))
+                    .contentTransition(.numericText())
             }
             // The glass style pads it out to 44 high, 10 and 13 at the ends.
             .padding(.trailing, 1)
@@ -284,17 +290,19 @@ struct SubagentPill: View {
         }
         .glassButton(.capsule)
         .overlayPreferenceValue(SubagentFaceSlot.self) { slot in
-            GeometryReader { proxy in
-                if let slot {
-                    let rect = proxy[slot]
-                    SubagentFace(side: 24, phase: 0)
-                        .position(x: rect.midX, y: rect.midY)
+            GeometryReader {proxy in
+                WithPerceptionTracking {
+                    if let slot {
+                        let rect = proxy[slot]
+                        SubagentFace(side: 24, phase: 0)
+                            .position(x: rect.midX, y: rect.midY)
+                    }
                 }
             }
             .allowsHitTesting(false)
         }
         .animation(SubagentMotion.morph(reduceMotion), value: count)
-        .sensoryFeedback(.selection, trigger: expanded)
+        .compatSensorySelection(trigger: expanded)
         .accessibilityLabel(count == 1 ? "1 subagent working" : "\(count) subagents working")
         .accessibilityHint(expanded ? "Hides the list" : "Shows each subagent")
     }
@@ -315,7 +323,8 @@ struct SubagentList: View {
     let open: (HerdrToolCall) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let morph = SubagentMotion.morph(reduceMotion)
         let rows = VStack(spacing: 2) {
             ForEach(Array(subagents.enumerated()), id: \.element.id) { index, item in
@@ -347,6 +356,9 @@ struct SubagentList: View {
         .floatingChrome(RoundedRectangle(cornerRadius: 26, style: .continuous))
         .animation(morph, value: subagents.map(\.id))
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// One subagent at work: what it was asked, its kind, how long it has run.
@@ -356,7 +368,8 @@ private struct SubagentRow: View {
     let index: Int
     let action: () -> Void
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         // The face bobs, the kind shimmers and the clock ticks, every frame.
         // Inside a Button's label that churn cancelled the press, so a tap
         // often did nothing and people tapped again and again. The button
@@ -402,6 +415,9 @@ private struct SubagentRow: View {
             .accessibilityAction { action() }
             .accessibilityHint("Opens the subagent's log")
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// Rows light up under the finger, inside the glass.
@@ -425,53 +441,60 @@ private struct SubagentFace: View {
     /// Visual effects off (or Reduce Motion): her resting face, no nod.
     @PlainEffects private var plain
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let face = SubagentExpression(phase: phase, still: plain)
             .frame(width: side, height: side)
         Group {
             if plain {
                 face
             } else {
-                KeyframeAnimator(initialValue: Pose(), repeating: true) { pose in
+if #available(iOS 17.0, *) {
+                    KeyframeAnimator(initialValue: Pose(), repeating: true) { pose in
+                        face
+                            .scaleEffect(x: 2 - pose.stretch, y: pose.stretch, anchor: .bottom)
+                            .rotation3DEffect(.degrees(pose.turn), axis: (x: 0, y: 1, z: 0), anchor: .center, perspective: 0.45)
+                            .rotationEffect(.degrees(pose.tilt), anchor: .bottom)
+                            .offset(y: pose.lift * side)
+                    } keyframes: { _ in
+                        let rest = 0.9 + phase * 0.35
+                        // A soft nod: settle in, rise, overshoot a hair, come to rest.
+                        KeyframeTrack(\.lift) {
+                            CubicKeyframe(0.025, duration: 0.32)
+                            SpringKeyframe(-0.08, duration: 0.34, spring: .smooth(duration: 0.34))
+                            SpringKeyframe(0, duration: 0.7, spring: .bouncy(duration: 0.7, extraBounce: -0.1))
+                            LinearKeyframe(0, duration: rest)
+                        }
+                        KeyframeTrack(\.stretch) {
+                            CubicKeyframe(0.965, duration: 0.32)
+                            CubicKeyframe(1.025, duration: 0.3)
+                            SpringKeyframe(1, duration: 0.74, spring: .smooth(duration: 0.5))
+                            LinearKeyframe(1, duration: rest)
+                        }
+                        // The head follows the body a beat late.
+                        KeyframeTrack(\.tilt) {
+                            LinearKeyframe(0, duration: 0.2)
+                            CubicKeyframe(-3.5, duration: 0.42)
+                            CubicKeyframe(2, duration: 0.5)
+                            CubicKeyframe(0, duration: 0.24 + rest)
+                        }
+                        KeyframeTrack(\.turn) {
+                            LinearKeyframe(0, duration: 0.3)
+                            CubicKeyframe(8, duration: 0.5)
+                            CubicKeyframe(-3.5, duration: 0.6)
+                            CubicKeyframe(0, duration: rest - 0.04)
+                        }
+                    }
+                } else {
                     face
-                        .scaleEffect(x: 2 - pose.stretch, y: pose.stretch, anchor: .bottom)
-                        .rotation3DEffect(.degrees(pose.turn), axis: (x: 0, y: 1, z: 0), anchor: .center, perspective: 0.45)
-                        .rotationEffect(.degrees(pose.tilt), anchor: .bottom)
-                        .offset(y: pose.lift * side)
-                } keyframes: { _ in
-                    let rest = 0.9 + phase * 0.35
-                    // A soft nod: settle in, rise, overshoot a hair, come to rest.
-                    KeyframeTrack(\.lift) {
-                        CubicKeyframe(0.025, duration: 0.32)
-                        SpringKeyframe(-0.08, duration: 0.34, spring: .smooth(duration: 0.34))
-                        SpringKeyframe(0, duration: 0.7, spring: .bouncy(duration: 0.7, extraBounce: -0.1))
-                        LinearKeyframe(0, duration: rest)
-                    }
-                    KeyframeTrack(\.stretch) {
-                        CubicKeyframe(0.965, duration: 0.32)
-                        CubicKeyframe(1.025, duration: 0.3)
-                        SpringKeyframe(1, duration: 0.74, spring: .smooth(duration: 0.5))
-                        LinearKeyframe(1, duration: rest)
-                    }
-                    // The head follows the body a beat late.
-                    KeyframeTrack(\.tilt) {
-                        LinearKeyframe(0, duration: 0.2)
-                        CubicKeyframe(-3.5, duration: 0.42)
-                        CubicKeyframe(2, duration: 0.5)
-                        CubicKeyframe(0, duration: 0.24 + rest)
-                    }
-                    KeyframeTrack(\.turn) {
-                        LinearKeyframe(0, duration: 0.3)
-                        CubicKeyframe(8, duration: 0.5)
-                        CubicKeyframe(-3.5, duration: 0.6)
-                        CubicKeyframe(0, duration: rest - 0.04)
-                    }
                 }
             }
         }
         .shadow(color: Theme.shade(0.16), radius: 1.5, y: 0.5)
         .accessibilityHidden(true)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private struct Pose {
         var lift = 0.0, stretch = 1.0, tilt = 0.0, turn = 0.0
@@ -498,8 +521,10 @@ private struct SubagentExpression: View {
         } else {
             // A new frame only on a cut (16 a loop of about 12 s), not 30
             // times a second for a face that changes every half second.
-            TimelineView(Cuts(offset: phase * 4.3)) { context in
-                frame(Self.face(at: context.date.timeIntervalSinceReferenceDate + phase * 4.3))
+            TimelineView(Cuts(offset: phase * 4.3)) {context in
+                WithPerceptionTracking {
+                    frame(Self.face(at: context.date.timeIntervalSinceReferenceDate + phase * 4.3))
+                }
             }
         }
     }

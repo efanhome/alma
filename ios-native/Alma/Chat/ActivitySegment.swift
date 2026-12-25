@@ -1,4 +1,5 @@
 import SwiftUI
+import Perception
 
 // The desktop's ActivitySegment (activity-segment.tsx,
 // desktop-native messages_activity.go) on the phone: a run of thinking and
@@ -176,11 +177,13 @@ struct ActivitySegment: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .sheet(item: $selected) { p in
-            if SubagentCall.isSubagent(p), let threadId = p.threadIdHint ?? thread?.threadId {
-                SubagentSheet(part: p, threadId: threadId)
-            } else {
-                ToolDetailSheet(part: p)
+        .sheet(item: $selected) {p in
+            WithPerceptionTracking {
+                if SubagentCall.isSubagent(p), let threadId = p.threadIdHint ?? thread?.threadId {
+                    SubagentSheet(part: p, threadId: threadId)
+                } else {
+                    ToolDetailSheet(part: p)
+                }
             }
         }
     }
@@ -353,7 +356,8 @@ struct ActivityToolRow: View {
     private var failed: Bool { part.state == "output-error" || part.state == "output-denied" }
     private var running: Bool { part.state == nil || part.state == "input-streaming" || part.state == "input-available" }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let label = ToolRowLabel.from(part)
         HStack(spacing: 6) {
             if part.state == "approval-requested" {
@@ -390,6 +394,9 @@ struct ActivityToolRow: View {
         .padding(.vertical, 5)
         .contentShape(Rectangle())
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 extension EnvironmentValues {

@@ -4,7 +4,7 @@
 // use live here too, so tests can read them.
 
 import Foundation
-import Observation
+import Perception
 
 /// Which conversation a chat is, to the lead endpoints: its ref, and the
 /// paired computer whose server is asked (nil: the one on screen).
@@ -25,7 +25,7 @@ struct LeadContext: Equatable, Hashable, Sendable {
 }
 
 @MainActor
-@Observable
+@Perceptible
 final class LeadModel {
     /// The last links the server sent; nil before the first answer or for
     /// a chat that has none.
@@ -33,9 +33,9 @@ final class LeadModel {
     /// The last action's failure, for the sheet.
     var error: String?
     private(set) var busy = false
-    @ObservationIgnored private(set) var backend: (any Backend)?
-    @ObservationIgnored private(set) var ref = ""
-    @ObservationIgnored private let nap = PollNap()
+    @PerceptionIgnored private(set) var backend: (any Backend)?
+    @PerceptionIgnored private(set) var ref = ""
+    @PerceptionIgnored private let nap = PollNap()
     /// The computer's Alma can't open a thread here (it is from before
     /// that): a card goes to its chat, as it did.
     private(set) var noDetail = false
@@ -95,7 +95,7 @@ final class LeadModel {
     /// The ask just answered here: hidden while the thread still reads as
     /// asking it.
     private var answeredAsk: String?
-    @ObservationIgnored private var answeredClear: Task<Void, Never>?
+    @PerceptionIgnored private var answeredClear: Task<Void, Never>?
 
     /// What `child` asks now.
     func ask(of child: LeadChild) -> LeadAsk? {

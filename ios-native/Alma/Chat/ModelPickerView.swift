@@ -8,6 +8,7 @@
 // (Discord: jym, watsonldac).
 
 import SwiftUI
+import Perception
 
 struct ModelPickerView: View {
     @AppEnvironment private var app
@@ -98,7 +99,7 @@ struct ModelPickerView: View {
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
             .background(Theme.Surface.background)
-            .contentMargins(.top, 4, for: .scrollContent)
+            .compatContentMargins(.top, 4)
             .searchable(text: $query, prompt: "Search models")
             .navigationTitle("Model")
             .navigationBarTitleDisplayMode(.inline)
@@ -108,10 +109,12 @@ struct ModelPickerView: View {
                         .accessibilityLabel("Close")
                 }
             }
-            .navigationDestination(for: EffortRoute.self) { _ in
-                if let s = selected {
-                    EffortPage(model: s.name, levels: Self.levels(s), selection: effort, onSelect: setEffort,
-                               fast: s.fast ? Binding(get: { fastOn }, set: setFast) : nil, done: { dismiss() })
+            .navigationDestination(for: EffortRoute.self) {_ in
+                WithPerceptionTracking {
+                    if let s = selected {
+                        EffortPage(model: s.name, levels: Self.levels(s), selection: effort, onSelect: setEffort,
+                                   fast: s.fast ? Binding(get: { fastOn }, set: setFast) : nil, done: { dismiss() })
+                    }
                 }
             }
         }
@@ -123,7 +126,7 @@ struct ModelPickerView: View {
         // A swipe up on the list at half height grows the sheet rather
         // than scrolling the list under a sheet that springs back
         // (Discord: Been, "往上滑…弹一下").
-        .presentationContentInteraction(.resizes)
+        .compatPresentationContentInteractionResizes()
         .presentationDragIndicator(.visible)
         #if DEBUG
         .onAppear {
@@ -278,7 +281,8 @@ private struct EffortMeter: View {
     let levels: [String]
     let selection: String
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let at = levels.firstIndex(of: selection) ?? 0
         HStack(spacing: 3) {
             ForEach(levels.indices, id: \.self) { i in
@@ -290,6 +294,9 @@ private struct EffortMeter: View {
         .animation(Motion.snappy, value: at)
         .accessibilityHidden(true)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// The thinking level, on its own page: the level's name over a dot slider
@@ -314,7 +321,8 @@ private struct EffortPage: View {
         _current = State(initialValue: levels.contains(selection) ? selection : (levels.first ?? selection))
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(spacing: 20) {
             VStack(spacing: 2) {
                 Text("Recommended")
@@ -362,6 +370,9 @@ private struct EffortPage: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// A track of evenly spaced stops with a dark pill from the start to the
@@ -374,28 +385,30 @@ private struct EffortSlider: View {
     private let height: CGFloat = 44
 
     var body: some View {
-        GeometryReader { geo in
-            let n = max(levels.count, 1)
-            let slot = geo.size.width / CGFloat(n)
-            let at = levels.firstIndex(of: selection) ?? 0
-            ZStack(alignment: .leading) {
-                Capsule().fill(Theme.Surface.inlineCode)
-                Capsule().fill(Theme.Personal.primary)
-                    .frame(width: slot * CGFloat(at + 1))
-                ForEach(levels.indices, id: \.self) { i in
-                    Circle()
-                        .fill(i <= at ? Theme.Personal.onPrimary : Theme.Text.secondary)
-                        .frame(width: i == at ? 7 : 5, height: i == at ? 7 : 5)
-                        .position(x: slot * (CGFloat(i) + 0.5), y: height / 2)
+        GeometryReader {geo in
+            WithPerceptionTracking {
+                let n = max(levels.count, 1)
+                let slot = geo.size.width / CGFloat(n)
+                let at = levels.firstIndex(of: selection) ?? 0
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Theme.Surface.inlineCode)
+                    Capsule().fill(Theme.Personal.primary)
+                        .frame(width: slot * CGFloat(at + 1))
+                    ForEach(levels.indices, id: \.self) { i in
+                        Circle()
+                            .fill(i <= at ? Theme.Personal.onPrimary : Theme.Text.secondary)
+                            .frame(width: i == at ? 7 : 5, height: i == at ? 7 : 5)
+                            .position(x: slot * (CGFloat(i) + 0.5), y: height / 2)
+                    }
                 }
+                .frame(height: height)
+                .contentShape(Capsule())
+                .gesture(DragGesture(minimumDistance: 0).onChanged { v in
+                    let i = min(max(Int(v.location.x / slot), 0), n - 1)
+                    if levels.indices.contains(i), levels[i] != selection { selection = levels[i] }
+                })
+                .animation(reduceMotion ? nil : .timingCurve(0.23, 1, 0.32, 1, duration: 0.2), value: at)
             }
-            .frame(height: height)
-            .contentShape(Capsule())
-            .gesture(DragGesture(minimumDistance: 0).onChanged { v in
-                let i = min(max(Int(v.location.x / slot), 0), n - 1)
-                if levels.indices.contains(i), levels[i] != selection { selection = levels[i] }
-            })
-            .animation(reduceMotion ? nil : .timingCurve(0.23, 1, 0.32, 1, duration: 0.2), value: at)
         }
         .frame(height: height)
         .accessibilityElement()

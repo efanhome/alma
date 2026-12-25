@@ -182,8 +182,10 @@ nonisolated final class FrameLayerRenderer: NSObject, RTCVideoRenderer, @uncheck
         set { lock.lock(); _display = newValue; lock.unlock() }
     }
 
+    private var sink: SampleBufferSink { SampleBufferSink(layer: display) }
+
     var statusText: String {
-        switch display.sampleBufferRenderer.status {
+        switch sink.status {
         case .rendering: "rendering"
         case .failed: "failed"
         default: "idle"
@@ -210,7 +212,7 @@ nonisolated final class FrameLayerRenderer: NSObject, RTCVideoRenderer, @uncheck
         let counter = _counter
         lock.unlock()
         enqueue(sample, on: display)
-        if display.sampleBufferRenderer.status != .failed { counter?.shown() }
+        if sink.status != .failed { counter?.shown() }
         if changed { onSize?(size) }
     }
 
@@ -222,7 +224,7 @@ nonisolated final class FrameLayerRenderer: NSObject, RTCVideoRenderer, @uncheck
         let sample = last
         let display = _display
         lock.unlock()
-        let renderer = display.sampleBufferRenderer
+        let renderer = sink
         let needsFlush = renderer.status == .failed || renderer.requiresFlushToResumeDecoding
         guard force || needsFlush else { return }
         if needsFlush {
@@ -233,7 +235,7 @@ nonisolated final class FrameLayerRenderer: NSObject, RTCVideoRenderer, @uncheck
     }
 
     private func enqueue(_ sample: CMSampleBuffer, on display: AVSampleBufferDisplayLayer) {
-        let renderer = display.sampleBufferRenderer
+        let renderer = sink
         if renderer.status == .failed || renderer.requiresFlushToResumeDecoding {
             lock.lock()
             failures += 1
@@ -1286,5 +1288,35 @@ final class MouseButtonRecognizer: UIGestureRecognizer {
     override func reset() {
         super.reset()
         touch = nil
+    }
+}
+
+
+/// Uses iOS 17's `AVSampleBufferRenderer` on 17+, and the layer's own legacy
+/// methods (iOS 8+) on 16.x without deprecation warnings on newer systems.
+private struct SampleBufferSink {
+    let layer: AVSampleBufferDisplayLayer
+
+    var status: AVQueuedSampleBufferRenderingStatus {
+        if #available(iOS 17.0, *) { return layer.sampleBufferRenderer.status }
+        return layer.status
+    }
+
+    var requiresFlushToResumeDecoding: Bool {
+        if #available(iOS 17.0, *) { return layer.sampleBufferRenderer.requiresFlushToResumeDecoding }
+        return layer.requiresFlushToResumeDecoding
+    }
+
+    var error: Error? {
+        if #available(iOS 17.0, *) { return layer.sampleBufferRenderer.error }
+        return layer.error
+    }
+
+    func flush() {
+        if #available(iOS 17.0, *) { layer.sampleBufferRenderer.flush() } else { layer.flush() }
+    }
+
+    func enqueue(_ sample: CMSampleBuffer) {
+        if #available(iOS 17.0, *) { layer.sampleBufferRenderer.enqueue(sample) } else { layer.enqueue(sample) }
     }
 }

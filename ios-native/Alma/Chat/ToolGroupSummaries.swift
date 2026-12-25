@@ -1,6 +1,6 @@
 import CryptoKit
 import Foundation
-import Observation
+import Perception
 
 /// Localized one-line human summary for a collapsed run of thinking and tool
 /// calls, persisted once on the Mac in SQLite (`tool_group_summaries`) and
@@ -79,14 +79,14 @@ enum ToolGroupSummaries {
 }
 
 /// Process-wide in-memory cache and batched resolver for tool-group summaries.
-@MainActor @Observable
+@MainActor @Perceptible
 final class ToolGroupSummaryStore {
     static let shared = ToolGroupSummaryStore()
 
     private(set) var cache: [String: ToolGroupSummaryText] = [:]
-    @ObservationIgnored private var asked: Set<String> = []
-    @ObservationIgnored private var almaOff = false
-    @ObservationIgnored private var herdrOff = false
+    @PerceptionIgnored private var asked: Set<String> = []
+    @PerceptionIgnored private var almaOff = false
+    @PerceptionIgnored private var herdrOff = false
 
     func summary(for key: String) -> String? {
         guard !key.isEmpty, let entry = cache[key] else { return nil }

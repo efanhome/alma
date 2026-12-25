@@ -6,6 +6,7 @@
 // The phone showed none of it (Discord: Taichi94).
 
 import SwiftUI
+import Perception
 
 struct ExtractedSkill: Equatable, Sendable {
     let name: String
@@ -44,7 +45,8 @@ struct SkillExtractionCard: View {
     @State private var preview = false
     @State private var failure: String?
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         if closed {
             EmptyView()
         } else if let skill = ExtractedSkill.of(message) {
@@ -53,6 +55,8 @@ struct SkillExtractionCard: View {
             noToolModel
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func card(_ skill: ExtractedSkill) -> some View {
         VStack(alignment: .leading, spacing: 6) {

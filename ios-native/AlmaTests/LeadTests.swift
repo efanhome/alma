@@ -333,7 +333,6 @@ final class LeadTests: XCTestCase {
         XCTAssertEqual(backend.calls.last?.path, "/api/lead/targets?ref=herdr%3Ap1&computer=a1b2c3d4e5f60718")
     }
 
-
     /// Lead mode switched on in a chat with no thread yet still leaves the
     /// strip on screen: from the menu, nothing else showed it took.
     func testLeadModeShowsStripWithoutThreads() async throws {

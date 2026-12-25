@@ -433,7 +433,6 @@ struct LeadTargets: Equatable, Sendable {
         return list.first?.id ?? ""
     }
 
-
     /// Merges a probed computer's agents from a follow-up `/api/lead/targets?computer=...` call.
     func mergingAgents(from fresh: LeadTargets, for computerId: String) -> LeadTargets {
         guard let probed = fresh.computers.first(where: { $0.id == computerId })?.agents else { return self }

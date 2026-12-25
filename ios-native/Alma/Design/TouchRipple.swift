@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import Perception
 
 /// The wake a finger leaves as it slides over the chat: the page lies under a
 /// thin sheet of water, and the finger drags through it. The water is a
@@ -12,7 +13,7 @@ import UIKit
 /// shade of the surface lies over the page (`TouchRippleSurface`). The
 /// finger is read off the scroll view's own pan, never a gesture of ours,
 /// so the scroll is exactly as it was. Reduce Motion: none of it.
-@Observable
+@Perceptible
 @MainActor
 final class TouchRipples {
     /// The surface as the shaders read it: heights in an image's alpha, one
@@ -44,18 +45,18 @@ final class TouchRipples {
     /// How deep the finger pushes, per pt it slides.
     static let push: Float = 0.0045
 
-    @ObservationIgnored private var cols = 0
-    @ObservationIgnored private var rows = 0
-    @ObservationIgnored private var height: [Float] = []
-    @ObservationIgnored private var before: [Float] = []
-    @ObservationIgnored private var after: [Float] = []
-    @ObservationIgnored private var pixels: [UInt8] = []
-    @ObservationIgnored private var finger: CGPoint?
-    @ObservationIgnored private var link: CADisplayLink?
-    @ObservationIgnored private var lastTick: CFTimeInterval = 0
-    @ObservationIgnored private var owed: Double = 0
-    @ObservationIgnored private var peak: Float = 0
-    @ObservationIgnored private var lastPublish: CFTimeInterval = 0
+    @PerceptionIgnored private var cols = 0
+    @PerceptionIgnored private var rows = 0
+    @PerceptionIgnored private var height: [Float] = []
+    @PerceptionIgnored private var before: [Float] = []
+    @PerceptionIgnored private var after: [Float] = []
+    @PerceptionIgnored private var pixels: [UInt8] = []
+    @PerceptionIgnored private var finger: CGPoint?
+    @PerceptionIgnored private var link: CADisplayLink?
+    @PerceptionIgnored private var lastTick: CFTimeInterval = 0
+    @PerceptionIgnored private var owed: Double = 0
+    @PerceptionIgnored private var peak: Float = 0
+    @PerceptionIgnored private var lastPublish: CFTimeInterval = 0
     /// How often the surface the shaders read changes while a finger is in
     /// the water (at 30 the swell trailed visibly behind the finger), and
     /// once it lifts. Not every frame: each change re-runs the body of every
@@ -66,7 +67,7 @@ final class TouchRipples {
     static let calmPublishRate: Double = 30
     private static let colorSpace = CGColorSpaceCreateDeviceRGB()
     #if DEBUG
-    @ObservationIgnored private var stroke: (from: CGPoint, to: CGPoint, at: CFTimeInterval)?
+    @PerceptionIgnored private var stroke: (from: CGPoint, to: CGPoint, at: CFTimeInterval)?
     #endif
 
     /// The window the water covers, in points.
@@ -295,21 +296,27 @@ extension View {
 private struct TouchRippleSurface: View {
     let ripples: TouchRipples
 
-    var body: some View {
-        let state = ripples.state
-        if let heights = state.heights {
-            let grid = state.grid
-            Rectangle()
-                .fill(.white)
-                .visualEffect { surface, proxy in
-                    let origin = proxy.frame(in: .global).origin
-                    return surface.colorEffect(ShaderLibrary.touchRippleShade(
-                        .float2(origin), .float(TouchRipples.cell), .float2(grid), .image(heights)))
-                }
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
+    @ViewBuilder
+    var _observedBody: some View {
+        if #available(iOS 17.0, *) {
+            let state = ripples.state
+            if let heights = state.heights {
+                let grid = state.grid
+                Rectangle()
+                    .fill(.white)
+                    .visualEffect { surface, proxy in
+                        let origin = proxy.frame(in: .global).origin
+                        return surface.colorEffect(ShaderLibrary.touchRippleShade(
+                            .float2(origin), .float(TouchRipples.cell), .float2(grid), .image(heights)))
+                    }
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// How tall a line may be and still draw through a layer effect. The effect
@@ -331,29 +338,37 @@ struct TouchRippleLeaf: ViewModifier {
     @Environment(\.touchRipples) private var ripples
     @Environment(\.displayScale) private var scale
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         // Read here, so only the leaves redraw on each tick, never the chat.
-        let state = ripples?.state ?? TouchRipples.State()
-        let heights = state.heights
-        let grid = state.grid
-        let wet = state.wet
-        #if DEBUG
-        let _ = heights.map { _ in Self.devBodies += 1 }
-        #endif
-        let scale = scale
-        content.visualEffect { line, proxy in
-            let frame = proxy.frame(in: .global)
-            // Past a GPU texture's side the text would draw blank.
-            let on = heights != nil
-                && frame.insetBy(dx: -TouchRipples.maxShift, dy: -TouchRipples.maxShift).intersects(wet)
-                && RippleLeafLimit.fits(frame, scale: scale, margin: TouchRipples.maxShift)
-            return line.layerEffect(
-                ShaderLibrary.touchRipple(.float2(frame.origin), .float(TouchRipples.cell), .float2(grid),
-                                          .image(heights ?? TouchRippleLeaf.still)),
-                maxSampleOffset: CGSize(width: TouchRipples.maxShift, height: TouchRipples.maxShift),
-                isEnabled: on)
+        if #available(iOS 17.0, *) {
+            let state = ripples?.state ?? TouchRipples.State()
+            let heights = state.heights
+            let grid = state.grid
+            let wet = state.wet
+            #if DEBUG
+            let _ = heights.map { _ in Self.devBodies += 1 }
+            #endif
+            let scale = scale
+            content.visualEffect { line, proxy in
+                let frame = proxy.frame(in: .global)
+                // Past a GPU texture's side the text would draw blank.
+                let on = heights != nil
+                    && frame.insetBy(dx: -TouchRipples.maxShift, dy: -TouchRipples.maxShift).intersects(wet)
+                    && RippleLeafLimit.fits(frame, scale: scale, margin: TouchRipples.maxShift)
+                return line.layerEffect(
+                    ShaderLibrary.touchRipple(.float2(frame.origin), .float(TouchRipples.cell), .float2(grid),
+                                              .image(heights ?? TouchRippleLeaf.still)),
+                    maxSampleOffset: CGSize(width: TouchRipples.maxShift, height: TouchRipples.maxShift),
+                    isEnabled: on)
+            }
+        } else {
+            content
         }
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
 
     #if DEBUG
     /// Lines drawn with water under them, for ScrollStress.
@@ -375,7 +390,8 @@ struct TouchRippleLeaf: ViewModifier {
 private struct DevStrokes: ViewModifier {
     let ripples: TouchRipples
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         content.task {
             guard let beat = ProcessInfo.processInfo.environment["ALMA_DEV_TOUCH_RIPPLE"].flatMap(Double.init) else { return }
             while !Task.isCancelled {
@@ -387,5 +403,9 @@ private struct DevStrokes: ViewModifier {
             }
         }
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
 }
 #endif

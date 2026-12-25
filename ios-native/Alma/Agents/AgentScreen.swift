@@ -2,6 +2,7 @@
 // and the numbered choices of a prompt waiting for an answer.
 
 import GameController
+import Perception
 import SwiftUI
 
 /// Turns terminal output with SGR escapes into styled text. Other escape
@@ -475,7 +476,8 @@ struct TerminalText: View {
     }
     @State private var parseCache = ParseCache()
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let cols = width > 0 ? columns : 0
         Text(parseCache.resolve(raw: raw, cols: cols))
             .font(.terminalFace(size: fontSize))
@@ -483,6 +485,8 @@ struct TerminalText: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private var columns: Int {
         let advance = ("0" as NSString).size(withAttributes: [.font: TerminalFont.current.uiFont(size: fontSize)]).width
@@ -1829,7 +1833,8 @@ struct AgentScreenMenu: View {
 
     private var size: CGFloat { TerminalTextSize.clamped(CGFloat(fontSize)) }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Menu {
             // Safari's text size row: smaller, the size, larger.
             ControlGroup {
@@ -1842,9 +1847,9 @@ struct AgentScreenMenu: View {
                 Button { step(1) } label: { Label("Larger Text", systemImage: "textformat.size.larger") }
                     .disabled(size >= TerminalTextSize.range.upperBound)
             }
-            .controlGroupStyle(.compactMenu)
+            .compatCompactMenuControlGroup()
             // A step at a time, the menu stays to take the next.
-            .menuActionDismissBehavior(.disabled)
+            .compatMenuActionDismissDisabled()
             Picker("Width", selection: Binding(get: { widthMode }, set: { mode in
                 Haptics.selection()
                 withAnimation(Motion.snappy) { widthMode = mode }
@@ -1863,13 +1868,15 @@ struct AgentScreenMenu: View {
                 Text("Screen width")
             } icon: {
                 Image(systemName: widthMode.symbol)
-                    .contentTransition(.symbolEffect(.replace))
+                    .compatSymbolReplaceTransition()
             }
         }
         .accessibilityLabel("Screen width")
         .accessibilityIdentifier("agentScreenMenu")
         .tint(Theme.Text.primary)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     /// Shrink to Fit takes its size from the width: a step leaves it for
     /// Wrap to Phone, at the size shown in the menu, one step on.
@@ -1893,7 +1900,8 @@ struct TerminalGrid: View {
     /// While typing, a long press is the arrow keys' (AgentScreenView), not a copy's.
     var selectable = true
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let font = TerminalFont.current.uiFont(size: fontSize)
         // A Text per line, not one for the screen: a frame usually changes a
         // line or two, and only those are laid out again. One Text for 50
@@ -1912,11 +1920,18 @@ struct TerminalGrid: View {
         .modifier(Selectable(on: selectable))
     }
 
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
     private struct Selectable: ViewModifier {
         let on: Bool
-        func body(content: Content) -> some View {
+        @ViewBuilder
+        func _observedBody(content: Content) -> some View {
             if on { content.textSelection(.enabled) } else { content.textSelection(.disabled) }
         }
+
+        func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+        
+
     }
 
     /// A line's cell backgrounds, painted the full height of the row. Text
@@ -1978,7 +1993,7 @@ struct TerminalGrid: View {
 /// A pane's screen as the Mac pushes it over /ws/herdr/screen, or, from an
 /// Alma that has no such socket, read every second or so.
 @MainActor
-@Observable
+@Perceptible
 final class AgentScreenFeed {
     private(set) var text = ""
     /// Where the terminal's cursor is, when the program shows it and the
@@ -1994,23 +2009,23 @@ final class AgentScreenFeed {
     /// The pane's recent lines, read when the reader scrolls up past the
     /// screen, shown in its place until they scroll back to the bottom.
     private(set) var history: String?
-    @ObservationIgnored private var historyLines = 0
+    @PerceptionIgnored private var historyLines = 0
     /// The read came back with all the lines asked for: there may be more.
-    @ObservationIgnored private var historyFull = false
-    @ObservationIgnored private var loadingHistory = false
+    @PerceptionIgnored private var historyFull = false
+    @PerceptionIgnored private var loadingHistory = false
     /// Bumped by `dropHistory`: a read that set out before it is stale (the
     /// reader is back at the live screen) and must not cover it.
-    @ObservationIgnored private var historyEpoch = 0
+    @PerceptionIgnored private var historyEpoch = 0
     /// Bumped each time a read puts more lines above the reader: the
     /// screen's next growth is theirs, and the reader stays on the lines
     /// they were reading (`KeepPlaceAboveHistory`).
-    @ObservationIgnored private(set) var historyLanded = 0
+    @PerceptionIgnored private(set) var historyLanded = 0
     /// The reader's finger is on the glass, or the scroll still moves (a
     /// bounce back from past the top takes the offset back as it goes): a
     /// scroll can't be moved then, so lines read meanwhile wait
     /// (`pendingHistory`) for it to come to rest.
-    @ObservationIgnored private var held = false
-    @ObservationIgnored private var pendingHistory: (text: String, lines: Int, full: Bool)?
+    @PerceptionIgnored private var held = false
+    @PerceptionIgnored private var pendingHistory: (text: String, lines: Int, full: Bool)?
     /// The scroll moves, under the reader's finger or from their fling.
     var scrolling: Bool { held }
 
@@ -2088,7 +2103,7 @@ final class AgentScreenFeed {
         }
     }
 
-    @ObservationIgnored private var wheelSends: Task<Void, Never>?
+    @PerceptionIgnored private var wheelSends: Task<Void, Never>?
 
     /// Sends the turns in the order swiped, a call at a time. They land in
     /// the transcript's part of the screen, its upper third.
@@ -2201,12 +2216,12 @@ final class AgentScreenFeed {
     /// as well, at its columns and rows, since wrapping a drawn screen again
     /// can only tear it (X: @abbottcn). The pane gets its own size back when
     /// neither holds, or the phone leaves.
-    @ObservationIgnored private var asked: (cols: Int, rows: Int)?
+    @PerceptionIgnored private var asked: (cols: Int, rows: Int)?
     /// The pane's size before the phone asked: it is never asked to grow.
-    @ObservationIgnored private var ownCols: Int?
-    @ObservationIgnored private var ownRows: Int?
+    @PerceptionIgnored private var ownCols: Int?
+    @PerceptionIgnored private var ownRows: Int?
     /// The screen socket while it is open, to ask on.
-    @ObservationIgnored private var live: (any BackendSocket)?
+    @PerceptionIgnored private var live: (any BackendSocket)?
 
     private static func sizeMessage(_ size: (cols: Int, rows: Int)) -> String {
         let m: JSONValue = ["type": "size", "cols": .number(Double(size.cols)), "rows": .number(Double(size.rows)), "typing": true]
@@ -2355,8 +2370,8 @@ final class AgentScreenFeed {
         let size: CGFloat
         let scheme: String
     }
-    @ObservationIgnored private var renderKey: RenderKey?
-    @ObservationIgnored private var rendered: [AttributedString] = []
+    @PerceptionIgnored private var renderKey: RenderKey?
+    @PerceptionIgnored private var rendered: [AttributedString] = []
 
     func apply(_ raw: String, cursor: TerminalCursor?) {
         // Trimming only the end keeps the rows the cursor counts from.
@@ -2482,93 +2497,91 @@ struct AgentScreenView: View {
     }
 
     private var screen: some View {
-        ScrollViewReader { proxy in
-            ScrollView(pinchAxes ?? (pansSideways ? [.horizontal, .vertical] : .vertical)) {
-                VStack(alignment: .leading, spacing: 0) {
-                    let font = TerminalFont.current.uiFont(size: shownSize)
-                    if widthMode == .reflow {
-                        TerminalGrid(lines: feed.styled(paneColumns: columns, phoneColumns: phoneColumns, font: font, scheme: scheme), fontSize: shownSize, columns: phoneColumns, selectable: !stripShown)
-                    } else {
-                        TerminalGrid(lines: feed.styled(paneColumns: columns, phoneColumns: nil, font: font, scheme: scheme), fontSize: shownSize, columns: columns, selectable: !stripShown)
-                    }
-                    Color.clear.frame(width: 1, height: 1).id("end")
-                        .background {
-                            AgentScreenIndirectWheel(
-                                active: feed.wheel && !arrowing,
-                                step: max(1, font.lineHeight * 1.5)
-                            ) { up, turns in
-                                feed.sendWheel(agents, paneID: pane.id, up: up, turns: turns)
+        ScrollViewReader {proxy in
+            WithPerceptionTracking {
+                ScrollView(pinchAxes ?? (pansSideways ? [.horizontal, .vertical] : .vertical)) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        let font = TerminalFont.current.uiFont(size: shownSize)
+                        if widthMode == .reflow {
+                            TerminalGrid(lines: feed.styled(paneColumns: columns, phoneColumns: phoneColumns, font: font, scheme: scheme), fontSize: shownSize, columns: phoneColumns, selectable: !stripShown)
+                        } else {
+                            TerminalGrid(lines: feed.styled(paneColumns: columns, phoneColumns: nil, font: font, scheme: scheme), fontSize: shownSize, columns: columns, selectable: !stripShown)
+                        }
+                        Color.clear.frame(width: 1, height: 1).id("end")
+                            .background {
+                                AgentScreenIndirectWheel(
+                                    active: feed.wheel && !arrowing,
+                                    step: max(1, font.lineHeight * 1.5)
+                                ) { up, turns in
+                                    feed.sendWheel(agents, paneID: pane.id, up: up, turns: turns)
+                                }
+                                .frame(width: 0, height: 0)
+                                .allowsHitTesting(false)
                             }
-                            .frame(width: 0, height: 0)
-                            .allowsHitTesting(false)
-                        }
-                }
-                .padding(Self.inset)
-                .frame(minWidth: viewport.width, alignment: .leading)
-            }
-            .terminalScrollAnchor()
-            // A screen that shrank (a new shell clearing what came before)
-            // left the offset where nothing is drawn: the page read blank
-            // and would not scroll back (Discord: XYenon).
-            .onRestPastEnd { proxy.scrollTo("end", anchor: .bottomLeading) }
-            // Reading back up while typing keeps the keyboard. A tap on the
-            // screen brings it up or puts it away, as in a terminal app.
-            .scrollDismissesKeyboard(.never)
-            // A double tap is Tab, as in Termius (Orz_C on X).
-            .onTapGesture(count: 2) {
-                guard !arrowJustEnded else { return }
-                Haptics.selection()
-                press(["tab"])
-            }
-            .onTapGesture {
-                guard !arrowJustEnded else { return }
-                keyboardUp.toggle()
-            }
-            // A program that scrolls itself has nothing above its screen to
-            // read back: the swipe turns its wheel instead. Sideways still
-            // pans a screen kept at the pane's width. A slide after a hold
-            // is the arrow keys', and the screen stays put under it.
-            .scrollDisabled(arrowing || (feed.wheel && !pansSideways))
-            .simultaneousGesture(wheelDrag, including: feed.wheel ? .all : .subviews)
-            .simultaneousGesture(arrowDrag, including: stripShown ? .all : .subviews)
-            // New lines are followed only by a reader at the end; one
-            // scrolled up stays where they are (X: @Orz_C).
-            .onChange(of: feed.lineCount) { _, _ in
-                if feed.following { proxy.scrollTo("end", anchor: .bottomLeading) }
-            }
-            .modifier(HistoryOnTop(feed: feed, agents: agents, paneID: pane.id))
-            .softScrollEdges()
-            // Fill the page whatever the text's width.
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .foregroundStyle(Color(uiColor: scheme.foregroundColor))
-            .background(Color(uiColor: scheme.backgroundColor))
-            .tint(Color(uiColor: MirrorTerminalView.selectionColors(for: scheme).background))
-            .onReceive(NotificationCenter.default.publisher(for: TerminalScheme.changed)) { _ in schemeTick += 1 }
-            .accessibilityIdentifier("agentScreen")
-            .gesture(
-                MagnifyGesture()
-                    .updating($pinching) { _, on, _ in on = true }
-                    .onChanged { value in
-                        if pinchBase == nil {
-                            // Pinching a fitted screen goes back to the pane's
-                            // width, starting from the size it had. The scroll
-                            // view keeps its axes till the fingers lift: given
-                            // the sideways one mid-pinch, it was made anew and
-                            // the pinch died at the ~4 pt it fitted to, so a
-                            // pinch never changed the size (X: @Orz_C).
-                            pinchAxes = pansSideways ? [.horizontal, .vertical] : .vertical
-                            let start = TerminalTextSize.pinchStart(mode: widthMode, size: textSize, fitted: fitSize)
-                            if start.mode != widthMode { widthMode = start.mode }
-                            pinchBase = Double(start.size)
-                        }
-                        fontSize = Double(TerminalTextSize.pinched(from: CGFloat(pinchBase ?? fontSize), magnification: value.magnification))
                     }
-            )
-            // Ended or cancelled (onEnded misses a cancel).
-            .onChange(of: pinching) { _, on in
-                guard !on else { return }
-                pinchBase = nil
-                pinchAxes = nil
+                    .padding(Self.inset)
+                    .frame(minWidth: viewport.width, alignment: .leading)
+                }
+                .terminalScrollAnchor()
+                // A screen that shrank (a new shell clearing what came before)
+                // left the offset where nothing is drawn: the page read blank
+                // and would not scroll back (Discord: XYenon).
+                .onRestPastEnd { proxy.scrollTo("end", anchor: .bottomLeading) }
+                // Reading back up while typing keeps the keyboard. A tap on the
+                // screen brings it up or puts it away, as in a terminal app.
+                .scrollDismissesKeyboard(.never)
+                // A double tap is Tab, as in Termius (Orz_C on X).
+                .onTapGesture(count: 2) {
+                    guard !arrowJustEnded else { return }
+                    Haptics.selection()
+                    press(["tab"])
+                }
+                .onTapGesture {
+                    guard !arrowJustEnded else { return }
+                    keyboardUp.toggle()
+                }
+                // A program that scrolls itself has nothing above its screen to
+                // read back: the swipe turns its wheel instead. Sideways still
+                // pans a screen kept at the pane's width. A slide after a hold
+                // is the arrow keys', and the screen stays put under it.
+                .scrollDisabled(arrowing || (feed.wheel && !pansSideways))
+                .simultaneousGesture(wheelDrag, including: feed.wheel ? .all : .subviews)
+                .simultaneousGesture(arrowDrag, including: stripShown ? .all : .subviews)
+                // New lines are followed only by a reader at the end; one
+                // scrolled up stays where they are (X: @Orz_C).
+                .onChangeCompat(of: feed.lineCount) { _, _ in
+                    if feed.following { proxy.scrollTo("end", anchor: .bottomLeading) }
+                }
+                .modifier(HistoryOnTop(feed: feed, agents: agents, paneID: pane.id))
+                .softScrollEdges()
+                // Fill the page whatever the text's width.
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .foregroundStyle(Color(uiColor: scheme.foregroundColor))
+                .background(Color(uiColor: scheme.backgroundColor))
+                .tint(Color(uiColor: MirrorTerminalView.selectionColors(for: scheme).background))
+                .onReceive(NotificationCenter.default.publisher(for: TerminalScheme.changed)) { _ in schemeTick += 1 }
+                .accessibilityIdentifier("agentScreen")
+                .modifier(CompatPinchGestureModifier(pinching: $pinching, onMagnification: { magnification in
+                            if pinchBase == nil {
+                                // Pinching a fitted screen goes back to the pane's
+                                // width, starting from the size it had. The scroll
+                                // view keeps its axes till the fingers lift: given
+                                // the sideways one mid-pinch, it was made anew and
+                                // the pinch died at the ~4 pt it fitted to, so a
+                                // pinch never changed the size (X: @Orz_C).
+                                pinchAxes = pansSideways ? [.horizontal, .vertical] : .vertical
+                                let start = TerminalTextSize.pinchStart(mode: widthMode, size: textSize, fitted: fitSize)
+                                if start.mode != widthMode { widthMode = start.mode }
+                                pinchBase = Double(start.size)
+                            }
+                            fontSize = Double(TerminalTextSize.pinched(from: CGFloat(pinchBase ?? fontSize), magnification: magnification))
+                                        }))
+                // Ended or cancelled (onEnded misses a cancel).
+                .onChangeCompat(of: pinching) { _, on in
+                    guard !on else { return }
+                    pinchBase = nil
+                    pinchAxes = nil
+                }
             }
         }
     }
@@ -2639,8 +2652,10 @@ struct AgentScreenView: View {
         // grid is as wide as the size says, so after a turn from landscape
         // the old width held the scroll view open and the page stayed
         // wider than the phone, cut off on both sides.
-        GeometryReader { geo in
-            screen.onChange(of: geo.size, initial: true) { _, size in viewport = size }
+        GeometryReader {geo in
+            WithPerceptionTracking {
+                screen.onChangeCompat(of: geo.size, initial: true) { _, size in viewport = size }
+            }
         }
         .overlay(alignment: .top) {
             // The size while pinching, gone when the fingers lift.
@@ -2648,7 +2663,7 @@ struct AgentScreenView: View {
                 Text("\(Int(fontSize.rounded())) pt")
                     .font(.footnote.monospacedDigit().weight(.semibold))
                     .foregroundStyle(Theme.Text.primary)
-                    .contentTransition(.numericText(value: fontSize.rounded()))
+                    .contentTransition(.numericText())
                     .padding(.horizontal, 14)
                     .padding(.vertical, 7)
                     .floatingChrome(Capsule(), interactive: false)
@@ -2665,7 +2680,7 @@ struct AgentScreenView: View {
                 AgentScreenMenu(paneSize: shownPaneSize)
             }
         }
-        .onChange(of: shownPaneSize, initial: true) { _, size in paneSize.wrappedValue = size }
+        .onChangeCompat(of: shownPaneSize, initial: true) { _, size in paneSize.wrappedValue = size }
         // The keys ride on the keyboard and go with it: with it away, the
         // screen runs to the bottom edge and only a button to bring it
         // back floats over the corner.
@@ -2765,11 +2780,13 @@ struct AgentScreenView: View {
             try? await Task.sleep(for: .milliseconds(350))
             keyboardUp = true
         }
-        .onChange(of: selectRequest) { _, _ in
+        .onChangeCompat(of: selectRequest) { _, _ in
             selectingText = ANSIText.strip(feed.shownText).replacingOccurrences(of: "\\s+$", with: "", options: .regularExpression)
         }
         .sheet(isPresented: Binding(get: { selectingText != nil }, set: { if !$0 { selectingText = nil } })) {
-            SelectTextSheet(text: selectingText ?? "")
+            WithPerceptionTracking {
+                SelectTextSheet(text: selectingText ?? "")
+            }
         }
     }
 
@@ -3159,7 +3176,8 @@ struct AgentKeyStrip: View {
     static let slopDown: CGFloat = 7
     static let slopAcross: CGFloat = 3
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HStack(spacing: 0) {
             // Pinned, outside the keys that scroll: always where the thumb
             // left it.
@@ -3170,7 +3188,7 @@ struct AgentKeyStrip: View {
                 Image(systemName: keyboardUp ? "keyboard.chevron.compact.down" : "keyboard")
                     .font(.footnote.weight(.medium))
                     .foregroundStyle(Theme.Text.primary)
-                    .contentTransition(.symbolEffect(.replace))
+                    .compatSymbolReplaceTransition()
                     .frame(minWidth: 22, minHeight: 18)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)
@@ -3189,6 +3207,8 @@ struct AgentKeyStrip: View {
         // Gone with the page: nothing left to show it is held.
         .onDisappear { ctrlArmed = false; ctrlLocked = false }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private var keys: some View {
         ScrollView(.horizontal, showsIndicators: false) {
@@ -3325,13 +3345,18 @@ private struct HistoryOnTop: ViewModifier {
     let agents: AgentsModel
     let paneID: String
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         if #available(iOS 18, *) {
             content.modifier(FollowTheEnd(feed: feed, agents: agents, paneID: paneID))
         } else {
             content
         }
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
 }
 
 /// `HistoryOnTop` from iOS 18 on, where the scroll's phase and geometry are
@@ -3378,7 +3403,8 @@ private struct FollowTheEnd: ViewModifier {
         }
     }
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         content.modifier(KeepPlaceAboveHistory(feed: feed, position: $position))
             .onScrollPhaseChange { _, phase in
                 feed.hold(phase != .idle)
@@ -3406,10 +3432,14 @@ private struct FollowTheEnd: ViewModifier {
             }
             // Followed again: a key sent, or the reader back at the end. Not
             // under the finger: that reader is there.
-            .onChange(of: feed.following) { _, now in
+            .onChangeCompat(of: feed.following) { _, now in
                 if now, !feed.scrolling { toEnd() }
             }
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
 }
 
 /// Where a terminal's page stands, and what that asks of it.
@@ -3475,7 +3505,8 @@ private struct KeepPlaceAboveHistory: ViewModifier {
         var inset: CGFloat
     }
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         content
             .scrollPosition($position)
             .onScrollGeometryChange(for: Geometry.self) { g in
@@ -3494,6 +3525,9 @@ private struct KeepPlaceAboveHistory: ViewModifier {
                 Task { @MainActor in position.scrollTo(y: y + new.inset) }
             }
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
 
     /// The offset that keeps the reader as far from the bottom as before
     /// the content grew from `old.height` to `newHeight` above them.

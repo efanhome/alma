@@ -4,6 +4,7 @@
 // in (`noteView`), so a preset is a ceiling, not a promise.
 
 import SwiftUI
+import Perception
 
 enum ScreenQuality: String, CaseIterable, Identifiable {
     case saver, balanced, smooth, hd, native
@@ -92,7 +93,8 @@ struct ScreenQualityMenu: View {
     let live: ScreenLiveModel
     var floating = false
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Menu {
             ForEach(ScreenQuality.allCases) { q in
                 Button {
@@ -120,4 +122,7 @@ struct ScreenQualityMenu: View {
         .accessibilityLabel("Quality")
         .accessibilityValue(Text(live.quality.title))
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

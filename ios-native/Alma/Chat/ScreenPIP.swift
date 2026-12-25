@@ -4,6 +4,7 @@
 // over, or close it for this turn.
 
 import SwiftUI
+import Perception
 
 struct ScreenPIP: View {
     let live: ScreenLiveModel
@@ -12,7 +13,8 @@ struct ScreenPIP: View {
 
     @State private var zoom = PageZoom()
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         PIPFrame(label: "Computer screen", closeLabel: "Hide screen", onOpen: onOpen, onClose: onClose) {
             if live.hasPicture {
                 ScreenStage(live: live, zoom: $zoom, interactive: false)
@@ -31,4 +33,7 @@ struct ScreenPIP: View {
         .onAppear { live.retain() }
         .onDisappear { live.release() }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

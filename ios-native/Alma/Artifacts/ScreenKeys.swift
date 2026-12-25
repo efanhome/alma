@@ -8,6 +8,7 @@
 import GameController
 import SwiftUI
 import UIKit
+import Perception
 
 // MARK: - Modifiers
 
@@ -578,7 +579,8 @@ struct ScreenMoreKeys: View {
 
     private let columns = [GridItem(.adaptive(minimum: 64), spacing: 6)]
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(alignment: .leading, spacing: 6) {
             presetBar
             ScrollView(.vertical, showsIndicators: false) {
@@ -594,6 +596,8 @@ struct ScreenMoreKeys: View {
         }
         .padding(.top, 8)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private var presetBar: some View {
         ScrollView(.horizontal, showsIndicators: false) {
@@ -622,24 +626,26 @@ struct ScreenMoreKeys: View {
             .padding(.horizontal, Theme.Spacing.gutter)
             .background { HorizontalScrollLock() }
         }
-        .scrollBounceBehavior(.basedOnSize, axes: .vertical)
+        .compatScrollBounceBehavior(axes: .vertical)
     }
 
     private func grid(_ keys: [Key]) -> some View {
         LazyVGrid(columns: columns, spacing: 6) {
-            ForEach(keys) { k in
-                ScreenBarKey(live: live, key: k.key, style: PressableStyle()) {
-                    Text(k.label)
-                        .font(.footnote.weight(.medium))
-                        .foregroundStyle(Theme.Text.primary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.75)
-                        .padding(.horizontal, 4)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 32)
-                        .background(keyFill ?? Theme.Surface.composer, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            WithPerceptionTracking {
+                ForEach(keys) { k in
+                    ScreenBarKey(live: live, key: k.key, style: PressableStyle()) {
+                        Text(k.label)
+                            .font(.footnote.weight(.medium))
+                            .foregroundStyle(Theme.Text.primary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                            .padding(.horizontal, 4)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 32)
+                            .background(keyFill ?? Theme.Surface.composer, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    }
+                    .accessibilityLabel(k.help ?? k.label)
                 }
-                .accessibilityLabel(k.help ?? k.label)
             }
         }
     }
@@ -652,7 +658,8 @@ struct ScreenModifierKey: View {
     let modifier: ScreenModifier
     @Environment(\.screenKeyFill) private var keyFill
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let hold = live.modifiers.hold(modifier)
         Button {
             Haptics.selection()
@@ -678,6 +685,9 @@ struct ScreenModifierKey: View {
         .accessibilityLabel(modifier.name)
         .accessibilityValue(hold == .locked ? "Locked" : hold == .once ? "Held for the next key" : "Off")
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 // MARK: - Held keys repeat
@@ -738,6 +748,6 @@ struct ScreenRepeatStyle<Base: ButtonStyle>: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         base.makeBody(configuration: configuration)
-            .onChange(of: configuration.isPressed) { _, on in onPress(on) }
+            .onChangeCompat(of: configuration.isPressed) { _, on in onPress(on) }
     }
 }

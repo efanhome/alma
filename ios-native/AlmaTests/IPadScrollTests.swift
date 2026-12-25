@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import XCTest
+import Perception
 @testable import Alma
 
 @MainActor
@@ -60,7 +61,8 @@ final class IPadScrollTests: XCTestCase {
         }
         struct Host: View {
             @ObservedObject var box: StateBox
-            var body: some View {
+            @ViewBuilder
+            var _observedBody: some View {
                 ScrollView {
                     Color.clear.frame(width: 400, height: 1200)
                         .background {
@@ -70,6 +72,9 @@ final class IPadScrollTests: XCTestCase {
                         }
                 }
             }
+
+            var body: some View { WithPerceptionTracking { _observedBody } }
+
         }
 
         let box = StateBox()

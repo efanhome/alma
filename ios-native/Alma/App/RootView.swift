@@ -1,3 +1,4 @@
+import Perception
 import SwiftUI
 
 struct RootView: View {
@@ -12,7 +13,7 @@ struct RootView: View {
     }
 
     var body: some View {
-        @Bindable var app = app
+        @CompatBindable var app = app
         Group {
             #if DEBUG
             if let screen = ProcessInfo.processInfo.environment["ALMA_DEV_SCREEN"], screen.hasPrefix("msg") {
@@ -77,7 +78,11 @@ struct RootView: View {
         .background(Theme.Surface.background.ignoresSafeArea())
         // Above ThreadsView's per-computer identity, so a computer picked
         // in Settings switches under it and Settings stays where it was.
-        .sheet(isPresented: $app.settingsOpen) { SettingsView() }
+        .sheet(isPresented: $app.settingsOpen) {
+            WithPerceptionTracking {
+                SettingsView()
+            }
+        }
         .overlay(alignment: .top) {
             ZStack(alignment: .top) {
                 ReconnectingNote()
@@ -89,7 +94,7 @@ struct RootView: View {
         // An iPhone Duo folding or opening moves the window between a
         // phone-width display and a regular-width one: what it may turn to
         // changes with it.
-        .onChange(of: sizeClass) { _, _ in OrientationLock.sizeClassChanged() }
+        .onChangeCompat(of: sizeClass) { _, _ in OrientationLock.sizeClassChanged() }
         // The device menus say which other computers are online (Discord:
         // jjb): asked every 30 s while Alma is up and more than one is paired.
         .task(id: "\(app.pairings.count > 1)-\(app.foregroundTick)") {
@@ -104,29 +109,41 @@ struct RootView: View {
         .onAppear { LaunchGuard.shared.sceneActive() }
         .task { await FirstUse.ready() }
         .alert("Alma opened in safe mode", isPresented: Binding(get: { LaunchGuard.shared.alertPending }, set: { if !$0 { LaunchGuard.shared.alertPending = false } })) {
-            Button("Keep Safe Mode", role: .cancel) {}
-            Button("Open Normally") { LaunchGuard.shared.openNormally() }
-        } message: {
-            Text("Alma didn't finish opening the last two times, so it opened on the chat list without restoring the last page. Updating Alma in TestFlight usually fixes this.")
+            WithPerceptionTracking {
+                Button("Keep Safe Mode", role: .cancel) {}
+                Button("Open Normally") { LaunchGuard.shared.openNormally() }
+            }
+        }message: {
+            WithPerceptionTracking {
+                Text("Alma didn't finish opening the last two times, so it opened on the chat list without restoring the last page. Updating Alma in TestFlight usually fixes this.")
+            }
         }
         // A shortcut with no Mac to talk to: say so rather than open on
         // the pairing page with nothing happening.
-        .onChange(of: app.pendingIntent) { _, p in takeUnpairedIntent(p) }
+        .onChangeCompat(of: app.pendingIntent) { _, p in takeUnpairedIntent(p) }
         .onAppear { takeUnpairedIntent(app.pendingIntent) }
         .alert(IntentWords.connectFirst, isPresented: $unpairedIntent) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(IntentWords.connectFirstDetail)
+            WithPerceptionTracking {
+                Button("OK", role: .cancel) {}
+            }
+        }message: {
+            WithPerceptionTracking {
+                Text(IntentWords.connectFirstDetail)
+            }
         }
         .alert("Connect Alma to this computer?", isPresented: Binding(get: { app.pendingPairingLink != nil }, set: { if !$0 { app.pendingPairingLink = nil } })) {
-            Button("Connect") {
-                if let l = app.pendingPairingLink { try? app.pair(with: l) }
-                app.pendingPairingLink = nil
+            WithPerceptionTracking {
+                Button("Connect") {
+                    if let l = app.pendingPairingLink { try? app.pair(with: l) }
+                    app.pendingPairingLink = nil
+                }
+                Button("Cancel", role: .cancel) { app.pendingPairingLink = nil }
             }
-            Button("Cancel", role: .cancel) { app.pendingPairingLink = nil }
-        } message: {
-            if let l = app.pendingPairingLink {
-                Text(verbatim: "\(l.host)\n\(l.e2e ? String(localized: "End-to-end encrypted.") : String(localized: "Not end-to-end encrypted."))")
+        }message: {
+            WithPerceptionTracking {
+                if let l = app.pendingPairingLink {
+                    Text(verbatim: "\(l.host)\n\(l.e2e ? String(localized: "End-to-end encrypted.") : String(localized: "Not end-to-end encrypted."))")
+                }
             }
         }
     }
@@ -135,13 +152,18 @@ struct RootView: View {
 #if DEBUG
 private struct DevRefreshableWrap: ViewModifier {
     let on: Bool
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         if on {
             content.refreshable { try? await Task.sleep(for: .milliseconds(200)) }
         } else {
             content
         }
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
 }
 
 /// Observes the horizontal `UIScrollView` inside `ScreenQuickRow` during
@@ -149,13 +171,16 @@ private struct DevRefreshableWrap: ViewModifier {
 /// offset ranges and refreshControl state via an invisible label.
 private struct DevQuickScrollProbe: View {
     @State private var report = ""
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Text(verbatim: report)
             .opacity(0.01)
             .allowsHitTesting(false)
             .accessibilityIdentifier("screen.debugQuickScroll")
             .background { ProbeView { report = $0 }.allowsHitTesting(false) }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private struct ProbeView: UIViewRepresentable {
         let onReport: (String) -> Void
@@ -237,7 +262,8 @@ private struct DevOpenLinkSurface: View {
     @State private var live: ScreenLiveModel?
     @State private var result = ""
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         ZStack {
             Theme.Surface.background.ignoresSafeArea()
             if let live { ComputerSheet(live: live, link: link) {} }
@@ -256,6 +282,9 @@ private struct DevOpenLinkSurface: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// The Computer page against a stand-in Mac, no pairing
@@ -275,7 +304,8 @@ private struct DevComputerSurface: View {
     /// side, as an opened-out iPhone Duo held sideways keeps its status bar.
     private static let sideBar = CGFloat(Double(ProcessInfo.processInfo.environment["ALMA_DEV_SCREEN_SIDE_BAR"] ?? "") ?? 0)
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         ZStack {
             Theme.Surface.background.ignoresSafeArea()
             if let live, !DevFlags.screenPaged, !closed { ComputerSheet(live: live) { closed = true } }
@@ -338,6 +368,9 @@ private struct DevComputerSurface: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// One terminal session against a stand-in server, no pairing:
@@ -357,7 +390,8 @@ private struct DevTerminalSurface: View {
 
     init() { _ = Self.resetText }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(spacing: 0) {
             HStack {
                 Text("Terminal").font(.headline)
@@ -371,6 +405,9 @@ private struct DevTerminalSurface: View {
         }
         .background(Theme.Surface.background)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// Both composers' history swipe, no pairing (ALMA_DEV_SCREEN=historyswipe):
@@ -389,7 +426,8 @@ private struct DevHistorySwipeSurface: View {
         return h
     }()
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(spacing: 40) {
             AgentComposerField(text: $agentText, placeholder: "Agent", onPasteImages: { _ in })
                 .padding(14)
@@ -415,6 +453,9 @@ private struct DevHistorySwipeSurface: View {
         }
         .padding(24)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// Screenshot stand-ins for what a long press shows, which the simulator
@@ -487,7 +528,9 @@ private struct DevMessageSurfaces: View {
             }
         }
         .sheet(isPresented: .constant(screen == "msgselect")) {
-            SelectTextSheet(text: Self.answer)
+            WithPerceptionTracking {
+                SelectTextSheet(text: Self.answer)
+            }
         }
     }
 }
@@ -528,7 +571,8 @@ private struct ReconnectingNote: View {
         return false
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         ZStack {
             if shown {
                 // One short line: it may stay a while.
@@ -545,13 +589,13 @@ private struct ReconnectingNote: View {
                             .font(.footnote.weight(.semibold).monospacedDigit())
                         + Text(" · Tap to retry")
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundColor(.secondary)
                     } else {
                         Text(app.status == .connecting ? "Connecting…" : "Connection lost")
                             .font(.footnote.weight(.semibold))
                         + Text(app.status == .connecting ? "" : " · Reconnecting")
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundColor(.secondary)
                     }
                 }
                 .foregroundStyle(Theme.Text.primary)
@@ -578,7 +622,7 @@ private struct ReconnectingNote: View {
             }
         }
         .animation(.spring(response: 0.4, dampingFraction: 0.85), value: shown)
-        .onChange(of: app.foregroundTick) { _, _ in
+        .onChangeCompat(of: app.foregroundTick) { _, _ in
             // Fresh foreground return: any outage time accumulated while the
             // app was suspended gets a clean grace window while the link dials.
             awakeDown = .zero
@@ -621,6 +665,9 @@ private struct ReconnectingNote: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// Where app-wide notes sit at the top of the window, the same on every
@@ -640,7 +687,8 @@ private struct HerdrClosedNote: View {
     @AppEnvironment private var app
     @State private var shown: Date?
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         ZStack {
             if shown != nil {
                 Label("herdr chat closed", systemImage: "rectangle.slash")
@@ -657,7 +705,7 @@ private struct HerdrClosedNote: View {
             }
         }
         .animation(.spring(response: 0.45, dampingFraction: 0.78), value: shown)
-        .onChange(of: app.herdrChatClosedAt) { _, at in
+        .onChangeCompat(of: app.herdrChatClosedAt) { _, at in
             guard let at else { return }
             shown = at
             Haptics.selection()
@@ -668,6 +716,9 @@ private struct HerdrClosedNote: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// A short note when the link to the Mac leaves the relay for the local
@@ -688,13 +739,14 @@ private struct LocalRouteNote: View {
     @AppStorage(LocalRouteNotice.key) private var noticeEnabled = true
     @State private var shown: Date?
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         ZStack {
             if shown != nil {
                 HStack(spacing: 10) {
                     Image(systemName: "wifi")
                         .font(.subheadline.weight(.semibold))
-                        .symbolEffect(.variableColor.iterative, options: .nonRepeating)
+                        .compatSymbolVariableColor()
                     VStack(alignment: .leading, spacing: 1) {
                         Text("On your local Wi-Fi")
                             .font(.subheadline.weight(.semibold))
@@ -737,10 +789,10 @@ private struct LocalRouteNote: View {
             app.movedToLocal = .now
         }
         #endif
-        .onChange(of: noticeEnabled) { _, on in
+        .onChangeCompat(of: noticeEnabled) { _, on in
             if !on { withAnimation(Motion.snappy) { shown = nil } }
         }
-        .onChange(of: app.movedToLocal) { _, at in
+        .onChangeCompat(of: app.movedToLocal) { _, at in
             guard let at, noticeEnabled || ProcessInfo.processInfo.environment["ALMA_DEV_ROUTE_NOTE"] != nil else { return }
             shown = at
             Haptics.selection()
@@ -750,4 +802,7 @@ private struct LocalRouteNote: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

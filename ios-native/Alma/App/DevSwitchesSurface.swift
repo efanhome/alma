@@ -1,5 +1,6 @@
 #if DEBUG
 import SwiftUI
+import Perception
 
 /// `ALMA_DEV_SCREEN=switches`: a switch in a plain Form, one in a Menu, and
 /// the worktree sheet over them — the screens' graphite tint around each.
@@ -33,7 +34,9 @@ struct DevSwitchesSurface: View {
         }
         .tint(Theme.accent)
         .sheet(isPresented: $sheet) {
-            WorktreeSheet(title: "alma", initial: WorktreeSetting(on: true)) { on, base in WorktreeSetting(on: on, base: base) }
+            WithPerceptionTracking {
+                WorktreeSheet(title: "alma", initial: WorktreeSetting(on: true)) { on, base in WorktreeSetting(on: on, base: base) }
+            }
         }
     }
 }

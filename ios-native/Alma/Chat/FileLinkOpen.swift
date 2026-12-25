@@ -10,6 +10,7 @@ import AVFoundation
 import AVKit
 import SwiftUI
 import UIKit
+import Perception
 
 @MainActor
 enum TopPresenter {
@@ -123,7 +124,12 @@ private struct FileLinkSheet: View {
             }
         }
         .tint(Theme.accent)
-        .sheet(item: $shared) { ActivitySheet(urls: $0.urls) }
+        .sheet(item: $shared) { _pw0 in
+        WithPerceptionTracking {
+                ActivitySheet(urls: _pw0.urls)
+            
+        }
+    }
         .task { await load() }
     }
 

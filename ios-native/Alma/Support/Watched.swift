@@ -1,4 +1,5 @@
 import os
+import Perception
 import SwiftUI
 
 /// Lets a `body` follow something that isn't a view's own state, by name: a
@@ -7,9 +8,10 @@ import SwiftUI
 ///
 /// Rows and terminals used to pick up such values by luck: any write to
 /// UserDefaults built every view with an `@AppStorage` again (PM-468).
-final class Watched: Observable, Sendable {
+@Perceptible
+final class Watched: Sendable {
     private static let shared = Watched()
-    private let registrar = ObservationRegistrar()
+    @PerceptionIgnored private let registrar = PerceptionRegistrar()
     /// Only names the key path; the value is never used.
     private subscript(name: String) -> Bool { false }
 

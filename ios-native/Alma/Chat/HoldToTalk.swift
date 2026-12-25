@@ -16,6 +16,7 @@
 // Input.
 
 import SwiftUI
+import Perception
 import UIKit
 
 enum HoldToTalk {
@@ -191,11 +192,12 @@ struct HoldToTalkZone: View {
     @State private var lastAim = HoldToTalk.Aim.none
     @State private var aimCoyote = HoldToTalk.AimCoyote()
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Color.clear
             .contentShape(Rectangle())
             .gesture(press)
-            .onChange(of: pressing) { _, down in
+            .onChangeCompat(of: pressing) { _, down in
                 guard !down else { return }
                 // onEnded runs in the same update when the finger lifts; a
                 // touch the system cancelled never reaches it.
@@ -207,6 +209,8 @@ struct HoldToTalkZone: View {
             }
             .accessibilityHidden(true)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private var press: some Gesture {
         DragGesture(minimumDistance: 0, coordinateSpace: .global)
@@ -391,7 +395,8 @@ struct HoldToTalkStrip: View {
     let cancelArmed: Bool
     let sending: Bool
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         ZStack {
             LevelMeter(level: dictation.level, active: (dictation.state == .listening || dictation.state == .starting) && !cancelArmed && !sending,
                        tint: cancelArmed ? Theme.Personal.muted : Theme.accent)
@@ -408,11 +413,14 @@ struct HoldToTalkStrip: View {
         .frame(minHeight: 36)
         .accessibilityHidden(true)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// What the hold-to-talk panel shows, written by the composer
 /// (`HoldToTalkPanelAnchor`).
-@MainActor @Observable final class HoldToTalkPanelState {
+@MainActor @Perceptible final class HoldToTalkPanelState {
     var shown = false
     var aim = HoldToTalk.Aim.none
     /// Let go: the last words are being settled, then sent or placed.
@@ -591,27 +599,29 @@ struct HoldToTalkPanel: View {
     private var lit: Bool { aim == .none && !busy }
 
     var body: some View {
-        GeometryReader { geo in
-            let w = geo.size.width
-            let dome = Self.domeHeight(width: w, fieldRise: state.fieldRise, bottomInset: state.bottomInset)
-            ZStack(alignment: .bottom) {
-                backdrop
-                VStack(spacing: 0) {
-                    // The words in the middle of what is left above the buttons.
-                    Spacer(minLength: state.topInset + 24)
-                    bubble
-                        .padding(.horizontal, 24)
-                        .modifier(PanelRise(shown: state.shown, delay: 0.07, lift: 10, scale: 0.94, anchor: .center))
-                    Spacer(minLength: 24)
-                    buttons(width: w)
-                        .padding(.bottom, 18)
-                        .opacity(busy ? 0 : 1)
-                    semicircle(width: w, height: dome)
-                        .offset(y: state.shown || reduceMotion ? 0 : dome)
-                        .opacity(state.shown ? 1 : 0)
+        GeometryReader {geo in
+            WithPerceptionTracking {
+                let w = geo.size.width
+                let dome = Self.domeHeight(width: w, fieldRise: state.fieldRise, bottomInset: state.bottomInset)
+                ZStack(alignment: .bottom) {
+                    backdrop
+                    VStack(spacing: 0) {
+                        // The words in the middle of what is left above the buttons.
+                        Spacer(minLength: state.topInset + 24)
+                        bubble
+                            .padding(.horizontal, 24)
+                            .modifier(PanelRise(shown: state.shown, delay: 0.07, lift: 10, scale: 0.94, anchor: .center))
+                        Spacer(minLength: 24)
+                        buttons(width: w)
+                            .padding(.bottom, 18)
+                            .opacity(busy ? 0 : 1)
+                        semicircle(width: w, height: dome)
+                            .offset(y: state.shown || reduceMotion ? 0 : dome)
+                            .opacity(state.shown ? 1 : 0)
+                    }
                 }
+                .frame(width: w, height: geo.size.height)
             }
-            .frame(width: w, height: geo.size.height)
         }
         .ignoresSafeArea()
         .animation(state.shown ? .timingCurve(0.23, 1, 0.32, 1, duration: Self.enter) : .timingCurve(0.23, 1, 0.32, 1, duration: Self.exit),
@@ -756,7 +766,8 @@ private struct PanelRise: ViewModifier {
     let anchor: UnitPoint
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         let still = shown || reduceMotion
         content
             .opacity(shown ? 1 : 0)
@@ -766,6 +777,10 @@ private struct PanelRise: ViewModifier {
                              : .timingCurve(0.23, 1, 0.32, 1, duration: HoldToTalkPanel.exit),
                        value: shown)
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
 }
 
 /// Cancel, Edit or Polish: a round button with its name under it. The
@@ -780,7 +795,8 @@ private struct PanelButton: View {
     let armed: Bool
     let action: () -> Void
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(spacing: 8) {
             Image(systemName: symbol)
                 .font(.system(size: 21, weight: armed ? .semibold : .regular))
@@ -798,6 +814,9 @@ private struct PanelButton: View {
         .accessibilityAction { action() }
         .accessibilityIdentifier(id)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// The semicircle's whole ellipse, for `HoldToTalkTargets.arc`.

@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import Perception
 import XCTest
 @testable import Alma
 
@@ -9,11 +10,11 @@ import XCTest
 final class BarMenuTests: XCTestCase {
     private func settle(_ s: Double) { RunLoop.main.run(until: Date().addingTimeInterval(s)) }
 
-    @Observable final class Nav { var path: [Int] = []; var tick = 0 }
+    @Perceptible final class Nav { var path: [Int] = []; var tick = 0 }
     final class Count { var made = 0 }
 
     private struct Page: View {
-        @Bindable var nav: Nav
+        @CompatBindable var nav: Nav
         let count: Count
         var body: some View {
             NavigationStack(path: $nav.path) {
@@ -26,7 +27,12 @@ final class BarMenuTests: XCTestCase {
                             }
                         }
                     }
-                    .navigationDestination(for: Int.self) { Text("Page \($0)") }
+                    .navigationDestination(for: Int.self) { _pw0 in
+        WithPerceptionTracking {
+                Text("Page \(_pw0)")
+            
+        }
+    }
             }
         }
     }

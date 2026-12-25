@@ -7,6 +7,7 @@
 
 import SwiftUI
 import UIKit
+import Perception
 
 enum Christmas {
     /// Whether the snow falls, on this phone.
@@ -156,7 +157,8 @@ struct ChristmasStocking: View {
     @AppStorage(Christmas.snowKey) private var snow = true
     @PlainEffects private var plain
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HStack(spacing: 10) {
             Image("ChristmasStocking")
                 .resizable()
@@ -181,6 +183,8 @@ struct ChristmasStocking: View {
         }
         .frame(height: 48)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func toggle(_ label: LocalizedStringKey, on: Bool, _ icon: some Shape, act: @escaping () -> Void) -> some View {
         Button {
@@ -226,13 +230,17 @@ struct ChristmasSnow: View {
         return onShow && Christmas.isNear() && Christmas.found(model, greeted)
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         ChristmasWhile(model: model, greeted: greeted) { Snowfall() }
             .background { ChristmasEar(hears: hears).frame(width: 1, height: 1) }
             .ignoresSafeArea()
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// What is there only while it snows over a chat: the flakes, and what has
@@ -255,7 +263,8 @@ struct ChristmasWhile<Content: View>: View {
         return Christmas.found(model, greeted) && Christmas.isOn()
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let falls = falls
         ZStack {
             if falls {
@@ -264,6 +273,9 @@ struct ChristmasWhile<Content: View>: View {
         }
         .animation(.easeOut(duration: 0.25), value: falls)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 private struct Snowfall: UIViewRepresentable {

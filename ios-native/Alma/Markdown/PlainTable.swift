@@ -1,5 +1,6 @@
 import MarkdownUI
 import SwiftUI
+import Perception
 
 /// A table of text, read once and drawn straight from it (PM-435).
 ///
@@ -157,13 +158,17 @@ struct PlainTableView: View {
     /// Only the first ones, of a table built a few rows at a time.
     var rows: Int?
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let shown = min(rows ?? .max, table.rows.count), columns = table.alignments.count
         PlainTableLayout(columns: columns, rows: shown, alignments: table.alignments) {
             ForEach(0..<shown * columns, id: \.self) { i in Text(table.rows[i / columns][i % columns]) }
             ForEach(0..<max(0, shown - 1), id: \.self) { _ in Theme.Surface.separator }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// Each column as wide as its widest cell, each row as high as its highest;

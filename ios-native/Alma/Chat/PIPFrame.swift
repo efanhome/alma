@@ -4,6 +4,7 @@
 // for the turn with its × button. The picture inside is the caller's.
 
 import SwiftUI
+import Perception
 
 struct PIPFrame<Picture: View>: View {
     let label: LocalizedStringKey
@@ -31,23 +32,25 @@ struct PIPFrame<Picture: View>: View {
     private static var inset: CGFloat { 12 }
 
     var body: some View {
-        GeometryReader { geo in
-            card
-                .frame(width: Self.width)
-                .padding(Self.inset)
-                .offset(drag)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: corner.alignment)
-                .gesture(
-                    DragGesture(minimumDistance: 4)
-                        .onChanged { v in
-                            var t = Transaction()
-                            t.disablesAnimations = true
-                            withTransaction(t) { drag = v.translation }
-                        }
-                        .onEnded { v in
-                            settle(in: geo.size, predicted: v.predictedEndTranslation, velocity: v.velocity)
-                        }
-                )
+        GeometryReader {geo in
+            WithPerceptionTracking {
+                card
+                    .frame(width: Self.width)
+                    .padding(Self.inset)
+                    .offset(drag)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: corner.alignment)
+                    .gesture(
+                        DragGesture(minimumDistance: 4)
+                            .onChanged { v in
+                                var t = Transaction()
+                                t.disablesAnimations = true
+                                withTransaction(t) { drag = v.translation }
+                            }
+                            .onEnded { v in
+                                settle(in: geo.size, predicted: v.predictedEndTranslation, velocity: v.velocity)
+                            }
+                    )
+            }
         }
     }
 

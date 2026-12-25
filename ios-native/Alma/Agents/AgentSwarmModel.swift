@@ -6,6 +6,7 @@
 // counterpart is desktop-native/internal/app/hdc_swarm.go.
 
 import SwiftUI
+import Perception
 
 // MARK: - What the server says (SwarmService.snapshot)
 
@@ -305,7 +306,7 @@ enum Swarm {
 // MARK: - Following the swarm
 
 @MainActor
-@Observable
+@Perceptible
 final class SwarmModel {
     private(set) var snap: SwarmSnapshot?
     /// Posts that came in after the first read, and when: the board's rise
@@ -313,9 +314,9 @@ final class SwarmModel {
     private(set) var arrived: [Int: Date] = [:]
     private(set) var sending = false
     var error: String?
-    @ObservationIgnored private var seen = 0
-    @ObservationIgnored private let nap = PollNap()
-    @ObservationIgnored private var backend: (any Backend)?
+    @PerceptionIgnored private var seen = 0
+    @PerceptionIgnored private let nap = PollNap()
+    @PerceptionIgnored private var backend: (any Backend)?
 
     /// Follows the pane's swarm until cancelled: every 2 s while there is
     /// one, every 5 s while there is none (a /swarm may start one any

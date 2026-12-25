@@ -1,4 +1,5 @@
 import SwiftUI
+import Perception
 
 /// The wave a sent message sends up through the chat: from the top of the
 /// composer, each row it reaches swells and settles as the ring passes, and
@@ -67,7 +68,10 @@ private struct SendRippleHost: ViewModifier {
     /// finger wake and no light, and its text selects as anywhere else.
     @StillWater private var plain
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
+        if #available(iOS 17.0, *) {
+
         content
             .environment(\.sendRipple, ripple)
             .overlay {
@@ -122,7 +126,12 @@ private struct SendRippleHost: ViewModifier {
                 .accessibilityHidden(true)
                 }
             }
+        } else {
+            content.environment(\.sendRipple, ripple)
+        }
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
 
     /// The flare: white at the centre, fading out by the edge of its
     /// ellipse (stretched to it), as the gradient it replaces did.
@@ -156,7 +165,8 @@ private struct SendRippleLeaf: ViewModifier {
     /// Too tall for one GPU texture (RippleLeafLimit): no effect at all.
     @State private var tall = false
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         let scale = scale
         lines(content)
             // The effects even switched off drew a line this tall blank (a
@@ -168,11 +178,14 @@ private struct SendRippleLeaf: ViewModifier {
             } action: { tall = $0 }
     }
 
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
     @ViewBuilder
     private func lines(_ content: Content) -> some View {
         // Whether it ripples is the row's for good (never a branch taken on
         // a send, which would rebuild the text): off is no effect at all.
-        if leaves && !plain && !tall {
+        if #available(iOS 17.0, *), leaves, !plain, !tall {
             let origin = ripple.origin
             let idle = ripple.id == 0
             let scale = scale

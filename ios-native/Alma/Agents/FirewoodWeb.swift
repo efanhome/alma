@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import Perception
 import WebKit
 
 /// Firewood is shapiro500's own game, played where it lives: their page
@@ -10,7 +11,8 @@ struct FirewoodWeb: View {
 
     private var keeper = FirewoodKeeper.shared
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         ZStack {
             FirewoodPage()
                 .opacity(keeper.state == .ready ? 1 : 0)
@@ -55,6 +57,9 @@ struct FirewoodWeb: View {
         .background(Theme.Text.primary.opacity(0.04))
         .animation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.2), value: keeper.state)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// One page for the life of the app, so the pile of split wood is still
@@ -62,7 +67,7 @@ struct FirewoodWeb: View {
 /// no save of its own, so it can't outlive the app. While it is off screen
 /// its sound is held (the page's background music loops) and WebKit stops
 /// drawing it; on a memory warning an off-screen page is let go.
-@MainActor @Observable
+@MainActor @Perceptible
 final class FirewoodKeeper: NSObject, WKNavigationDelegate, WKUIDelegate {
     static let shared = FirewoodKeeper()
 
@@ -70,9 +75,9 @@ final class FirewoodKeeper: NSObject, WKNavigationDelegate, WKUIDelegate {
 
     private(set) var state = State.loading
     /// Read by the debug label; set while SwiftUI makes the view, so not observed.
-    @ObservationIgnored private(set) var loads = ""
-    @ObservationIgnored private var web: WKWebView?
-    @ObservationIgnored private var memoryObserver: (any NSObjectProtocol)?
+    @PerceptionIgnored private(set) var loads = ""
+    @PerceptionIgnored private var web: WKWebView?
+    @PerceptionIgnored private var memoryObserver: (any NSObjectProtocol)?
 
     /// Holds the page's Web Audio while it is off screen. Ours, around
     /// their page: it only remembers each AudioContext the page makes.

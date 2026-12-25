@@ -5,12 +5,14 @@
 // opens that chat.
 
 import SwiftUI
+import Perception
 
 struct PersonalRunApprovals: View {
     let mainId: String
     @AppEnvironment private var app
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let waiting = app.personalRunApprovals(mainId: mainId)
         if let a = waiting.first {
             VStack(alignment: .leading, spacing: 6) {
@@ -41,6 +43,8 @@ struct PersonalRunApprovals: View {
             .transition(.opacity)
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func title(_ tid: String?) -> String {
         if let tid, let r = app.personalRuns.run(id: nil, thread: tid), !r.title.isEmpty { return r.title }

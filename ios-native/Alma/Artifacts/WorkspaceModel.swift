@@ -4,9 +4,9 @@
 // reader was between opens.
 
 import Foundation
-import Observation
+import Perception
 
-@MainActor @Observable
+@MainActor @Perceptible
 final class WorkspaceModel {
     private(set) var threadId: String
     private unowned let app: AppModel
@@ -38,9 +38,9 @@ final class WorkspaceModel {
         }
     }
 
-    @ObservationIgnored private var socket: (any BackendSocket)?
-    @ObservationIgnored private var socketLoop: Task<Void, Never>?
-    @ObservationIgnored private var connectedFor: String?
+    @PerceptionIgnored private var socket: (any BackendSocket)?
+    @PerceptionIgnored private var socketLoop: Task<Void, Never>?
+    @PerceptionIgnored private var connectedFor: String?
 
     /// The Mac's in-app browser for this thread, streamed live (Browser tab).
     let browser: BrowserLiveModel
@@ -48,7 +48,7 @@ final class WorkspaceModel {
     /// and the floating thumbnail over the chat while the agent uses the Mac).
     /// Made when first shown, not with the chat: every chat opened made one,
     /// with its observers, and most chats never show the screen.
-    @ObservationIgnored private(set) lazy var screen = ScreenLiveModel(app: app)
+    @PerceptionIgnored private(set) lazy var screen = ScreenLiveModel(app: app)
 
     /// The Mac's terminals for this thread (Terminal tab); each one is a PTY
     /// on the Mac that the phone mirrors over `/ws/terminal/<id>`.
@@ -77,7 +77,7 @@ final class WorkspaceModel {
     /// diff of the thread again on the main thread at every redraw (and one
     /// came each second while an agent wrote) — the folder button froze.
     private(set) var groups: [FileChangeGroup] = []
-    @ObservationIgnored private var groupsGeneration = 0
+    @PerceptionIgnored private var groupsGeneration = 0
     var hasChanges: Bool { !writes.isEmpty }
 
     /// Set by a tool row in the chat; ChatView presents the panel and the

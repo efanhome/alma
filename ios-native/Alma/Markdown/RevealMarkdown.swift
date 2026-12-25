@@ -6,6 +6,7 @@
 // (mygo ui/markdown reveal.go); here the fade runs over the characters.
 
 import SwiftUI
+import Perception
 
 struct RevealMarkdown: View {
     let text: String
@@ -21,7 +22,8 @@ struct RevealMarkdown: View {
 
     @PlainEffects private var plain
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         if ProseFlow.enabled, !plain {
             FlowingMarkdown(text: text, streaming: streaming, fromStart: fromStart)
         } else {
@@ -30,6 +32,9 @@ struct RevealMarkdown: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// The pace of RevealMarkdown for any text view: `content` draws the part
@@ -87,28 +92,30 @@ struct Reveal<Content: View>: View {
             // StreamPacer.holding (the user types, or the main thread is
             // loaded): the reply shows as it stands, no clock, no fade.
             let hold = streaming && StreamPacer.holding
-            TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: settled || idle || hold)) { ctx in
-                // Caught up: all of what the pace knew. Not `text.count`: new
-                // text is drawn once before onChange restarts the pace, and
-                // would flash in whole for that frame.
-                let total = Double(charCount)
-                let shown: String = if settled {
-                    text
-                } else {
-                    Self.slice(
-                        text,
-                        count: Int(idle || hold ? min(pace.total, total) : pace.shown(at: ctx.date)),
-                        cachedCount: charCount,
-                        cachedUTF8: utf8Count
-                    )
+            TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: settled || idle || hold)) {ctx in
+                WithPerceptionTracking {
+                    // Caught up: all of what the pace knew. Not `text.count`: new
+                    // text is drawn once before onChange restarts the pace, and
+                    // would flash in whole for that frame.
+                    let total = Double(charCount)
+                    let shown: String = if settled {
+                        text
+                    } else {
+                        Self.slice(
+                            text,
+                            count: Int(idle || hold ? min(pace.total, total) : pace.shown(at: ctx.date)),
+                            cachedCount: charCount,
+                            cachedUTF8: utf8Count
+                        )
+                    }
+                    #if DEBUG
+                    let _ = DevPerf.reveal(settled ? charCount : shown.count)
+                    #endif
+                    content(shown, streaming || !settled,
+                            settled || hold ? 0 : RevealMarkdown.tail(pace, streaming: streaming, at: ctx.date))
                 }
-                #if DEBUG
-                let _ = DevPerf.reveal(settled ? charCount : shown.count)
-                #endif
-                content(shown, streaming || !settled,
-                        settled || hold ? 0 : RevealMarkdown.tail(pace, streaming: streaming, at: ctx.date))
             }
-            .onChange(of: text) { _, new in
+            .onChangeCompat(of: text) { _, new in
                 let now = Date.now
                 let count = new.count
                 charCount = count
@@ -169,13 +176,18 @@ struct RevealPace: Equatable {
 struct StreamTail: ViewModifier {
     let tail: Double
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         if #available(iOS 18.0, *), tail > 0.5 {
             content.textRenderer(StreamTailRenderer(tail: tail))
         } else {
             content
         }
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
 }
 
 @available(iOS 18.0, *)

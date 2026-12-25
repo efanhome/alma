@@ -3,6 +3,7 @@
 // by itself (postmortem/356): an idle one goes to sleep and keeps its tab.
 
 import SwiftUI
+import Perception
 
 /// What GET /api/herdr/archive answers.
 struct HerdrArchive: Equatable {
@@ -129,19 +130,27 @@ struct ArchivedChatsView: View {
             isPresented: $confirmForgetAll,
             titleVisibility: .visible
         ) {
-            Button("Forget All", role: .destructive) { forgetAll(listed) }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Their sessions stay on the computer.")
+            WithPerceptionTracking {
+                Button("Forget All", role: .destructive) { forgetAll(listed) }
+                Button("Cancel", role: .cancel) {}
+            }
+        }message: {
+            WithPerceptionTracking {
+                Text("Their sessions stay on the computer.")
+            }
         }
         .task { await agents?.loadArchive() }
         .refreshable { await agents?.loadArchive() }
         .onAppear { agents?.archiveShown += 1 }
         .onDisappear { agents?.archiveShown -= 1 }
         .alert(failure?.title ?? "", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(failure?.message ?? "")
+            WithPerceptionTracking {
+                Button("OK", role: .cancel) {}
+            }
+        }message: {
+            WithPerceptionTracking {
+                Text(failure?.message ?? "")
+            }
         }
     }
 
@@ -220,7 +229,8 @@ private struct ArchivedChatRow: View {
     let chat: HerdrArchivedChat
     let reopening: Bool
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(chat.displayTitle)
@@ -241,4 +251,7 @@ private struct ArchivedChatRow: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

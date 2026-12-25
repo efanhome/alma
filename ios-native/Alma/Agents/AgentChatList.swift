@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import Perception
 
 // The rows of an agent's conversation, on a UICollectionView as Alma's own
 // chats are (Chat/ChatCollectionView.swift). They used to sit in a
@@ -171,15 +172,15 @@ struct AgentRowEnvironment {
 /// A cell's row, changed in place while the cell goes on showing it: a reply
 /// being written redraws its own words, never its cell.
 @MainActor
-@Observable
+@Perceptible
 final class AgentRowBox {
     var payload: AgentRowPayload
     var env: AgentRowEnvironment
     var touchRipples: TouchRipples?
     /// A message just sent moves in; every other row is simply there.
-    @ObservationIgnored let enters: Bool
+    @PerceptionIgnored let enters: Bool
     /// Built ahead, a block at a time.
-    @ObservationIgnored let slices: RowSlices?
+    @PerceptionIgnored let slices: RowSlices?
 
     init(payload: AgentRowPayload, env: AgentRowEnvironment, touchRipples: TouchRipples?, enters: Bool, slices: RowSlices? = nil) {
         self.slices = slices
@@ -196,7 +197,8 @@ private struct AgentRowHost: View {
     let folds: RowFolds
     let loadEarlier: () -> Void
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let payload = box.payload
         let env = box.env
         AgentRowContent(payload: payload, loadEarlier: loadEarlier)
@@ -211,22 +213,30 @@ private struct AgentRowHost: View {
             .environment(\.rowFolds, folds)
             .environment(\.rowSlices, box.slices)
             .modifier(AgentRowEnvironmentReader(env: env))
-            .hoverEffectDisabled()
+            .compatHoverEffectDisabled()
             .modifier(CellTopAnchored())
             .id(payload.id)
     }
 
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
     /// Read here and not in the host, so a send redraws the water alone.
     private struct RippleReader: ViewModifier {
         let box: SendRippleBox
-        func body(content: Content) -> some View { content.environment(\.sendRipple, box.value) }
+        @ViewBuilder
+        func _observedBody(content: Content) -> some View { content.environment(\.sendRipple, box.value) }
+
+        func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+        
+
     }
 }
 
 private struct AgentRowEnvironmentReader: ViewModifier {
     let env: AgentRowEnvironment
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         content
             .environment(\.commandRuns, env.runs)
             .environment(\.herdrCites, env.cites)
@@ -249,13 +259,18 @@ private struct AgentRowEnvironmentReader: ViewModifier {
             .environment(env.lightbox)
             .environment(env.app)
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
 }
 
 private struct AgentRowContent: View {
     let payload: AgentRowPayload
     let loadEarlier: () -> Void
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         switch payload.kind {
         case .loadEarlier(let loading):
             Button(action: loadEarlier) {
@@ -279,6 +294,8 @@ private struct AgentRowContent: View {
         }
     }
 
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
     @ViewBuilder
     private var impact: some View {
         if let token = payload.impact {
@@ -291,7 +308,8 @@ private struct AgentRowContent: View {
 private struct AgentRestartLine: View {
     let at: Date
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HStack(spacing: 8) {
             VStack { Divider() }
             Label("Restarted · \(at.formatted(date: .omitted, time: .shortened))", systemImage: "arrow.clockwise")
@@ -302,6 +320,9 @@ private struct AgentRestartLine: View {
         }
         .padding(.vertical, 2)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 private struct AgentRowEntrance: ViewModifier {
@@ -309,7 +330,8 @@ private struct AgentRowEntrance: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var arrived = false
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         let waiting = enters && !arrived
         content
             .opacity(waiting ? 0 : 1)
@@ -319,6 +341,10 @@ private struct AgentRowEntrance: ViewModifier {
                 withAnimation(Motion.snappy) { arrived = true }
             }
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
 }
 
 // MARK: - The list in the page

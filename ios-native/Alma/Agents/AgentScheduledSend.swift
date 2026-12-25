@@ -3,6 +3,7 @@
 // computer holds it, waits while the agent works or asks, then types it in.
 
 import SwiftUI
+import Perception
 
 /// The thread's "Schedule a Send" sheet for a pane: from the composer with
 /// its words (`draft`), or from the strip to change the one set (`current`).
@@ -23,7 +24,8 @@ struct AgentScheduledSendSheet: View {
         self.onScheduled = onScheduled
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         ScheduledSendSheet(current: current, draft: draft, schedule: { text, at in
             do {
                 try await agents.setScheduledSend(pane, text: text, at: at)
@@ -38,4 +40,7 @@ struct AgentScheduledSendSheet: View {
         })
         .alert(Text(failure ?? ""), isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {}
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

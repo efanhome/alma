@@ -236,7 +236,6 @@ final class LocalASRTests: XCTestCase {
         XCTAssertEqual(unloads.value, 0)
     }
 
-
     /// Apple's recognizer stand-in: settles on "apple" after `settle`.
     private final class FakeLive: DictationPipe, AudioSharing, @unchecked Sendable {
         var onAudio: (@Sendable (AVAudioPCMBuffer) -> Void)?

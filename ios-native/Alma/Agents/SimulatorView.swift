@@ -7,6 +7,7 @@
 
 import SwiftUI
 import WebRTC
+import Perception
 
 // MARK: - Picker
 
@@ -18,7 +19,8 @@ struct SimulatorPickerSheet: View {
     @State private var devices: [SimulatorDevice]?
     @State private var error: String?
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         NavigationStack {
             Group {
                 if let devices, !devices.isEmpty {
@@ -30,9 +32,9 @@ struct SimulatorPickerSheet: View {
                         }
                     }
                 } else if let error {
-                    ContentUnavailableView("No Simulators", systemImage: "iphone.slash", description: Text(error))
+                    CompatContentUnavailableView("No Simulators", systemImage: "iphone.slash", description: Text(error))
                 } else if devices != nil {
-                    ContentUnavailableView("No Simulators", systemImage: "iphone.slash", description: Text("Install an iOS runtime in Xcode or an Android emulator on the computer."))
+                    CompatContentUnavailableView("No Simulators", systemImage: "iphone.slash", description: Text("Install an iOS runtime in Xcode or an Android emulator on the computer."))
                 } else {
                     ProgressView()
                 }
@@ -48,6 +50,8 @@ struct SimulatorPickerSheet: View {
             .refreshable { await load() }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func groups(_ devices: [SimulatorDevice]) -> [(String, [SimulatorDevice])] {
         let order = ["iPhone", "iPad", "Android"]
@@ -121,29 +125,38 @@ private struct SimulatorLauncher: ViewModifier {
     @Binding var device: SimulatorDevice?
     @AppEnvironment private var app
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         content
             .sheet(isPresented: $pickerShown) {
-                SimulatorPickerSheet { picked in
-                    pickerShown = false
-                    // A cover can't come up while the sheet is still going down.
-                    Task { @MainActor in
-                        try? await Task.sleep(for: .milliseconds(450))
-                        device = picked
+                WithPerceptionTracking {
+                    SimulatorPickerSheet { picked in
+                        pickerShown = false
+                        // A cover can't come up while the sheet is still going down.
+                        Task { @MainActor in
+                            try? await Task.sleep(for: .milliseconds(450))
+                            device = picked
+                        }
                     }
                 }
             }
-            .fullScreenCover(item: $device) { picked in
-                SimulatorFullView(app: app, device: picked, onClose: { device = nil }, onSwitch: {
-                    device = nil
-                    Task { @MainActor in
-                        try? await Task.sleep(for: .milliseconds(450))
-                        pickerShown = true
-                    }
-                })
-                .environment(app)
+            .fullScreenCover(item: $device) {picked in
+                WithPerceptionTracking {
+                    SimulatorFullView(app: app, device: picked, onClose: { device = nil }, onSwitch: {
+                        device = nil
+                        Task { @MainActor in
+                            try? await Task.sleep(for: .milliseconds(450))
+                            pickerShown = true
+                        }
+                    })
+                    .environment(app)
+                }
             }
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
 }
 
 // MARK: - Full screen
@@ -169,27 +182,29 @@ struct SimulatorFullView: View {
     }
 
     var body: some View {
-        GeometryReader { geo in
-            ZStack {
-                Color.black
-                picture
-                    .frame(width: geo.size.width, height: geo.size.height)
-                if !live.hasPicture { placeholder }
-                if typing {
-                    SimulatorKeyInput(live: live, active: $typing)
-                        .frame(width: 1, height: 1)
-                        .opacity(0.01)
-                }
-                if panelShown {
-                    Color.black.opacity(0.001)
-                        .onTapGesture { withAnimation(Motion.snappy) { panelShown = false } }
-                    VStack {
-                        Spacer()
-                        panel.padding(.horizontal, 12).padding(.bottom, 12)
+        GeometryReader {geo in
+            WithPerceptionTracking {
+                ZStack {
+                    Color.black
+                    picture
+                        .frame(width: geo.size.width, height: geo.size.height)
+                    if !live.hasPicture { placeholder }
+                    if typing {
+                        SimulatorKeyInput(live: live, active: $typing)
+                            .frame(width: 1, height: 1)
+                            .opacity(0.01)
                     }
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    if panelShown {
+                        Color.black.opacity(0.001)
+                            .onTapGesture { withAnimation(Motion.snappy) { panelShown = false } }
+                        VStack {
+                            Spacer()
+                            panel.padding(.horizontal, 12).padding(.bottom, 12)
+                        }
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                    }
+                    dot(in: geo.size)
                 }
-                dot(in: geo.size)
             }
         }
         .ignoresSafeArea(.container)
@@ -218,23 +233,25 @@ struct SimulatorFullView: View {
     }
 
     private var picture: some View {
-        GeometryReader { geo in
-            let size = ScreenStage.fit(aspect, in: geo.size)
-            ZStack {
-                if let frame = live.frame {
-                    Image(uiImage: frame)
-                        .resizable()
-                        .interpolation(.medium)
-                        .opacity(live.rtcActive ? 0 : 1)
+        GeometryReader {geo in
+            WithPerceptionTracking {
+                let size = ScreenStage.fit(aspect, in: geo.size)
+                ZStack {
+                    if let frame = live.frame {
+                        Image(uiImage: frame)
+                            .resizable()
+                            .interpolation(.medium)
+                            .opacity(live.rtcActive ? 0 : 1)
+                    }
+                    if let track = live.videoTrack {
+                        RTCVideoSurface(track: track) { live.videoReady = true }
+                            .opacity(live.rtcActive ? 1 : 0)
+                    }
+                    SimulatorTouchSurface { phase, p, p2 in live.touch(phase, at: p, and: p2) }
                 }
-                if let track = live.videoTrack {
-                    RTCVideoSurface(track: track) { live.videoReady = true }
-                        .opacity(live.rtcActive ? 1 : 0)
-                }
-                SimulatorTouchSurface { phase, p, p2 in live.touch(phase, at: p, and: p2) }
+                .frame(width: size.width, height: size.height)
+                .position(x: geo.size.width / 2, y: geo.size.height / 2)
             }
-            .frame(width: size.width, height: size.height)
-            .position(x: geo.size.width / 2, y: geo.size.height / 2)
         }
     }
 
@@ -344,7 +361,7 @@ struct SimulatorFullView: View {
                     Image(systemName: "xmark")
                 }
                 .buttonStyle(.bordered)
-                .buttonBorderShape(.circle)
+                .compatCircleButtonBorderShape()
                 .accessibilityLabel("Exit")
             }
             HStack(spacing: 10) {
@@ -386,7 +403,7 @@ struct SimulatorFullView: View {
                 }
                 .background { HorizontalScrollLock() }
             }
-            .scrollBounceBehavior(.basedOnSize, axes: .vertical)
+            .compatScrollBounceBehavior(axes: .vertical)
         }
         .padding(16)
         .floatingChrome(RoundedRectangle(cornerRadius: 26, style: .continuous))

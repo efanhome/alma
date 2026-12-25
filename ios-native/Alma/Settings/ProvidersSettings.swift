@@ -6,6 +6,7 @@
 // and command-line (ACP) ones are set up on the computer.
 
 import SwiftUI
+import Perception
 
 /// One provider, as GET /api/providers gives it. The key is never shown
 /// or logged: `hasKey` and its last four characters are all the page uses.
@@ -233,11 +234,15 @@ struct ProvidersSettings: View {
             }
         }
         .sheet(isPresented: $adding) {
-            AddProviderSheet(kinds: ProviderKind.offered(existing: providers ?? [])) { await load() }
+            WithPerceptionTracking {
+                AddProviderSheet(kinds: ProviderKind.offered(existing: providers ?? [])) { await load() }
+            }
         }
         .confirmationDialog("Delete \(deleting?.name ?? "")?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
-                            titleVisibility: .visible, presenting: deleting) { p in
-            Button("Delete", role: .destructive) { Task { await delete(p) } }
+                            titleVisibility: .visible, presenting: deleting) {p in
+            WithPerceptionTracking {
+                Button("Delete", role: .destructive) { Task { await delete(p) } }
+            }
         }
         .task { await load() }
         .refreshable { await load() }
@@ -356,14 +361,18 @@ private struct ProviderDetail: View {
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "Search models")
         .onAppear { baseURL = p?.baseURL ?? "" }
         .alert("Add Model", isPresented: $addingModel) {
-            TextField("Model ID", text: $newModel)
-                .autocorrectionDisabled()
-                .textInputAutocapitalization(.never)
-            Button("Cancel", role: .cancel) { newModel = "" }
-            Button("Add") { addModel() }
+            WithPerceptionTracking {
+                TextField("Model ID", text: $newModel)
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+                Button("Cancel", role: .cancel) { newModel = "" }
+                Button("Add") { addModel() }
+            }
         }
         .confirmationDialog("Delete \(p?.name ?? "")?", isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button("Delete", role: .destructive) { Task { await deleteProvider() } }
+            WithPerceptionTracking {
+                Button("Delete", role: .destructive) { Task { await deleteProvider() } }
+            }
         }
     }
 
@@ -559,7 +568,8 @@ private struct AddProviderSheet: View {
         return !n.isEmpty && (!k.needsBaseURL || !u.isEmpty) && (!needsKey || !key.trimmingCharacters(in: .whitespaces).isEmpty) && !busy
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         NavigationStack {
             Form {
                 Section {
@@ -612,6 +622,8 @@ private struct AddProviderSheet: View {
             .onAppear { if kind == nil { pick(current) } }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func pick(_ k: ProviderKind) {
         kind = k

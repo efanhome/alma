@@ -5,6 +5,7 @@
 import Highlightr
 import MarkdownUI
 import SwiftUI
+import Perception
 
 struct MarkdownBlock: Identifiable, Equatable {
     enum Kind: Equatable {
@@ -601,7 +602,8 @@ struct MarkdownText: View, Equatable {
     // The text size comes in by the environment, which redraws it anyway.
     nonisolated static func == (a: Self, b: Self) -> Bool { a.text == b.text && a.streaming == b.streaming && a.tail == b.tail && a.flow === b.flow }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         // A reply of tens of thousands of characters shows its head here and
         // the rest in a sheet (LongText.swift).
         if !streaming, let head = LongText.head(text) {
@@ -624,6 +626,8 @@ struct MarkdownText: View, Equatable {
             blocksView
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private var blocksView: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -666,7 +670,8 @@ struct MarkdownBlockRow: View, Equatable {
         a.prose === b.prose && a.live == b.live && a.tail == b.tail && (a.prose != nil || a.block == b.block)
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         switch block.kind {
         case .code:
             if !live, CodeBlockView.language(of: block.text) == "mermaid" {
@@ -717,6 +722,9 @@ struct MarkdownBlockRow: View, Equatable {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 extension MarkdownUI.Theme {
@@ -870,7 +878,8 @@ struct CodeBlockView: View {
         return (String(lang), lines.joined(separator: "\n"))
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let p = parsed
         VStack(alignment: .leading, spacing: 0) {
             HStack {
@@ -898,7 +907,7 @@ struct CodeBlockView: View {
                         }
                         Image(systemName: copied ? "checkmark" : "doc.on.doc")
                             .font(.caption.weight(.semibold))
-                            .contentTransition(.symbolEffect(.replace))
+                            .compatSymbolReplaceTransition()
                             .frame(width: 18, height: 24)
                     }
                     .foregroundStyle(copied ? Motion.copiedTint(scheme) : Color.secondary)
@@ -933,6 +942,9 @@ struct CodeBlockView: View {
         .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.code, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: Theme.Radius.code, style: .continuous).strokeBorder(Theme.Surface.codeEdge, lineWidth: 1))
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// Scrolls sideways only when wider than the column. A horizontal
@@ -949,7 +961,8 @@ struct ScrollsIfWide<Content: View>: View {
     var least: CGFloat = 0
     @ViewBuilder let content: Content
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         if least > WideBound.widestWindow {
             ScrollView(.horizontal, showsIndicators: false) { content }
         } else {
@@ -959,6 +972,9 @@ struct ScrollsIfWide<Content: View>: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// Lower bounds on how wide a block is drawn, from its text alone, for
@@ -1069,7 +1085,8 @@ struct HighlightedCode: View {
     /// let them go by the next render.
     @State private var done: (key: Int, text: AttributedString)?
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         if streaming || code.utf8.count > 20_000 {
             Self.stack(Self.pieces(code).map { AttributedString($0) })
         } else {
@@ -1090,6 +1107,8 @@ struct HighlightedCode: View {
                 }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     /// A long block in several Texts, each well under a GPU texture's
     /// height (16384 px, ~5400 pt at 3x): as one Text, everything past
@@ -1355,11 +1374,15 @@ private struct AlmaMarkdownImageView: View {
         self.fontSize = fontSize
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         if let url, let latex = MathImages.latex(from: url) {
             MathInlineBlockView(latex: latex, fontSize: fontSize)
         } else {
             RemoteImage(url: url?.absoluteString ?? "")
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

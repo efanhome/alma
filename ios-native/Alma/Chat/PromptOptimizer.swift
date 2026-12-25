@@ -1,11 +1,11 @@
 import Foundation
-import Observation
+import Perception
 
 /// Manages in-flight prompt optimization, click-again cancellation, error
 /// reporting, and 1-click Undo back to the exact pre-optimization draft
 /// (including Alma inline `@reference` tokens).
 @MainActor
-@Observable
+@Perceptible
 final class PromptOptimizer {
     private(set) var isOptimizing = false
     private(set) var undoOriginal: String?

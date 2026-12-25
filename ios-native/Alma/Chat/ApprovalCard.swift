@@ -4,16 +4,21 @@
 // own row says what happened.
 
 import SwiftUI
+import Perception
 
 struct ApprovalCards: View {
     let parts: [Part]
     @AppEnvironment private var app
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         if let a = app.pendingApproval(forToolCalls: parts.compactMap(\.toolCallId)) {
             ApprovalCard(request: a)
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 struct ApprovalCard: View {
@@ -23,7 +28,8 @@ struct ApprovalCard: View {
     @State private var sending = false
     @State private var chosenAction: String?
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 6) {
                 Image(systemName: "hand.raised.fill").foregroundStyle(request.danger ? Theme.Text.destructive : Theme.Status.waiting)
@@ -77,6 +83,8 @@ struct ApprovalCard: View {
                 .strokeBorder(chosenAction != nil ? Theme.Text.primary.opacity(0.28) : Theme.Status.waiting.opacity(0.35), lineWidth: 1)
         )
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func button(_ title: LocalizedStringKey, action: String, filled: Bool) -> some View {
         let picked = chosenAction == action

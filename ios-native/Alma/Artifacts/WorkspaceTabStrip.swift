@@ -3,6 +3,7 @@
 // desktop sidebar's strip at phone size.
 
 import SwiftUI
+import Perception
 
 struct StripTab: Identifiable, Equatable {
     let id: String
@@ -21,32 +22,34 @@ struct WorkspaceTabStrip: View {
     let onAdd: () -> Void
 
     var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
-                    ForEach(tabs) { t in
-                        chip(t, active: t.id == activeId)
-                            .id(t.id)
+        ScrollViewReader {proxy in
+            WithPerceptionTracking {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(tabs) { t in
+                            chip(t, active: t.id == activeId)
+                                .id(t.id)
+                        }
+                        Button {
+                            Haptics.selection()
+                            onAdd()
+                        } label: {
+                            Image(systemName: "plus")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(Theme.Text.secondary)
+                                .frame(width: 30, height: 30)
+                                .background(Theme.Surface.composer, in: Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("New")
                     }
-                    Button {
-                        Haptics.selection()
-                        onAdd()
-                    } label: {
-                        Image(systemName: "plus")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(Theme.Text.secondary)
-                            .frame(width: 30, height: 30)
-                            .background(Theme.Surface.composer, in: Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("New")
+                    .padding(.horizontal, Theme.Spacing.gutter)
+                    .padding(.vertical, 8)
                 }
-                .padding(.horizontal, Theme.Spacing.gutter)
-                .padding(.vertical, 8)
-            }
-            .background(Theme.Surface.background)
-            .onChange(of: activeId, initial: true) { _, id in
-                withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(id, anchor: .center) }
+                .background(Theme.Surface.background)
+                .onChangeCompat(of: activeId, initial: true) { _, id in
+                    withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(id, anchor: .center) }
+                }
             }
         }
     }

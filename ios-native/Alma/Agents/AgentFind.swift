@@ -6,6 +6,7 @@
 // back, a page at a time.
 
 import SwiftUI
+import Perception
 
 /// A match: the item (and so its row), the paragraph it is in as the row
 /// shows it, and which of that paragraph's matches it is.
@@ -255,7 +256,8 @@ struct AgentFindBar: View {
 
     private var searching: Bool { !query.trimmingCharacters(in: .whitespaces).isEmpty }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HStack(spacing: 8) {
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass")
@@ -320,8 +322,10 @@ struct AgentFindBar: View {
         .padding(.horizontal, Theme.Spacing.gutter)
         .padding(.bottom, 8)
         .onAppear { focused = true }
-        .onChange(of: focusRequest) { focused = true }
+        .onChangeCompat(of: focusRequest) { focused = true }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func stepButton(_ symbol: String, label: LocalizedStringKey, by d: Int, enabled: Bool) -> some View {
         Button {

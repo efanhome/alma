@@ -1,3 +1,4 @@
+import Perception
 import SwiftUI
 
 /// What a row leaves until the page is still (PM-435).
@@ -10,7 +11,7 @@ import SwiftUI
 /// So does a list, a heading and a paragraph (PM-453).
 @MainActor
 final class PageRest {
-    @Observable
+    @Perceptible
     final class Wait {
         fileprivate(set) var over = false
         nonisolated init() {}
@@ -78,7 +79,8 @@ struct SelectableOnceStill: ViewModifier {
     @Environment(\.pageRest) private var row
     @State private var wait = PageRest.Wait()
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         if waits, let row, !wait.over {
             content
                 .textSelection(.disabled)
@@ -87,4 +89,8 @@ struct SelectableOnceStill: ViewModifier {
             content
         }
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
 }

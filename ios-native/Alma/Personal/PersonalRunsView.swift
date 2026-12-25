@@ -8,6 +8,7 @@
 // status between those comes from the phone's own herdr snapshot, live.
 
 import SwiftUI
+import Perception
 
 /// One row of the running-tasks list: a background run, or a herdr chat
 /// Alma follows. Both read in the run's terms: running, waiting, done, failed.
@@ -55,7 +56,7 @@ enum PersonalTask: Identifiable, Equatable {
     }
 }
 
-@MainActor @Observable
+@MainActor @Perceptible
 final class PersonalRunsModel {
     var runs: [BackgroundRun] = []
     /// The herdr chats Alma follows, as the Mac last listed them.
@@ -156,7 +157,8 @@ struct PersonalRunsSheet: View {
     @Environment(\.dismiss) private var dismiss
     let model: PersonalRunsModel
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
@@ -191,6 +193,8 @@ struct PersonalRunsSheet: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func empty(_ symbol: String, _ title: LocalizedStringKey, _ text: LocalizedStringKey) -> some View {
         VStack(spacing: 8) {
@@ -332,8 +336,12 @@ private struct StatusDot: View {
         }
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         BreathingDot(color: Self.tint(status), size: 8, breathing: status == .running && !still)
             .accessibilityHidden(true)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

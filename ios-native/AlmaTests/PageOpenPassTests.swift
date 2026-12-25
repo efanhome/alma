@@ -1,4 +1,4 @@
-import Observation
+import Perception
 import SwiftUI
 import XCTest
 @testable import Alma
@@ -8,30 +8,38 @@ import XCTest
 /// page's state or set as a new closure, was one more pass.
 @MainActor
 final class PageOpenPassTests: XCTestCase {
-    @MainActor @Observable
+    @MainActor @Perceptible
     final class Stage {
         var pass = 0
-        @ObservationIgnored var children = 0
-        @ObservationIgnored var parents = 0
-        @ObservationIgnored let reading = TurnRailReading()
+        @PerceptionIgnored var children = 0
+        @PerceptionIgnored var parents = 0
+        @PerceptionIgnored let reading = TurnRailReading()
     }
 
     private struct Parent: View {
         let stage: Stage
-        var body: some View {
+        @ViewBuilder
+        var _observedBody: some View {
             stage.parents += 1
             return Text(verbatim: "\(stage.pass)")
                 .background { Child(stage: stage).environment(\.openOnComputer, OpenOnComputer(id: "p") { _ in }) }
         }
+
+        var body: some View { WithPerceptionTracking { _observedBody } }
+
     }
 
     private struct Child: View {
         let stage: Stage
         @Environment(\.openOnComputer) private var openOnComputer
-        var body: some View {
+        @ViewBuilder
+        var _observedBody: some View {
             stage.children += 1
             return Text(verbatim: openOnComputer == nil ? "no" : "yes")
         }
+
+        var body: some View { WithPerceptionTracking { _observedBody } }
+
     }
 
     private func settle() async throws { try await Task.sleep(for: .milliseconds(120)) }
@@ -56,21 +64,26 @@ final class PageOpenPassTests: XCTestCase {
     }
 
     /// A page sliding in or out: the title's slot is somewhere else each frame.
-    @MainActor @Observable
+    @MainActor @Perceptible
     final class Slide {
         var x: CGFloat = 20
-        @ObservationIgnored var pages = 0
-        @ObservationIgnored var titleMiddle: CGFloat = 0
+        @PerceptionIgnored var pages = 0
+        @PerceptionIgnored var titleMiddle: CGFloat = 0
     }
 
     private struct Sliding: View {
         let slide: Slide
-        var body: some View { Page(slide: slide).offset(x: slide.x) }
+        @ViewBuilder
+        var _observedBody: some View { Page(slide: slide).offset(x: slide.x) }
+
+        var body: some View { WithPerceptionTracking { _observedBody } }
+
     }
 
     private struct Page: View {
         let slide: Slide
-        var body: some View {
+        @ViewBuilder
+        var _observedBody: some View {
             slide.pages += 1
             return HStack(spacing: 0) {
                 Text(verbatim: "Title").fixedSize()
@@ -80,6 +93,9 @@ final class PageOpenPassTests: XCTestCase {
             }
             .frame(width: 400)
         }
+
+        var body: some View { WithPerceptionTracking { _observedBody } }
+
     }
 
     func testTheTitlesPlaceIsItsOwnBusiness() async throws {
@@ -133,7 +149,7 @@ final class PageOpenPassTests: XCTestCase {
         XCTAssertEqual(reading.current, 2)
 
         let news = News()
-        withObservationTracking { _ = reading.current } onChange: { news.count += 1 }
+        withPerceptionTracking { _ = reading.current } onChange: { news.count += 1 }
         // The keyboard coming up, and a scroll inside one turn.
         reading.resize(500, marks: marks, atEnd: false, firstLoadedId: "m0")
         reading.report("m2", top: -140, marks: marks, atEnd: false, firstLoadedId: "m0")

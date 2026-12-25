@@ -6,6 +6,7 @@
 import SwiftUI
 import UIKit
 import WebRTC
+import Perception
 
 struct BrowserLiveView: View {
     let live: BrowserLiveModel
@@ -42,7 +43,8 @@ struct BrowserLiveView: View {
     @State private var pageRoom: CGSize = .zero
     @State private var roomReport: Task<Void, Never>?
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(spacing: 0) {
             addressBar
             Divider().overlay(Theme.Surface.separator)
@@ -72,8 +74,8 @@ struct BrowserLiveView: View {
                 pageRoom = size
                 reportPageRoom()
             }
-            .onChange(of: typingFocused) { _, _ in reportPageRoom() }
-            .onChange(of: addressFocused) { _, _ in reportPageRoom() }
+            .onChangeCompat(of: typingFocused) { _, _ in reportPageRoom() }
+            .onChangeCompat(of: addressFocused) { _, _ in reportPageRoom() }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if live.bound { typingBar }
@@ -82,11 +84,11 @@ struct BrowserLiveView: View {
         .onDisappear { live.release() }
         // Opened on a new chat's draft id, the socket reached a thread the
         // computer did not have yet; follow the chat to its real id.
-        .onChange(of: path) { _, p in live.connect(path: p) }
-        .onChange(of: live.url) { _, u in if !editingAddress { address = u } }
+        .onChangeCompat(of: path) { _, p in live.connect(path: p) }
+        .onChangeCompat(of: live.url) { _, u in if !editingAddress { address = u } }
         // A tab switch replaces whatever was being typed: the field is the
         // new tab's address, even mid-edit.
-        .onChange(of: live.activeTabId) { _, _ in
+        .onChangeCompat(of: live.activeTabId) { _, _ in
             address = live.url
             // The "+" tab is on screen: put the caret in the address bar once
             // the page area has settled (the unbound tab removes the typing
@@ -99,6 +101,8 @@ struct BrowserLiveView: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     /// A size settles before it is sent: a sheet growing or the phone
     /// turning passes through sizes no page should be laid out at.
@@ -139,7 +143,7 @@ struct BrowserLiveView: View {
                         Haptics.impact(.light)
                         live.navigate(address)
                     }
-                    .onChange(of: addressFocused) { _, focused in
+                    .onChangeCompat(of: addressFocused) { _, focused in
                         editingAddress = focused
                         address = live.url
                     }
@@ -232,13 +236,13 @@ struct BrowserLiveView: View {
 
     @ViewBuilder private var content: some View {
         if !live.connected, let err = live.lastError, !live.hasFrame {
-            ContentUnavailableView {
+            CompatContentUnavailableView {
                 Label("Couldn't reach the computer", systemImage: "wifi.exclamationmark")
             } description: { Text(err) } actions: {
                 Button("Try Again") { live.connect(path: path) }
             }
         } else if !live.bound, live.activeTabIsBlank {
-            ContentUnavailableView {
+            CompatContentUnavailableView {
                 Label("New Tab", systemImage: "plus.square")
             } description: {
                 Text("Enter an address above to open it in this tab on your computer.")
@@ -247,13 +251,13 @@ struct BrowserLiveView: View {
             // The tab exists on the Mac but its page is still mounting.
             ProgressView()
         } else if !live.bound, chrome {
-            ContentUnavailableView {
+            CompatContentUnavailableView {
                 Label("Tab closed", systemImage: "safari")
             } description: {
                 Text(live.lastError ?? String(localized: "This tab is no longer open on the computer."))
             }
         } else if !live.bound {
-            ContentUnavailableView {
+            CompatContentUnavailableView {
                 Label("Browser is closed", systemImage: "safari")
             } description: {
                 Text("Enter an address above to open it in Alma's browser on your computer, or wait for Alma to browse.")
@@ -282,24 +286,26 @@ struct BrowserLiveView: View {
             .aspectRatio(aspect, contentMode: .fit)
             .frame(maxWidth: .infinity)
             .overlay {
-                GeometryReader { geo in
-                    ZStack(alignment: .topLeading) {
-                        pageLayers
-                            .frame(width: geo.size.width * zoom.scale, height: geo.size.height * zoom.scale)
-                            .offset(x: zoom.offset.width, y: zoom.offset.height)
-                        PageTouchSurface(size: geo.size, pageSize: live.frameSize, zoom: $zoom, momentum: true) { event in
-                            switch event {
-                            case .tap(let p):
-                                Haptics.impact(.light)
-                                live.tap(at: p)
-                            case .scroll(let at, let by):
-                                live.scroll(at: at, by: by)
-                            default:
-                                break
+                GeometryReader {geo in
+                    WithPerceptionTracking {
+                        ZStack(alignment: .topLeading) {
+                            pageLayers
+                                .frame(width: geo.size.width * zoom.scale, height: geo.size.height * zoom.scale)
+                                .offset(x: zoom.offset.width, y: zoom.offset.height)
+                            PageTouchSurface(size: geo.size, pageSize: live.frameSize, zoom: $zoom, momentum: true) { event in
+                                switch event {
+                                case .tap(let p):
+                                    Haptics.impact(.light)
+                                    live.tap(at: p)
+                                case .scroll(let at, let by):
+                                    live.scroll(at: at, by: by)
+                                default:
+                                    break
+                                }
                             }
                         }
+                        .onAppear { [size = geo.size] in seedZoom(size) }
                     }
-                    .onAppear { [size = geo.size] in seedZoom(size) }
                 }
             }
             .clipped()

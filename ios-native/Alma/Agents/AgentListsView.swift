@@ -2,6 +2,7 @@
 // every agent across them, sorted by what it needs from you.
 
 import SwiftUI
+import Perception
 
 /// Every workspace, with how many tabs and agents it holds and the most
 /// pressing state among them. A tap opens the workspace's tabs.
@@ -10,7 +11,8 @@ struct SpacesView: View {
     @AppStorage("agents.sortSpaces") private var spaceSort = AgentSort.herdr
     @State private var editMode = EditMode.inactive
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         // Every paired computer's workspaces, each computer's together.
         let fleet = app.agentFleet()
         let snapshot = fleet?.snapshot ?? .empty
@@ -51,10 +53,13 @@ struct SpacesView: View {
         .refreshable { fleet?.kick() }
         .overlay {
             if snapshot.workspaces.isEmpty {
-                ContentUnavailableView("No workspaces", systemImage: "square.stack", description: Text("Open a folder on your computer to start an agent in it."))
+                CompatContentUnavailableView("No workspaces", systemImage: "square.stack", description: Text("Open a folder on your computer to start an agent in it."))
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 private struct SpaceRow: View {
@@ -62,7 +67,8 @@ private struct SpaceRow: View {
     let workspace: HerdrWorkspace
     let fleet: AgentFleet?
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let panes = snapshot.panes.filter { $0.workspaceID == workspace.id }
         let agents = panes.filter { $0.agent != nil }
         // The state that most needs a look: an agent waiting beats one at work.
@@ -82,10 +88,12 @@ private struct SpaceRow: View {
             if let top, top != .unknown, top != .idle {
                 StatusAccessory(status: top)
                     .id(top)
-                    .transition(.blurReplace)
+                    .compatBlurReplaceTransition()
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func summary(tabs: Int, agents: Int, folder: String?, computer: String?) -> String {
         var parts = computer.map { [$0] } ?? []
@@ -109,7 +117,8 @@ struct AllAgentsView: View {
         (.unknown, "Other"),
     ]
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let fleet = app.agentFleet()
         let snapshot = fleet?.snapshot ?? .empty
         let agents = snapshot.panes.filter { $0.agent != nil }
@@ -134,10 +143,13 @@ struct AllAgentsView: View {
         .refreshable { fleet?.kick() }
         .overlay {
             if agents.isEmpty {
-                ContentUnavailableView("No agents", systemImage: "sparkle", description: Text("Agents running in herdr on your computer show up here."))
+                CompatContentUnavailableView("No agents", systemImage: "sparkle", description: Text("Agents running in herdr on your computer show up here."))
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 private struct AgentRow: View {
@@ -147,7 +159,8 @@ private struct AgentRow: View {
 
     private var status: AgentStatus { fleet?.shownStatus(pane) ?? pane.agentStatus }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 4) {
@@ -168,9 +181,12 @@ private struct AgentRow: View {
             Spacer(minLength: 0)
             StatusAccessory(status: status)
                 .id(status)
-                .transition(.blurReplace)
+                .compatBlurReplaceTransition()
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// The small green leaf after an asleep chat's title: the Mac quit its idle
@@ -179,12 +195,16 @@ private struct AgentRow: View {
 struct SleepLeaf: View {
     @Environment(\.colorScheme) private var scheme
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Image(systemName: "leaf.fill")
             .font(.caption2)
             .foregroundStyle(scheme == .dark ? Color(red: 0x87 / 255, green: 0xAE / 255, blue: 0x8D / 255) : Color(red: 0x5F / 255, green: 0x9A / 255, blue: 0x6C / 255))
             .accessibilityLabel("Asleep")
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// Quiet per-pane permission badge beside a chat's title: desaturated warm
@@ -222,12 +242,16 @@ struct PermissionMark: View {
         }
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Image(systemName: Self.symbol(for: mode))
             .font(.caption2)
             .foregroundStyle(tint)
             .accessibilityLabel(label)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// A small monochrome mark for the agent in a pane, set before a row's
@@ -237,7 +261,8 @@ struct AgentGlyph: View {
     let agent: String?
     @ScaledMetric(relativeTo: .footnote) private var size: CGFloat = 11
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         switch agent {
         case let name? where AgentKind(rawValue: name) != nil:
             let kind = AgentKind(rawValue: name)!
@@ -255,4 +280,7 @@ struct AgentGlyph: View {
             EmptyView()
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import Perception
 
 /// A phone's search field under the band over a list (the chats' and
 /// herdr's), scrolled away from with the rows, under the finger, the way a
@@ -23,19 +24,19 @@ import UIKit
 /// It was in the band, and went with an animation: the band's foot slid up
 /// over ~0.4s while the finger held the rows, and every row ran ~42pt
 /// ahead of the finger and back, the reported lurch.
-@Observable @MainActor
+@Perceptible @MainActor
 final class BandCollapse {
     /// How far the field has gone up under the band: 0 … `room`.
     private(set) var covered: CGFloat = 0
     let room: CGFloat
-    @ObservationIgnored weak var scrollView: UIScrollView? {
+    @PerceptionIgnored weak var scrollView: UIScrollView? {
         didSet { if let s = scrollView, s !== oldValue { apply(to: s) } }
     }
-    @ObservationIgnored private var roomMade = false
+    @PerceptionIgnored private var roomMade = false
     /// What finds the list again when the one found is gone: a side switch
     /// builds the list anew, the old one goes with its weak reference, and
     /// nothing was there to show the field into (Discord: tuantuantrader).
-    @ObservationIgnored weak var finder: ListScrollViewFinder.Probe?
+    @PerceptionIgnored weak var finder: ListScrollViewFinder.Probe?
 
     /// The list, looked for again when the one found has left the window.
     private var list: UIScrollView? {
@@ -117,7 +118,8 @@ struct SearchFieldSlot<Field: View>: View {
     let fill: Color
     @ViewBuilder let field: () -> Field
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let c = collapse.covered
         field()
             .opacity(1 - c / collapse.room)
@@ -126,6 +128,9 @@ struct SearchFieldSlot<Field: View>: View {
             .background(fill)
             .offset(y: -c)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// The scroll view of the list this is behind (`.background` on a List

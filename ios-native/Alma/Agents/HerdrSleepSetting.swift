@@ -6,6 +6,7 @@
 // (X: @Orz_C). Settings → Advanced; desktop: General → Advanced.
 
 import SwiftUI
+import Perception
 
 /// The Mac's sleep settings (archive.ts ArchiveSettings).
 struct HerdrSleepSetting: Equatable, Sendable {
@@ -109,7 +110,8 @@ extension AgentsModel {
 struct AgentSleepRow: View {
     let agents: AgentsModel
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         if let s = agents.sleepSetting {
             Picker("Put idle agents to sleep", selection: Binding(
                 get: { s.choice },
@@ -120,4 +122,7 @@ struct AgentSleepRow: View {
             .accessibilityIdentifier("settings.agentSleep")
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

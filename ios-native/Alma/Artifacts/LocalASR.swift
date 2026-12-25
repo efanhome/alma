@@ -18,7 +18,7 @@
 
 import AVFoundation
 import Foundation
-import Observation
+import Perception
 import SherpaOnnxC
 import UIKit
 
@@ -74,7 +74,7 @@ struct ASRModel: Sendable, Hashable, Identifiable {
 }
 
 /// Downloads of the model files, and what each model's state is.
-@MainActor @Observable
+@MainActor @Perceptible
 final class ASRDownloads {
     static let shared = ASRDownloads()
 
@@ -86,7 +86,7 @@ final class ASRDownloads {
     }
 
     private var states: [String: Status] = [:]
-    @ObservationIgnored private var tasks: [String: Task<Void, Never>] = [:]
+    @PerceptionIgnored private var tasks: [String: Task<Void, Never>] = [:]
 
     /// Hugging Face first, its mirror when that is out of reach.
     nonisolated private static let hosts = ["https://huggingface.co", "https://hf-mirror.com"]

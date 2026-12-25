@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import XCTest
+import Perception
 @testable import Alma
 
 /// TestFlight crash (iPad, 1.68): Undo on the keyboard's shortcut bar after
@@ -12,7 +13,11 @@ final class AgentComposerUndoTests: XCTestCase {
 
     private struct Host: View {
         @ObservedObject var box: Box
-        var body: some View { AgentComposerField(text: $box.text, placeholder: "Message", onPasteImages: { _ in }) }
+        @ViewBuilder
+        var _observedBody: some View { AgentComposerField(text: $box.text, placeholder: "Message", onPasteImages: { _ in }) }
+
+        var body: some View { WithPerceptionTracking { _observedBody } }
+
     }
 
     private func textView(_ v: UIView) -> PastingTextView? {

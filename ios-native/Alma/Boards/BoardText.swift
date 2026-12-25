@@ -5,6 +5,7 @@
 // out, as the Mac's tiles and Android's do.
 
 import SwiftUI
+import Perception
 
 enum BoardText {
     /// The rules, in order, the same as the Mac's bdPlain and Android's
@@ -57,13 +58,14 @@ struct BoardCardText: View {
     @Binding var editing: Bool
     @FocusState private var focused: Bool
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         if editing {
             TextField("What to do", text: $text, axis: .vertical)
                 .lineLimit(3...14)
                 .focused($focused)
                 .accessibilityIdentifier("boardCardSource")
-                .onChange(of: focused) { _, now in
+                .onChangeCompat(of: focused) { _, now in
                     if !now, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { editing = false }
                 }
         } else {
@@ -88,4 +90,7 @@ struct BoardCardText: View {
                 }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

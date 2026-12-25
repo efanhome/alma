@@ -5,6 +5,7 @@
 // the left, a new chat on the right.
 
 import SwiftUI
+import Perception
 
 enum SidebarSide: Hashable {
     case alma, herdr, screen
@@ -39,7 +40,8 @@ struct SidebarSearchField: View {
     var identifier: String
     let cancel: () -> Void
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HStack(spacing: 8) {
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
@@ -72,13 +74,17 @@ struct SidebarSearchField: View {
         }
         .animation(Motion.snappy, value: focused.wrappedValue)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// The gear at the foot of a phone's list, on the left.
 struct SidebarSettingsButton: View {
     let settings: () -> Void
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Button {
             Haptics.selection()
             settings()
@@ -90,6 +96,9 @@ struct SidebarSettingsButton: View {
         .accessibilityLabel("Settings")
         .accessibilityIdentifier("threadsSettings")
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// Alma | herdr | Remote Desktop as a phone's top tabs: the names alone on
@@ -159,56 +168,58 @@ struct SideSwitch: View {
         let items = sides
         let count = max(1, items.count)
         let currentIdx = activeIndex
-        GeometryReader { geo in
-            let segW = max(1, geo.size.width) / CGFloat(count)
-            let maxX = geo.size.width - segW
-            let restingX = CGFloat(currentIdx) * segW
-            let barX = min(max(dragX ?? restingX, 0), maxX)
-            let highlightedIdx = hoveredIndex ?? currentIdx
-            let labels = Self.labels(segmentWidth: segW, full: items.map(title), short: items.map(shortTitle), font: Self.labelFont(typeSize))
+        GeometryReader {geo in
+            WithPerceptionTracking {
+                let segW = max(1, geo.size.width) / CGFloat(count)
+                let maxX = geo.size.width - segW
+                let restingX = CGFloat(currentIdx) * segW
+                let barX = min(max(dragX ?? restingX, 0), maxX)
+                let highlightedIdx = hoveredIndex ?? currentIdx
+                let labels = Self.labels(segmentWidth: segW, full: items.map(title), short: items.map(shortTitle), font: Self.labelFont(typeSize))
 
-            ZStack(alignment: .bottomLeading) {
-                HStack(spacing: 0) {
-                    ForEach(Array(items.enumerated()), id: \.element) { idx, s in
-                        segment(s, labels: labels, highlighted: idx == highlightedIdx, selected: s == side)
+                ZStack(alignment: .bottomLeading) {
+                    HStack(spacing: 0) {
+                        ForEach(Array(items.enumerated()), id: \.element) { idx, s in
+                            segment(s, labels: labels, highlighted: idx == highlightedIdx, selected: s == side)
+                        }
                     }
+
+                    Capsule()
+                        .fill(.primary)
+                        .frame(width: Self.barSize.width, height: Self.barSize.height)
+                        .offset(x: barX + (segW - Self.barSize.width) / 2)
+                        .animation(dragX == nil ? Motion.snappy : nil, value: currentIdx)
+                        .allowsHitTesting(false)
                 }
-
-                Capsule()
-                    .fill(.primary)
-                    .frame(width: Self.barSize.width, height: Self.barSize.height)
-                    .offset(x: barX + (segW - Self.barSize.width) / 2)
-                    .animation(dragX == nil ? Motion.snappy : nil, value: currentIdx)
-                    .allowsHitTesting(false)
+                .contentShape(Rectangle())
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 8, coordinateSpace: .local)
+                        .onChanged { value in
+                            let clampedX = min(max(value.location.x - segW / 2, 0), maxX)
+                            dragX = clampedX
+                            let idx = min(max(Int(value.location.x / segW), 0), count - 1)
+                            if hoveredIndex != idx {
+                                hoveredIndex = idx
+                                Haptics.selection()
+                            }
+                            if items.first == .alma, items.contains(.herdr), segW > 0 {
+                                onDragProgress?(min(max(clampedX / segW, 0), 1))
+                            }
+                        }
+                        .onEnded { value in
+                            let idx = min(max(Int(value.location.x / segW), 0), count - 1)
+                            let target = items[idx]
+                            withAnimation(Motion.snappy) {
+                                dragX = nil
+                                hoveredIndex = nil
+                            }
+                            onDragProgress?(nil)
+                            if target != side {
+                                pick(target)
+                            }
+                        }
+                )
             }
-            .contentShape(Rectangle())
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 8, coordinateSpace: .local)
-                    .onChanged { value in
-                        let clampedX = min(max(value.location.x - segW / 2, 0), maxX)
-                        dragX = clampedX
-                        let idx = min(max(Int(value.location.x / segW), 0), count - 1)
-                        if hoveredIndex != idx {
-                            hoveredIndex = idx
-                            Haptics.selection()
-                        }
-                        if items.first == .alma, items.contains(.herdr), segW > 0 {
-                            onDragProgress?(min(max(clampedX / segW, 0), 1))
-                        }
-                    }
-                    .onEnded { value in
-                        let idx = min(max(Int(value.location.x / segW), 0), count - 1)
-                        let target = items[idx]
-                        withAnimation(Motion.snappy) {
-                            dragX = nil
-                            hoveredIndex = nil
-                        }
-                        onDragProgress?(nil)
-                        if target != side {
-                            pick(target)
-                        }
-                    }
-            )
         }
         .frame(height: 36)
         .accessibilityElement(children: .contain)

@@ -1,4 +1,5 @@
 import SwiftUI
+import Perception
 
 /// Equatable so a re-render of the chat (every streamed delta, every
 /// scroll-driven state change) skips rows whose message did not change: the
@@ -24,7 +25,8 @@ struct MessageRow: View, Equatable {
     /// Delivery state of a steering user message (queued / delivered / dropped).
     var steerState: SteeringDeliveryState? = nil
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         if message.isSilentReply(streaming: isLast && generating && !message.isPostedWhole) || message.isHiddenRepeat {
             // A reply of just "（无输出）" says nothing (a background run's
             // notice, or a turn the model answered with only that; held back
@@ -46,6 +48,8 @@ struct MessageRow: View, Equatable {
             row
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     @ViewBuilder
     private var row: some View {
@@ -251,7 +255,9 @@ private struct CompactionRow: View {
         }
         .padding(.horizontal, Theme.Spacing.gutter)
         .sheet(isPresented: $showSummary) {
-            CompactionSummarySheet(summary: meta.compactionSummary ?? "", detail: detail)
+            WithPerceptionTracking {
+                CompactionSummarySheet(summary: meta.compactionSummary ?? "", detail: detail)
+            }
         }
     }
 
@@ -279,7 +285,8 @@ private struct CompactionSummarySheet: View {
     let detail: String
     @Environment(\.dismiss) private var dismiss
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         NavigationStack {
             ScrollView {
                 MarkdownText(text: summary)
@@ -306,6 +313,9 @@ private struct CompactionSummarySheet: View {
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 enum SteeringDeliveryState: Equatable {
@@ -350,7 +360,8 @@ enum SteeringDeliveryState: Equatable {
 private struct SteerDeliveryBadge: View {
     let state: SteeringDeliveryState
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HStack(spacing: 4) {
             switch state {
             case .queued:
@@ -378,6 +389,9 @@ private struct SteerDeliveryBadge: View {
         }
         .padding(.trailing, 4)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 private struct UserRow: View {
@@ -549,7 +563,9 @@ private struct UserRow: View {
             MessagePreview(text: parsed.plain, user: true)
         }
         .sheet(isPresented: $selecting) {
-            SelectTextSheet(text: parsed.plain, onQuote: quotable ? { (s: QuotedSelection) -> Void in thread?.beginQuote(message, text: s.text, shown: SelectableText.styled(parsed.plain).string, at: s.range) } : nil)
+            WithPerceptionTracking {
+                SelectTextSheet(text: parsed.plain, onQuote: quotable ? { (s: QuotedSelection) -> Void in thread?.beginQuote(message, text: s.text, shown: SelectableText.styled(parsed.plain).string, at: s.range) } : nil)
+            }
         }
         .modifier(DeleteMessageConfirm(message: message, thread: thread, isPresented: $deleting))
     }
@@ -584,7 +600,8 @@ private struct MentionText: View {
         return out
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let pieces = Self.pieces(segments)
         if pieces.contains(where: { if case .fence = $0 { true } else { false } }) {
             VStack(alignment: .leading, spacing: 8) {
@@ -599,12 +616,16 @@ private struct MentionText: View {
             MentionWords(segments: segments)
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 struct MentionWords: View {
     let segments: [MessageText.Segment]
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         // One flat attributed run: a reduce of `Text + Text` nests once per
         // segment, and SwiftUI resolves that nesting recursively.
         let attributed = segments.reduce(into: AttributedString()) { acc, seg in
@@ -633,6 +654,8 @@ struct MentionWords: View {
                 .citeMarkable { String(attributed.characters) }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     /// A `/` skill pick (`<name>` in the text) reads as the wand and its
     /// name, as desktop's skill badge. An AttributedString can't carry an
@@ -702,7 +725,8 @@ private struct NoteCard: View {
     let note: MessageText.Note
     @State private var open = false
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(alignment: .leading, spacing: 0) {
             Button {
                 Haptics.selection()
@@ -743,6 +767,9 @@ private struct NoteCard: View {
         .background(Theme.Surface.code, in: RoundedRectangle(cornerRadius: Theme.Radius.code, style: .continuous))
         .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.code, style: .continuous))
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// The header shared by the request cards: a tinted glyph square and a title.
@@ -750,7 +777,8 @@ private struct RequestCardHeader: View {
     let symbol: String
     let title: String
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HStack(spacing: 8) {
             Image(systemName: symbol)
                 .font(.caption.weight(.semibold))
@@ -763,6 +791,9 @@ private struct RequestCardHeader: View {
             Spacer(minLength: 0)
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// Numbered marks drawn on an image (or a diagram) and what to change at
@@ -770,7 +801,8 @@ private struct RequestCardHeader: View {
 private struct ImageEditCard: View {
     let edit: MessageText.ImageEdit
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(alignment: .leading, spacing: 10) {
             RequestCardHeader(symbol: "paintbrush.pointed", title: edit.isDiagram ? String(localized: "Edit diagram") : String(localized: "Edit image"))
             VStack(alignment: .leading, spacing: 7) {
@@ -803,13 +835,17 @@ private struct ImageEditCard: View {
         .background(Theme.Surface.code, in: RoundedRectangle(cornerRadius: Theme.Radius.code, style: .continuous))
         .textSelection(.enabled)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// Elements picked in the preview, each with the change asked of it.
 private struct PickedElementsCard: View {
     let elements: [MessageText.PickedElement]
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let multi = elements.count > 1
         VStack(alignment: .leading, spacing: 10) {
             RequestCardHeader(symbol: "square.dashed", title: multi ? String(localized: "\(elements.count) element edits") : String(localized: "Element edit"))
@@ -860,6 +896,9 @@ private struct PickedElementsCard: View {
         .background(Theme.Surface.code, in: RoundedRectangle(cornerRadius: Theme.Radius.code, style: .continuous))
         .textSelection(.enabled)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 extension Color {
@@ -889,7 +928,8 @@ private struct QuoteCard: View {
         quote.startLine == quote.endLine ? "L\(quote.startLine)" : "L\(quote.startLine)-\(quote.endLine)"
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 6) {
                 Image(systemName: "text.quote").font(.caption.weight(.medium))
@@ -915,6 +955,9 @@ private struct QuoteCard: View {
         .frame(maxWidth: .infinity)
         .background(Theme.Surface.code, in: RoundedRectangle(cornerRadius: Theme.Radius.code, style: .continuous))
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// A document the user sent along: icon, name, and what kind of thing it is.
@@ -928,7 +971,8 @@ struct FileChip: View {
     var detail: String? = nil
     var symbol: String? = nil
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HStack(spacing: 8) {
             Image(systemName: symbol ?? FileKind.of(name: name, isDirectory: false).symbol)
                 .font(.body)
@@ -945,6 +989,8 @@ struct FileChip: View {
         .frame(maxWidth: 240, alignment: .leading)
         .background(Theme.Surface.code, in: RoundedRectangle(cornerRadius: Theme.Radius.chip, style: .continuous))
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     static func kindLabel(name: String, mediaType: String) -> String {
         let ext = (name as NSString).pathExtension.uppercased()
@@ -966,7 +1012,8 @@ struct VersionPager: View {
     private var index: Int { (message.metadata.versionIndex ?? 0) + 1 }
     private var count: Int { message.metadata.versionCount ?? 1 }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HStack(spacing: 2) {
             arrow("chevron.left", enabled: index > 1, direction: "prev")
             Text("\(index)/\(count)")
@@ -981,6 +1028,8 @@ struct VersionPager: View {
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Version \(index) of \(count)")
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func arrow(_ symbol: String, enabled: Bool, direction: String) -> some View {
         Button {
@@ -1124,8 +1173,10 @@ private struct AssistantRow: View {
             MessagePreview(text: workOnly ? workSummary : message.plainText, user: false)
         }
         .sheet(isPresented: $selecting) {
-            let text = selectText ?? message.plainText
-            SelectTextSheet(text: text, onQuote: quotable ? { (s: QuotedSelection) -> Void in thread?.beginQuote(message, text: s.text, shown: SelectableText.styled(text).string, at: s.range) } : nil)
+            WithPerceptionTracking {
+                let text = selectText ?? message.plainText
+                SelectTextSheet(text: text, onQuote: quotable ? { (s: QuotedSelection) -> Void in thread?.beginQuote(message, text: s.text, shown: SelectableText.styled(text).string, at: s.range) } : nil)
+            }
         }
         .modifier(DeleteMessageConfirm(message: message, thread: thread, isPresented: $deleting))
     }
@@ -1592,30 +1643,42 @@ struct ReplyMenuItem: View {
     let thread: ThreadModel
     let message: ChatMessage
     let text: String
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Button {
             Haptics.selection()
             thread.beginReply(message, text: text)
         } label: { Label("Reply", systemImage: "arrowshape.turn.up.left") }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// "Quote…": pick a passage of the message to reply with (the Select Text
 /// sheet, whose Quote action fills the composer's reply).
 struct QuoteMenuItem: View {
     let open: () -> Void
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Button(action: open) { Label("Quote…", systemImage: "text.quote") }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// "Delete" at the bottom of a message's long-press menu, as on the Mac.
 private struct DeleteMenuItem: View {
     let ask: () -> Void
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Divider()
         Button(role: .destructive, action: ask) { Label("Delete", systemImage: "trash") }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// Asks before deleting (it can't be undone, and it leaves the Mac's copy
@@ -1626,22 +1689,35 @@ private struct DeleteMessageConfirm: ViewModifier {
     @Binding var isPresented: Bool
     @State private var failure: String?
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         content
             .confirmationDialog("Delete this message?", isPresented: $isPresented, titleVisibility: .visible) {
-                Button("Delete", role: .destructive) {
-                    Haptics.impact(.medium)
-                    Task { failure = await thread?.delete(message) }
+                WithPerceptionTracking {
+                    Button("Delete", role: .destructive) {
+                        Haptics.impact(.medium)
+                        Task { failure = await thread?.delete(message) }
+                    }
                 }
-            } message: {
-                Text("It's removed from this chat on your computer too. This can't be undone.")
+            }message: {
+                WithPerceptionTracking {
+                    Text("It's removed from this chat on your computer too. This can't be undone.")
+                }
             }
             .alert("Couldn't delete the message", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(failure ?? "")
+                WithPerceptionTracking {
+                    Button("OK", role: .cancel) {}
+                }
+            }message: {
+                WithPerceptionTracking {
+                    Text(failure ?? "")
+                }
             }
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
 }
 
 /// The message a reply answers, above the reply's bubble (two lines at
@@ -1652,7 +1728,8 @@ private struct ReplyQuote: View {
     let reply: ReplyTo
     @Environment(ThreadModel.self) private var thread: ThreadModel?
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let listed = thread?.isListed(reply.messageId) ?? false
         Button {
             Haptics.selection()
@@ -1685,13 +1762,17 @@ private struct ReplyQuote: View {
         .accessibilityLabel("Reply to \(reply.role == .user ? String(localized: "your message") : "Alma"): \(reply.excerpt)")
         .accessibilityHint(listed ? "Shows the original message" : "")
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// Branch: a new chat holding the conversation up to this message.
 struct BranchMenuItem: View {
     let thread: ThreadModel
     let message: ChatMessage
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         if !message.isOptimistic {
             Button {
                 Task { await thread.branch(at: message.id) }
@@ -1699,12 +1780,16 @@ struct BranchMenuItem: View {
             .disabled(thread.branching)
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 struct MessageMenu: View {
     let text: String
     var onSelect: (() -> Void)?
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         LinkMenuItems(text: text)
         Button {
             UIPasteboard.general.string = text
@@ -1722,6 +1807,9 @@ struct MessageMenu: View {
         }
         .pickerStyle(.menu)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// What a long press lifts: the message at reading size, cut off with a
@@ -1737,7 +1825,8 @@ struct MessagePreview: View {
     private var fill: Color { user ? Theme.Bubble.user : Theme.Surface.background }
     private var tall: Bool { (height ?? 0) > Self.maxHeight }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let width = min(AppWindow.size.width - 32, 560)
         content(width: width)
             .fixedSize(horizontal: false, vertical: true)
@@ -1753,6 +1842,8 @@ struct MessagePreview: View {
             }
             .background(fill)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     @ViewBuilder
     private func content(width: CGFloat) -> some View {
@@ -1787,7 +1878,8 @@ struct SelectTextSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var selection = QuotedSelection()
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         NavigationStack {
             SelectableText(text: text, selection: $selection, onQuote: onQuote.map { q in { q($0); dismiss() } })
                 .background(Theme.Surface.background)
@@ -1826,6 +1918,9 @@ struct SelectTextSheet: View {
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// What the reader selected to quote, and where (UTF-16, in the sheet's
@@ -2032,7 +2127,8 @@ struct ReasoningRow: View {
         seconds < 60 ? String(localized: "\(Int(seconds.rounded()))s") : String(localized: "\(Int(seconds / 60))m \(Int(seconds.truncatingRemainder(dividingBy: 60)))s")
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(alignment: .leading, spacing: 8) {
             Button {
                 withAnimation(.snappy(duration: 0.22)) { expanded.toggle() }
@@ -2066,6 +2162,9 @@ struct ReasoningRow: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 // MARK: - Tools
@@ -2104,12 +2203,14 @@ struct ToolGroupRow: View {
             }
         }
         .background(Theme.Surface.code, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .sheet(item: $selected) { p in
-            // A delegated agent opens on its own work, not the Task call's JSON.
-            if SubagentCall.isSubagent(p), let threadId = p.threadIdHint ?? thread?.threadId {
-                SubagentSheet(part: p, threadId: threadId)
-            } else {
-                ToolDetailSheet(part: p)
+        .sheet(item: $selected) {p in
+            WithPerceptionTracking {
+                // A delegated agent opens on its own work, not the Task call's JSON.
+                if SubagentCall.isSubagent(p), let threadId = p.threadIdHint ?? thread?.threadId {
+                    SubagentSheet(part: p, threadId: threadId)
+                } else {
+                    ToolDetailSheet(part: p)
+                }
             }
         }
         .task {
@@ -2250,7 +2351,8 @@ struct ToolLine: View {
         }
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let label = ToolRowLabel.from(part)
         HStack(spacing: 8) {
             Image(systemName: icon)
@@ -2287,6 +2389,9 @@ struct ToolLine: View {
         .padding(.vertical, 9)
         .contentShape(Rectangle())
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 struct ToolDetailSheet: View {
@@ -2411,7 +2516,8 @@ struct ToolDetailSheet: View {
         }
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
@@ -2472,6 +2578,8 @@ struct ToolDetailSheet: View {
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     @ViewBuilder
     private var statusLine: some View {
@@ -2544,8 +2652,10 @@ struct ToolDetailSheet: View {
                 Text(title).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyVStack(alignment: .leading, spacing: 0) {
-                        ForEach(Self.codeRows(text)) { row in
-                            Text(CodeURL.linked(row.text, color: tint ?? Theme.Text.primary)).fixedSize(horizontal: true, vertical: false)
+                        WithPerceptionTracking {
+                            ForEach(Self.codeRows(text)) { row in
+                                Text(CodeURL.linked(row.text, color: tint ?? Theme.Text.primary)).fixedSize(horizontal: true, vertical: false)
+                            }
                         }
                     }
                     .font(.code)
@@ -2568,7 +2678,8 @@ private struct SessionChipList: View {
     let refs: [PersonalSessionRef]
     @Environment(AppModel.self) private var app: AppModel?
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         // A report that names just its run waits for the run list to say
         // which thread; once it has answered, a run with nothing to open
         // gets no chip at all: a routed message Alma only told you about has
@@ -2583,6 +2694,9 @@ private struct SessionChipList: View {
             .padding(.bottom, -6)
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 extension TurnFold {
@@ -2626,7 +2740,8 @@ extension TurnFold {
 struct AnswerMarker: View {
     let messageId: String
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Color.clear.frame(height: 1)
             .id(ChatView.answerAnchor(messageId))
             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { y in
@@ -2636,6 +2751,9 @@ struct AnswerMarker: View {
                 }
             }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// The answer markers' last laid-out tops in global and reading-area coordinates.

@@ -3,6 +3,7 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 import XCTest
+import Perception
 @testable import Alma
 
 @MainActor
@@ -15,24 +16,32 @@ final class ClipboardImagePasteTests: XCTestCase {
 
     private struct ChatHost: View {
         @ObservedObject var box: Box
-        var body: some View {
+        @ViewBuilder
+        var _observedBody: some View {
             ChatComposerField(
                 text: $box.text,
                 accessibilityLabel: "Message Alma",
                 onPastePayloads: { box.pastedPayloads.append(contentsOf: $0) }
             )
         }
+
+        var body: some View { WithPerceptionTracking { _observedBody } }
+
     }
 
     private struct AgentHost: View {
         @ObservedObject var box: Box
-        var body: some View {
+        @ViewBuilder
+        var _observedBody: some View {
             AgentComposerField(
                 text: $box.text,
                 placeholder: "Message",
                 onPasteImages: { box.pastedImages.append(contentsOf: $0) }
             )
         }
+
+        var body: some View { WithPerceptionTracking { _observedBody } }
+
     }
 
     private func makeImage(width: Int = 40, height: Int = 30, color: UIColor = .systemBlue) -> UIImage {

@@ -16,6 +16,7 @@
 // generating flags. Nothing polls.
 
 import SwiftUI
+import Perception
 
 struct PersonalSessionRef: Identifiable, Equatable {
     var threadId: String?
@@ -219,7 +220,8 @@ struct PersonalSessionChip: View {
 
     private var run: BackgroundRun? { app.personalRuns.run(id: ref.runId, thread: ref.threadId) }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let state = PersonalSessionChipState.of(ref, in: app)
         let tid = app.personalRuns.threadId(for: ref)
         let phase = PersonalSessionPhase.resolve(
@@ -275,8 +277,10 @@ struct PersonalSessionChip: View {
                 EmptyView()
             }
         }
-        .onChange(of: state) { _, s in if s != .offline { hint = nil } }
+        .onChangeCompat(of: state) { _, s in if s != .offline { hint = nil } }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func showHint(_ text: String) {
         withAnimation(Motion.snappy) { hint = text }
@@ -341,9 +345,13 @@ private struct PersonalSessionDot: View {
     let phase: PersonalSessionPhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         BreathingDot(color: phase.color, size: 6, breathing: phase == .running && !reduceMotion, low: 0.3)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// The Mac's background runs, for the chips on screen. Fetched when the
@@ -351,7 +359,7 @@ private struct PersonalSessionDot: View {
 /// `personal_state_changed` while any is visible; a run older than the
 /// list is fetched by id.
 @MainActor
-@Observable
+@Perceptible
 final class PersonalRunStore {
     private(set) var runs: [String: BackgroundRun] = [:]
     /// The newest run working in each thread.
@@ -359,15 +367,15 @@ final class PersonalRunStore {
     /// The list has arrived at least once from this Mac.
     private(set) var loaded = false
 
-    @ObservationIgnored private var watchers = 0
-    @ObservationIgnored private var stale = true
-    @ObservationIgnored private var wanted: Set<String> = []
+    @PerceptionIgnored private var watchers = 0
+    @PerceptionIgnored private var stale = true
+    @PerceptionIgnored private var wanted: Set<String> = []
     /// Ids the Mac answered 404 for; not asked again. Observed: a chip
     /// waiting on one goes away when the answer comes.
     private var gone: Set<String> = []
-    @ObservationIgnored private var task: Task<Void, Never>?
-    @ObservationIgnored private var again = false
-    @ObservationIgnored private weak var lastAPI: AlmaAPI?
+    @PerceptionIgnored private var task: Task<Void, Never>?
+    @PerceptionIgnored private var again = false
+    @PerceptionIgnored private weak var lastAPI: AlmaAPI?
 
     func run(id: String?, thread: String?) -> BackgroundRun? {
         if let id, let r = runs[id] { return r }

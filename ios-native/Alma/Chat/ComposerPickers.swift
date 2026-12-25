@@ -4,6 +4,7 @@
 // message is sent (the desktop's materializeDraft does the same).
 
 import SwiftUI
+import Perception
 
 // MARK: - Trigger detection
 
@@ -219,7 +220,8 @@ private struct PickerPanel<Content: View>: View {
     let maxHeight: CGFloat
     @ViewBuilder let content: Content
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         content
             // Scrolling the list keeps the keyboard up: putting it away
             // closes the panel.
@@ -233,12 +235,16 @@ private struct PickerPanel<Content: View>: View {
             .floatingChrome(RoundedRectangle(cornerRadius: 18, style: .continuous), interactive: false)
             .padding(.horizontal, Theme.Spacing.gutter)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 private struct PickerSectionHeader: View {
     let title: String
     var detail: String? = nil
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HStack(spacing: 6) {
             Text(title.uppercased())
                 .font(.caption2.weight(.semibold))
@@ -257,6 +263,9 @@ private struct PickerSectionHeader: View {
         .padding(.top, 10)
         .padding(.bottom, 4)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 private struct PickerRow: View {
@@ -266,7 +275,8 @@ private struct PickerRow: View {
     var selected = false
     let action: () -> Void
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Button(action: action) {
             HStack(spacing: 10) {
                 Image(systemName: symbol)
@@ -290,17 +300,24 @@ private struct PickerRow: View {
         }
         .buttonStyle(.pressableRow)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 private struct PickerEmpty: View {
     let text: String
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Text(text)
             .font(.caption)
             .foregroundStyle(Theme.Text.secondary)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 18)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 // MARK: - Slash menu
@@ -355,7 +372,8 @@ struct SlashMenu: View {
     private var loading: Bool { skills == nil || prompts == nil || plugins == nil }
     private var isEmpty: Bool { !showCompact && !showNew && matchedSkills.isEmpty && matchedPrompts.isEmpty && matchedPlugins.isEmpty }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         PickerPanel(maxHeight: 300) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
@@ -400,6 +418,9 @@ struct SlashMenu: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 // MARK: - Reference picker
@@ -425,7 +446,8 @@ struct ReferencePanel: View {
         return query.isEmpty ? kinds.filter(\.available) : matchingKinds
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         PickerPanel(maxHeight: 320) {
             VStack(spacing: 0) {
                 if let activeKind {
@@ -502,6 +524,9 @@ struct ReferencePanel: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 // MARK: - Compaction status
@@ -526,7 +551,8 @@ struct CompactionStrip: View {
         }
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HStack(spacing: 8) {
             if case .running = state {
                 ProgressView().controlSize(.small)
@@ -543,6 +569,9 @@ struct CompactionStrip: View {
         .padding(.horizontal, Theme.Spacing.gutter)
         .padding(.top, 6)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 struct PluginStrip: View {
@@ -557,7 +586,8 @@ struct PluginStrip: View {
         }
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HStack(spacing: 8) {
             if case .running = state {
                 ProgressView().controlSize(.small)
@@ -574,6 +604,9 @@ struct PluginStrip: View {
         .padding(.horizontal, Theme.Spacing.gutter)
         .padding(.top, 6)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 struct DedupeStrip: View {
@@ -599,7 +632,8 @@ struct DedupeStrip: View {
         }
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HStack(spacing: 8) {
             if case .running = state {
                 ProgressView().controlSize(.small)
@@ -616,4 +650,7 @@ struct DedupeStrip: View {
         .padding(.horizontal, Theme.Spacing.gutter)
         .padding(.top, 6)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

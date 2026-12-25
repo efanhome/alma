@@ -6,6 +6,7 @@
 import SwiftUI
 import UIKit
 import WebKit
+import Perception
 
 extension Part {
     /// A finished widgetRenderer call with markup to show.
@@ -46,7 +47,8 @@ struct WidgetView: View {
 
     private var key: String { WidgetDocumentCache.key(html, dark: scheme == .dark) }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Group {
             if unsupported {
                 if let part { ToolGroupRow(parts: [part]) }
@@ -63,6 +65,8 @@ struct WidgetView: View {
         }
         .task(id: key) { await load() }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private var placeholder: some View {
         RoundedRectangle(cornerRadius: 14, style: .continuous)

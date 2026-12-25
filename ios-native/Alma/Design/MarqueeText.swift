@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import Perception
 
 /// One line of text that, when it doesn't fit, runs from right to left
 /// round and round, a pause at the start of each lap (Discord: Alex).
@@ -40,7 +41,8 @@ struct MarqueeText: View {
         Self.font(style, weight: legibility == .bold ? .bold : weight, size: typeSize)
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let font = uiFont
         // Sized as the plain line: as wide as the text, or the room there is.
         Text(text)
@@ -63,6 +65,8 @@ struct MarqueeText: View {
             .accessibilityElement()
             .accessibilityLabel(text)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     static func font(_ style: Font.TextStyle, weight: UIFont.Weight, size: DynamicTypeSize) -> UIFont {
         let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(size))
@@ -100,7 +104,7 @@ private struct MarqueeRun: UIViewRepresentable {
     func makeUIView(context: Context) -> RunView { RunView() }
 
     func updateUIView(_ view: RunView, context: Context) {
-        view.set(text: text, font: font, color: UIColor(Color(color.resolve(in: context.environment))))
+        view.set(text: text, font: font, color: UIColor(color))
     }
 
     /// Exactly the still line's box, which it stands in for.

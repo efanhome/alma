@@ -1,5 +1,6 @@
 #if DEBUG
 import SwiftUI
+import Perception
 
 /// The agents list's folding sections, no pairing (ALMA_DEV_SCREEN=folds):
 /// four sections that fold and unfold on their own every 1.6s, for a
@@ -10,7 +11,8 @@ struct DevFoldSurface: View {
     private let titles = ["Pinned", "Needs You", "Working", "Settled"]
     private let counts = [4, 28, 2, 11]
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         List {
             ForEach(0..<4, id: \.self) { i in
                 Section {
@@ -39,6 +41,8 @@ struct DevFoldSurface: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func rows(_ i: Int) -> some View {
         ForEach(0..<counts[i], id: \.self) { r in

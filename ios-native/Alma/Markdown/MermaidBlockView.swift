@@ -6,6 +6,7 @@
 import SwiftUI
 import UIKit
 import WebKit
+import Perception
 
 extension CodeBlockView {
     /// The fence's language, as CodeBlockView reads it.
@@ -68,7 +69,9 @@ struct MermaidBlockView: View {
             .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.code, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: Theme.Radius.code, style: .continuous).strokeBorder(Theme.Surface.separator.opacity(0.5)))
             .fullScreenCover(isPresented: $full) {
-                MermaidFullView(code: code, dark: scheme == .dark)
+                WithPerceptionTracking {
+                    MermaidFullView(code: code, dark: scheme == .dark)
+                }
             }
         }
     }
@@ -105,7 +108,7 @@ struct MermaidBlockView: View {
             Image(systemName: icon)
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(tint ?? Color.secondary)
-                .contentTransition(.symbolEffect(.replace))
+                .compatSymbolReplaceTransition()
                 .animation(Motion.pop, value: icon)
                 .frame(width: 28, height: 24)
                 .contentShape(Rectangle())
@@ -149,7 +152,8 @@ private struct MermaidFullView: View {
     let dark: Bool
     @Environment(\.dismiss) private var dismiss
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         ZStack(alignment: .topTrailing) {
             Theme.Surface.code.ignoresSafeArea()
             MermaidWebView(code: code, dark: dark, full: true) { _ in }
@@ -164,6 +168,9 @@ private struct MermaidFullView: View {
             .accessibilityLabel("Close")
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 struct MermaidWebView: UIViewRepresentable {

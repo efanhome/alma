@@ -9,9 +9,9 @@
 // agent's tabs are left out: they are not where the user went.
 
 import Foundation
-import Observation
+import Perception
 
-@MainActor @Observable
+@MainActor @Perceptible
 final class BrowserHistory {
     static let shared = BrowserHistory()
 

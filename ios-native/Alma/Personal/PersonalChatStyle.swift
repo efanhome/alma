@@ -5,6 +5,7 @@
 // she's at it, then each message whole.
 
 import SwiftUI
+import Perception
 
 extension EnvironmentValues {
     /// Set by the personal home: the conversation draws in the messenger look.
@@ -39,7 +40,8 @@ struct PersonalStamp: View {
         return date.formatted(.dateTime.month(.abbreviated).day()) + " " + time
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Text(Self.label(date))
             .font(.caption.weight(.medium))
             .foregroundStyle(Theme.Personal.mutedOnPage)
@@ -47,6 +49,9 @@ struct PersonalStamp: View {
             .padding(.top, 4)
             .accessibilityAddTraits(.isHeader)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// Alma's bubble: the regular glass, flat on the page. `fill` stretches it
@@ -59,7 +64,8 @@ struct PersonalBubble: ViewModifier {
     /// gutter: the jump-to-bottom button floats there.)
     var accessory: AnyView?
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         content
             .foregroundStyle(Theme.Personal.ink)
             .padding(.bottom, accessory == nil ? 0 : 18)
@@ -75,6 +81,10 @@ struct PersonalBubble: ViewModifier {
             .padding(.trailing, 40)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
 }
 
 /// What she mutters while a turn is under way, in a small glass bubble at
@@ -87,7 +97,8 @@ struct PersonalMurmurBubble: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var murmur: String?
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         ZStack(alignment: .bottomLeading) {
             if let murmur {
                 Text(murmur)
@@ -107,6 +118,8 @@ struct PersonalMurmurBubble: View {
         .allowsHitTesting(false)
         .task(id: active && !reduceMotion) { await mutter() }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func mutter() async {
         murmur = nil
@@ -195,10 +208,14 @@ struct ReplyTime: View {
         Calendar.current.isDateInToday(date) ? date.formatted(date: .omitted, time: .shortened) : PersonalStamp.label(date, now: now)
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Text(Self.label(date))
             .font(.caption2.monospacedDigit())
             .foregroundStyle(Theme.Text.tertiary)
             .accessibilityLabel(date.formatted(date: .abbreviated, time: .shortened))
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

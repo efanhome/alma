@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import Perception
 import XCTest
 @testable import Alma
 
@@ -8,7 +9,7 @@ import XCTest
 /// to the room it has ("手机在这种状态下，消息列表还是会消失").
 @MainActor
 final class AgentChatListTests: XCTestCase {
-    @MainActor @Observable
+    @MainActor @Perceptible
     final class Stage {
         var content = AgentListContent()
         /// The composer's band and the keyboard, as the page measures them.
@@ -16,22 +17,23 @@ final class AgentChatListTests: XCTestCase {
         var width: CGFloat = 390
         var height: CGFloat = 800
         var sendSeq = 0
-        @ObservationIgnored let handle = AgentListHandle()
-        @ObservationIgnored var follows: [Bool] = []
-        @ObservationIgnored var atBottoms: [Bool] = []
-        @ObservationIgnored var rail: [String: CGFloat] = [:]
-        @ObservationIgnored let app = AppModel()
-        @ObservationIgnored let flight = SendFlight()
-        @ObservationIgnored let arrivals = HerdrArrivals()
-        @ObservationIgnored let grip = TurnRailGrip()
-        @ObservationIgnored let water = TouchRipples()
+        @PerceptionIgnored let handle = AgentListHandle()
+        @PerceptionIgnored var follows: [Bool] = []
+        @PerceptionIgnored var atBottoms: [Bool] = []
+        @PerceptionIgnored var rail: [String: CGFloat] = [:]
+        @PerceptionIgnored let app = AppModel()
+        @PerceptionIgnored let flight = SendFlight()
+        @PerceptionIgnored let arrivals = HerdrArrivals()
+        @PerceptionIgnored let grip = TurnRailGrip()
+        @PerceptionIgnored let water = TouchRipples()
     }
 
     private struct Page: View {
         let stage: Stage
         @Environment(\.openURL) private var openURL
 
-        var body: some View {
+        @ViewBuilder
+        var _observedBody: some View {
             AgentChatList(
                 handle: stage.handle,
                 content: stage.content,
@@ -55,13 +57,16 @@ final class AgentChatListTests: XCTestCase {
                 onDragBegan: {},
                 onViewportChanged: { _ in },
                 onRailReport: { stage.rail[$0] = $1 })
-                .onChange(of: stage.bottom, initial: true) {
+                .onChangeCompat(of: stage.bottom, initial: true) {
                     stage.handle.safeArea = EdgeInsets(top: 60, leading: 0, bottom: stage.bottom, trailing: 0)
                 }
                 .frame(width: stage.width, height: stage.height)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 .ignoresSafeArea()
         }
+
+        var body: some View { WithPerceptionTracking { _observedBody } }
+
     }
 
     private static func item(_ i: Int, _ prefix: String = "m") -> HerdrChatItem {
@@ -397,10 +402,14 @@ final class AgentChatListTests: XCTestCase {
             @KeptFold("tool") var open = false
             let opens: Bool
             let read: (Bool) -> Void
-            var body: some View {
+            @ViewBuilder
+            var _observedBody: some View {
                 let _ = read(open)
                 Color.clear.onAppear { if opens { open = true } }
             }
+
+            var body: some View { WithPerceptionTracking { _observedBody } }
+
         }
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
         let folds = RowFolds()

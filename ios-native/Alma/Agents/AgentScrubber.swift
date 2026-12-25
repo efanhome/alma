@@ -3,6 +3,7 @@
 // time, left picks a project; letting go lands the list there.
 
 import SwiftUI
+import Perception
 
 struct AgentScrubber: View {
     let grid: AgentScrubGrid
@@ -29,19 +30,21 @@ struct AgentScrubber: View {
     private var head: CGFloat { grid.columns.count > 1 ? Self.headerHeight : 0 }
 
     var body: some View {
-        GeometryReader { box in
-            let layout = layout(in: box.size)
-            ZStack(alignment: .topLeading) {
-                if active {
-                    panel(layout)
-                        .transition(.opacity.combined(with: .scale(scale: 0.95, anchor: .trailing)))
-                    if let cell { bubble(cell, layout) }
+        GeometryReader {box in
+            WithPerceptionTracking {
+                let layout = layout(in: box.size)
+                ZStack(alignment: .topLeading) {
+                    if active {
+                        panel(layout)
+                            .transition(.opacity.combined(with: .scale(scale: 0.95, anchor: .trailing)))
+                        if let cell { bubble(cell, layout) }
+                    }
+                    handle(layout, box.size)
                 }
-                handle(layout, box.size)
+                .animation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.2), value: active)
             }
-            .animation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.2), value: active)
         }
-        .sensoryFeedback(.selection, trigger: cell)
+        .compatSensorySelection(trigger: cell)
         #if DEBUG
         // ALMA_DEV_HERDR_SCRUB=<row>,<column>: the panel open on that cell.
         .onAppear {

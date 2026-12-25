@@ -1,3 +1,4 @@
+import Perception
 import SwiftUI
 
 /// The words of a send fly from the composer to where their bubble lands,
@@ -14,7 +15,7 @@ import SwiftUI
 /// A flight that never finds its bubble (an edit, a send that didn't add
 /// a row, a chat closed mid-way) lands on its own: the words never hang.
 @MainActor
-@Observable
+@Perceptible
 final class SendFlight {
     struct Launch: Equatable {
         let id: Int
@@ -28,7 +29,7 @@ final class SendFlight {
     private(set) var key: String?
     /// Where that row's bubble is now, in global coordinates.
     private(set) var target: CGRect?
-    @ObservationIgnored private var seq = 0
+    @PerceptionIgnored private var seq = 0
 
     nonisolated init() {}
 
@@ -107,7 +108,8 @@ private struct SendFlightTarget: ViewModifier {
     let key: String
     @Environment(SendFlight.self) private var flight: SendFlight?
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         let hidden = flight?.hides(key) == true
         content
             // Never a branch: the row's text stays the same view.
@@ -117,6 +119,10 @@ private struct SendFlightTarget: ViewModifier {
             }
             .onDisappear { flight?.vanished(key) }
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
 }
 
 /// Draws the flight over the chat. Put it over the view that holds both
@@ -133,7 +139,8 @@ struct SendFlightLayer<Words: View>: View {
         self.words = words
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         ZStack(alignment: .topLeading) {
             Color.clear
             if let launch = flight.launch {
@@ -149,6 +156,9 @@ struct SendFlightLayer<Words: View>: View {
         .onGeometryChange(for: CGPoint.self) { $0.frame(in: .global).origin } action: { origin = $0 }
         .onDisappear { flight.land() }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 private struct SendFlightWords<Words: View>: View {
@@ -165,13 +175,15 @@ private struct SendFlightWords<Words: View>: View {
         // the busy frames right after a send (the row laying out, the
         // keyboard going down), so the words sat in the emptied field. The
         // clock moves them from the first frame they are drawn.
-        TimelineView(.animation) { context in
-            let now = context.date.timeIntervalSinceReferenceDate
-            let (p, j) = clock.tick(now, found: target != nil)
-            SendFlightFrame(progress: p, joined: j, from: from, target: target, bubble: bubble, words: words)
-                .onChange(of: p >= 1 && j >= 1) { _, done in
-                    if done { landed() }
-                }
+        TimelineView(.animation) {context in
+            WithPerceptionTracking {
+                let now = context.date.timeIntervalSinceReferenceDate
+                let (p, j) = clock.tick(now, found: target != nil)
+                SendFlightFrame(progress: p, joined: j, from: from, target: target, bubble: bubble, words: words)
+                    .onChangeCompat(of: p >= 1 && j >= 1) { _, done in
+                        if done { landed() }
+                    }
+            }
         }
     }
 }
@@ -224,7 +236,8 @@ private struct SendFlightFrame<Words: View>: View {
     let bubble: SendFlightBubble
     let words: Words
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let p = min(max(progress, 0), 1)
         let inset = bubble.inset
         // The words' box at the end: the bubble less its padding, or until
@@ -259,6 +272,8 @@ private struct SendFlightFrame<Words: View>: View {
             .background(bubble.fill.opacity(shown), in: RoundedRectangle(cornerRadius: bubble.radius, style: .continuous))
             .offset(x: x - inset.width * grow, y: y - inset.height * grow)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     static func smoothstep(_ a: CGFloat, _ b: CGFloat, _ x: CGFloat) -> CGFloat {
         let t = min(max((x - a) / (b - a), 0), 1)

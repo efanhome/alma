@@ -4,6 +4,7 @@
 // another bot's. The default bot (alma) gets the same sections.
 
 import SwiftUI
+import Perception
 
 // MARK: - Routines
 
@@ -13,7 +14,8 @@ struct BotRoutinesSection: View {
     let channels: [BotChannelBinding]
     let model: BotPageModel
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Section {
             if let on = model.proactive {
                 textFirst(on)
@@ -43,6 +45,8 @@ struct BotRoutinesSection: View {
         }
         .id("routines")
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     /// "Text you first", as on the personal agent's page: the Mac keeps a
     /// "Check in" routine for it, listed below with the others.
@@ -108,24 +112,31 @@ struct BotRoutinePresentations: ViewModifier {
     @AppEnvironment private var app
     let bot: BotProfile
     let channels: [BotChannelBinding]
-    @Bindable var model: BotPageModel
+    @CompatBindable var model: BotPageModel
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         content
-            .sheet(item: $model.editing) { r in
-                BotRoutineEditorSheet(bot: bot, channels: channels, model: model, routine: r)
+            .sheet(item: $model.editing) {r in
+                WithPerceptionTracking {
+                    BotRoutineEditorSheet(bot: bot, channels: channels, model: model, routine: r)
+                }
             }
             .sheet(isPresented: $model.creating) {
-                BotRoutineEditorSheet(bot: bot, channels: channels, model: model, routine: nil)
+                WithPerceptionTracking {
+                    BotRoutineEditorSheet(bot: bot, channels: channels, model: model, routine: nil)
+                }
             }
             .confirmationDialog(
                 String(format: String(localized: "Delete “%@”?"), model.pendingDelete?.name ?? ""),
                 isPresented: Binding(get: { model.pendingDelete != nil }, set: { if !$0 { model.pendingDelete = nil } }),
                 titleVisibility: .visible,
                 presenting: model.pendingDelete
-            ) { r in
-                Button("Delete", role: .destructive) {
-                    Task { await model.delete(r, api: app.api) }
+            ) {r in
+                WithPerceptionTracking {
+                    Button("Delete", role: .destructive) {
+                        Task { await model.delete(r, api: app.api) }
+                    }
                 }
             }
             #if DEBUG
@@ -143,6 +154,10 @@ struct BotRoutinePresentations: ViewModifier {
             }
             #endif
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
 }
 
 // MARK: - Routine form
@@ -285,11 +300,13 @@ struct BotRoutineEditorSheet: View {
                 isPresented: $confirmDelete,
                 titleVisibility: .visible
             ) {
-                Button("Delete", role: .destructive) {
-                    guard let routine else { return }
-                    Task {
-                        await model.delete(routine, api: app.api)
-                        dismiss()
+                WithPerceptionTracking {
+                    Button("Delete", role: .destructive) {
+                        guard let routine else { return }
+                        Task {
+                            await model.delete(routine, api: app.api)
+                            dismiss()
+                        }
                     }
                 }
             }
@@ -347,7 +364,8 @@ struct BotMemorySection: View {
     let model: BotPageModel
     @State private var query = ""
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Section {
             searchRow
             if model.searched != nil, !query.trimmingCharacters(in: .whitespaces).isEmpty {
@@ -397,6 +415,8 @@ struct BotMemorySection: View {
         .id("memory")
     }
 
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
     private var searchRow: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass").foregroundStyle(Theme.Text.secondary)
@@ -437,7 +457,8 @@ struct BotMemoryEditorView: View {
 
     private var saved: String { model.memory?.memory ?? "" }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Form {
             if let error {
                 Text(error).font(.footnote).foregroundStyle(Theme.Text.destructive)
@@ -463,6 +484,8 @@ struct BotMemoryEditorView: View {
         }
     }
 
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
     private func save() {
         busy = true
         error = nil
@@ -484,7 +507,8 @@ struct BotNotesView: View {
     let bot: BotProfile
     let model: BotPageModel
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         List(model.memory?.notes ?? []) { note in
             NavigationLink {
                 BotNoteView(note: note, model: model)
@@ -495,6 +519,9 @@ struct BotNotesView: View {
         .navigationTitle("Daily Notes")
         .navigationBarTitleDisplayMode(.inline)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// One day's note, read-only: the bot writes these itself.
@@ -505,7 +532,8 @@ struct BotNoteView: View {
     @State private var content: String?
     @State private var error: String?
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         ScrollView {
             Group {
                 if let content {
@@ -530,16 +558,23 @@ struct BotNoteView: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 struct BotPeopleView: View {
     let model: BotPageModel
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         List(model.memory?.people ?? []) { p in
             Text(p.name)
         }
         .navigationTitle("People")
         .navigationBarTitleDisplayMode(.inline)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

@@ -1,4 +1,5 @@
 import SwiftUI
+import Perception
 
 /// A page's title in the middle of the bar, drawn as Amp draws it on a
 /// phone: a glass capsule floating over the conversation, the name on top
@@ -41,7 +42,8 @@ struct TitleCapsule<Meta: View>: View {
         }
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         glass
             // A clip that hugs the capsule's own frame (the item's host, sized
             // by the capsule) moves with it: shrinking the frame only shrank
@@ -65,6 +67,8 @@ struct TitleCapsule<Meta: View>: View {
                 withTransaction(t) { room = new }
             })
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     /// The content on its glass, still glass either way; a title that acts
     /// is a button over it.
@@ -222,12 +226,20 @@ private struct BarSlotRoom: UIViewRepresentable {
 
         override init(frame: CGRect) {
             super.init(frame: frame)
-            registerForTraitChanges([UITraitVerticalSizeClass.self, UITraitHorizontalSizeClass.self, UITraitPreferredContentSizeCategory.self]) { (probe: Probe, _: UITraitCollection) in
+            if #available(iOS 17.0, *) {
+                registerForTraitChanges([UITraitVerticalSizeClass.self, UITraitHorizontalSizeClass.self, UITraitPreferredContentSizeCategory.self]) { (probe: Probe, _: UITraitCollection) in
                 probe.measure()
+            }
             }
         }
 
         required init?(coder: NSCoder) { fatalError() }
+override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+    super.traitCollectionDidChange(previousTraitCollection)
+    if #unavailable(iOS 17.0) {
+        measure()
+    }
+}
 
         override func didMoveToWindow() { super.didMoveToWindow(); measure() }
         override func didMoveToSuperview() { super.didMoveToSuperview(); measure() }
@@ -495,7 +507,7 @@ private struct BarSlotRoom: UIViewRepresentable {
             let titleRect = titleView.convert(titleView.bounds, to: bar)
             func sameRow(_ items: [UIBarButtonItem]) -> [CGRect] {
                 items.filter { !$0.isHidden }
-                    .compactMap { $0.frame(in: bar) }
+                    .compactMap { compatBarButtonFrame($0, in: bar) }
                     .filter {
                         !$0.isNull && !$0.isEmpty && $0.origin != .zero
                             && $0.minY < titleRect.maxY && $0.maxY > titleRect.minY
@@ -605,7 +617,8 @@ struct TitleToken<Icon: View>: View {
         self.icon = icon()
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         TokenLayout {
             icon.imageScale(.small)
             if let text, !text.isEmpty {
@@ -613,6 +626,9 @@ struct TitleToken<Icon: View>: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// A token's mark and word side by side. Too narrow for a few letters, the
@@ -688,7 +704,8 @@ struct ModelMark: View {
     let modelID: String?
     @ScaledMetric(relativeTo: .caption2) private var size: CGFloat = 10
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         if let id = modelID?.lowercased(), id.contains("claude") || id.contains("anthropic") {
             Image("AgentClaude")
                 .resizable()
@@ -698,4 +715,7 @@ struct ModelMark: View {
             Image(systemName: "sparkle")
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

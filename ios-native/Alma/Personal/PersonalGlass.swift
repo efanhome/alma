@@ -3,6 +3,7 @@
 // the composer all wear it; the reader's own bubble is a pill.
 
 import SwiftUI
+import Perception
 
 enum GlassWeight {
     /// Cards, controls, the composer.
@@ -16,7 +17,8 @@ private struct PersonalGlass<S: InsettableShape>: ViewModifier {
     let weight: GlassWeight
     var shadow = true
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         content.background {
             // Magpie's card: solid, a hairline for its edge, no shadow. The
             // reader's own bubble is a pill, with no edge.
@@ -28,6 +30,10 @@ private struct PersonalGlass<S: InsettableShape>: ViewModifier {
             }
         }
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
 }
 
 /// Whether the composer's bar can be pieces of glass that flow together.
@@ -89,7 +95,8 @@ struct GlassCircleButton: View {
     var badge = false
     let action: () -> Void
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Button {
             Haptics.selection()
             action()
@@ -107,6 +114,9 @@ struct GlassCircleButton: View {
         .buttonStyle(.pressable)
         .accessibilityLabel(label)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// A small coloured disc with a white glyph: what a panel or card is about.
@@ -115,7 +125,8 @@ struct PersonalDot: View {
     let tint: Color
     var size: CGFloat = 22
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Image(systemName: symbol)
             .font(.system(size: size * 0.5, weight: .semibold))
             .foregroundStyle(.white)
@@ -123,6 +134,9 @@ struct PersonalDot: View {
             .background(tint, in: Circle())
             .accessibilityHidden(true)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// The larger rounded tile a routine wears.
@@ -130,7 +144,8 @@ struct PersonalTile: View {
     let symbol: String
     let tint: Color
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Image(systemName: symbol)
             .font(.system(size: 17, weight: .semibold))
             .foregroundStyle(.white)
@@ -138,6 +153,9 @@ struct PersonalTile: View {
             .background(tint, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
             .accessibilityHidden(true)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// A sentence in two tones: the fact in ink, the rest quieter. The page's
@@ -155,7 +173,8 @@ struct TwoTone: View {
         return (0x3000...0x303F).contains(last.value) || (0xFF00...0xFFEF).contains(last.value) ? "" : " "
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         (Text(lead).foregroundColor(Theme.Personal.ink)
             + Text(rest.isEmpty ? "" : separator + rest).foregroundColor(restColor).fontWeight(restWeight))
             .font(.system(size: size, weight: .semibold))
@@ -164,4 +183,7 @@ struct TwoTone: View {
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

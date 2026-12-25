@@ -3,6 +3,7 @@
 // Reached from the last row of the chat list.
 
 import SwiftUI
+import Perception
 
 /// One entry of GET /api/trash/threads.
 struct DeletedThread: Identifiable, Equatable {
@@ -76,16 +77,24 @@ struct RecentlyDeletedView: View {
         // Again whenever a chat is deleted, here or on the Mac.
         .task(id: app.deletedTick) { await reload() }
         .refreshable { await reload() }
-        .alert("Delete Now?", isPresented: Binding(get: { purging != nil }, set: { if !$0 { purging = nil } }), presenting: purging) { t in
-            Button("Delete", role: .destructive) { purge(t) }
-            Button("Cancel", role: .cancel) {}
-        } message: { _ in
-            Text("This chat will be deleted for good. This can't be undone.")
+        .alert("Delete Now?", isPresented: Binding(get: { purging != nil }, set: { if !$0 { purging = nil } }), presenting: purging) {t in
+            WithPerceptionTracking {
+                Button("Delete", role: .destructive) { purge(t) }
+                Button("Cancel", role: .cancel) {}
+            }
+        }message: {_ in
+            WithPerceptionTracking {
+                Text("This chat will be deleted for good. This can't be undone.")
+            }
         }
         .alert(failure?.title ?? "", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(failure?.message ?? "")
+            WithPerceptionTracking {
+                Button("OK", role: .cancel) {}
+            }
+        }message: {
+            WithPerceptionTracking {
+                Text(failure?.message ?? "")
+            }
         }
     }
 
@@ -95,12 +104,12 @@ struct RecentlyDeletedView: View {
         case .loading:
             ProgressView()
         case .loaded(let list) where list.isEmpty:
-            ContentUnavailableView("No Recently Deleted Chats", systemImage: "trash")
+            CompatContentUnavailableView("No Recently Deleted Chats", systemImage: "trash")
         case .unsupported:
-            ContentUnavailableView("No Recently Deleted Chats", systemImage: "trash",
+            CompatContentUnavailableView("No Recently Deleted Chats", systemImage: "trash",
                                    description: Text("Update Alma on the computer to keep deleted chats for 30 days."))
         case .failed(let message):
-            ContentUnavailableView("Couldn't Load Recently Deleted", systemImage: "exclamationmark.triangle",
+            CompatContentUnavailableView("Couldn't Load Recently Deleted", systemImage: "exclamationmark.triangle",
                                    description: Text(message))
         default:
             EmptyView()
@@ -135,9 +144,11 @@ struct RecentlyDeletedView: View {
         // go. The sheet's red button is its own confirmation.
         .confirmationDialog(t.displayTitle, isPresented: Binding(get: { picked?.id == t.id }, set: { if !$0 { picked = nil } }),
                             titleVisibility: .visible) {
-            Button("Restore") { restore(t) }
-            Button("Delete Now", role: .destructive) { purge(t) }
-            Button("Cancel", role: .cancel) {}
+            WithPerceptionTracking {
+                Button("Restore") { restore(t) }
+                Button("Delete Now", role: .destructive) { purge(t) }
+                Button("Cancel", role: .cancel) {}
+            }
         }
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
             Button("Restore", systemImage: "arrow.uturn.backward") { restore(t) }

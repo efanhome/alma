@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import XCTest
+import Perception
 @testable import Alma
 
 /// The thinking orb is drawn once, off the main thread, and played by the
@@ -48,7 +49,8 @@ final class OrbLoopTests: XCTestCase {
         let frame: Int
         let size: CGFloat
         @Environment(\.colorScheme) private var scheme
-        var body: some View {
+        @ViewBuilder
+        var _observedBody: some View {
             Canvas { gc, box in
                 gc.scaleBy(x: box.width / OrbSolving.canvas, y: box.width / OrbSolving.canvas)
                 for dot in OrbSolving.frame(at: Double(frame) / Double(OrbLoop.count) * OrbSolving.loop) {
@@ -59,6 +61,9 @@ final class OrbLoopTests: XCTestCase {
             .frame(width: size, height: size)
             .opacity(0.8)
         }
+
+        var body: some View { WithPerceptionTracking { _observedBody } }
+
     }
 
     func testItLooksAsItWasDrawn() async throws {

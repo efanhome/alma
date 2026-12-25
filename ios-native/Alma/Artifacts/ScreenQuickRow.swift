@@ -1,4 +1,5 @@
 import SwiftUI
+import Perception
 
 // The full-screen page's keys: one row of glass over the picture, right on
 // the keyboard, as Yosei's (recordings and photo, 2026-12-07 05:11–05:17):
@@ -165,8 +166,8 @@ struct ScreenQuickRow<Field: View>: View {
     /// The apps opened into a row of their own, to switch to one.
     @State private var appsOpen = false
 
-
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(alignment: .leading, spacing: 8) {
             if moreShown {
                 ScreenMoreKeys(live: live)
@@ -207,6 +208,8 @@ struct ScreenQuickRow<Field: View>: View {
         }
     }
 
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
     private var row: some View {
         HStack(spacing: ScreenQuick.gap) {
             key(ScreenQuickKey(key: "Escape", text: "esc", label: String(localized: "Escape")))
@@ -239,8 +242,8 @@ struct ScreenQuickRow<Field: View>: View {
                 .frame(height: ScreenQuick.height)
                 .background { HorizontalScrollLock() }
             }
-            .scrollBounceBehavior(.basedOnSize, axes: .vertical)
-            .scrollClipDisabled()
+            .compatScrollBounceBehavior(axes: .vertical)
+            .compatScrollClipDisabled()
             .mask {
                 // The row fades into the keys beside it, not cut off square.
                 LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.03),
@@ -332,7 +335,7 @@ struct ScreenQuickRow<Field: View>: View {
             moreShown.toggle()
         } label: {
             Image(systemName: moreShown ? "chevron.down" : "ellipsis")
-                .contentTransition(.symbolEffect(.replace))
+                .compatSymbolReplaceTransition()
         }
         .buttonStyle(ScreenQuickStyle())
         .accessibilityLabel(moreShown ? "Fewer Keys" : "More Keys")
@@ -360,7 +363,7 @@ struct ScreenQuickRow<Field: View>: View {
             live.toggleKeyboard()
         } label: {
             Image(systemName: keyboardUp ? "keyboard.chevron.compact.down" : "keyboard")
-                .contentTransition(.symbolEffect(.replace))
+                .compatSymbolReplaceTransition()
         }
         .buttonStyle(ScreenQuickStyle())
         .background { field() }
@@ -438,7 +441,8 @@ struct ScreenAppIcon: View {
     let choice: ScreenWindowChoice
     let side: CGFloat
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Group {
             if let image = choice.icon {
                 Image(uiImage: image).resizable().interpolation(.high)
@@ -454,6 +458,9 @@ struct ScreenAppIcon: View {
         }
         .frame(width: side, height: side)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// A key's look in the row: its glyph on the piece's glass, a square of
@@ -483,7 +490,8 @@ struct ScreenQuickModifier: View {
     let live: ScreenLiveModel
     let modifier: ScreenModifier
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let hold = live.modifiers.hold(modifier)
         Button {
             Haptics.selection()
@@ -503,6 +511,9 @@ struct ScreenQuickModifier: View {
         .accessibilityLabel(modifier.name)
         .accessibilityValue(hold == .locked ? "Locked" : hold == .once ? "Held for the next key" : "Off")
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// The small screen at the row's end, with the keyboard over the picture:
@@ -511,7 +522,8 @@ struct ScreenQuickModifier: View {
 struct ScreenEndSwitch: View {
     let live: ScreenLiveModel
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let aspect = live.displaySize.width > 0 && live.displaySize.height > 0
             ? live.displaySize.width / live.displaySize.height : 16 / 10
         let h: CGFloat = 30
@@ -543,6 +555,9 @@ struct ScreenEndSwitch: View {
         .accessibilityLabel(live.keyboardShowsBottom ? "Show Top of Screen" : "Show Bottom of Screen")
         .accessibilityIdentifier("screen.keyboardEnd")
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 private let quickGlassBackdrop = Color(red: 0x14 / 255, green: 0x14 / 255, blue: 0x18 / 255)

@@ -1,4 +1,5 @@
 import SwiftUI
+import Perception
 
 // A sheet that is a page of its own: on a phone the usual sheet, on an
 // iPad the whole screen. A regular-width .sheet is a small form card in
@@ -41,14 +42,24 @@ private struct PageSheetItem<Item: Identifiable, Page: View>: ViewModifier {
                 set: { if wide == asWide { item = $0 } })
     }
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         content
-            .fullScreenCover(item: shown(true)) { page($0).environment(\.pageSheetFillsScreen, true) }
+            .fullScreenCover(item: shown(true)) { _pw0 in
+        WithPerceptionTracking {
+                page(_pw0).environment(\.pageSheetFillsScreen, true)
+            
+        }
+    }
             .sheet(item: shown(false), content: page)
-            .onChange(of: item == nil, initial: true) { _, gone in
+            .onChangeCompat(of: item == nil, initial: true) { _, gone in
                 heldWide = gone ? nil : (heldWide ?? (sizeClass == .regular))
             }
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
 }
 
 private struct PageSheetFlag<Page: View>: ViewModifier {
@@ -66,16 +77,23 @@ private struct PageSheetFlag<Page: View>: ViewModifier {
                 set: { if wide == asWide { isPresented = $0 } })
     }
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         content
             .fullScreenCover(isPresented: shown(true), onDismiss: { onDismiss?() }) {
-                page().environment(\.pageSheetFillsScreen, true)
+                WithPerceptionTracking {
+                    page().environment(\.pageSheetFillsScreen, true)
+                }
             }
             .sheet(isPresented: shown(false), onDismiss: { onDismiss?() }, content: page)
-            .onChange(of: isPresented, initial: true) { _, on in
+            .onChangeCompat(of: isPresented, initial: true) { _, on in
                 heldWide = on ? (heldWide ?? (sizeClass == .regular)) : nil
             }
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
 }
 
 extension EnvironmentValues {

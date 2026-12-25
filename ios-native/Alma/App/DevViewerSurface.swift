@@ -1,6 +1,7 @@
 #if DEBUG
 import SwiftUI
 import UIKit
+import Perception
 
 /// The full-screen picture viewer with no pairing (ALMA_DEV_SCREEN=viewer):
 /// a dozen Mac-sized screenshots to page through and zoom. The line at the
@@ -11,7 +12,8 @@ struct DevViewerSurface: View {
     @State private var cost = ""
     private static let count = 12
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         ZStack(alignment: .bottom) {
             Color.black.ignoresSafeArea()
             if let item {
@@ -45,6 +47,9 @@ struct DevViewerSurface: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 @MainActor private enum DevCost {

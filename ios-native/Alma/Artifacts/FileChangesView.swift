@@ -4,6 +4,7 @@
 
 import SwiftUI
 import UIKit
+import Perception
 
 struct FileChangesView: View {
     let ws: WorkspaceModel
@@ -11,7 +12,8 @@ struct FileChangesView: View {
 
     private var group: FileChangeGroup? { ws.groups.first { $0.filePath == filePath } }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         ScrollView {
             if let group {
                 VStack(alignment: .leading, spacing: 20) {
@@ -43,7 +45,7 @@ struct FileChangesView: View {
                 .padding(.horizontal, Theme.Spacing.gutter)
                 .padding(.vertical, 12)
             } else {
-                ContentUnavailableView("No changes", systemImage: "pencil.slash")
+                CompatContentUnavailableView("No changes", systemImage: "pencil.slash")
             }
         }
         .background(Theme.Surface.background.ignoresSafeArea())
@@ -60,6 +62,8 @@ struct FileChangesView: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func diff(for w: FileWrite) -> AsyncFileWriteDiffView {
         AsyncFileWriteDiffView(write: w, filePath: filePath)
@@ -78,7 +82,8 @@ private struct AsyncFileWriteDiffView: View {
         }
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let s = sides
         Group {
             if let computed, computed.id == write.id {
@@ -101,6 +106,9 @@ private struct AsyncFileWriteDiffView: View {
             computed = (id, rows)
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 struct DiffView: View {
@@ -165,10 +173,12 @@ struct DiffView: View {
         let key = colorKey
         ScrollView(.horizontal, showsIndicators: false) {
             LazyVStack(alignment: .leading, spacing: 0) {
-                ForEach(rows) { row in
-                    switch row {
-                    case .line(let l): line(l, gutter: gutter, key: key)
-                    case .gap(_, let count): gap(count, gutter: gutter)
+                WithPerceptionTracking {
+                    ForEach(rows) { row in
+                        switch row {
+                        case .line(let l): line(l, gutter: gutter, key: key)
+                        case .gap(_, let count): gap(count, gutter: gutter)
+                        }
                     }
                 }
             }

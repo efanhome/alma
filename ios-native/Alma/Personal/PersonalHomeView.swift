@@ -5,6 +5,7 @@
 // "About you" (what Alma remembers).
 
 import SwiftUI
+import Perception
 
 enum PersonalRoute {
     /// The full chat list, pushed from the search circle.
@@ -161,7 +162,7 @@ struct PersonalHomeView: View {
                     .transition(.opacity)
             }
         }
-        .onChange(of: tab) { old, now in
+        .onChangeCompat(of: tab) { old, now in
             if old == .chat && now != .chat {
                 hideKeyboard()
             }
@@ -190,12 +191,16 @@ struct PersonalHomeView: View {
         }
         .addMacSheet($addingMac)
         .sheet(isPresented: $showBots) {
-            BotsDirectorySheet()
+            WithPerceptionTracking {
+                BotsDirectorySheet()
+            }
         }
         .sheet(isPresented: $showRuns) {
-            PersonalRunsSheet(model: runs)
-                .presentationDetents([.medium, .large])
-                .presentationBackground(Theme.Personal.page)
+            WithPerceptionTracking {
+                PersonalRunsSheet(model: runs)
+                    .presentationDetents([.medium, .large])
+                    .compatPresentationBackground(Theme.Personal.page)
+            }
         }
         // A state change from the Mac (a run started, waits or ended) or coming
         // back online reloads the list behind the header's entry.
@@ -207,7 +212,7 @@ struct PersonalHomeView: View {
         // A shortcut or widget wants the personal conversation (to type, listen
         // or send): off Routines / Today and the runs sheet, onto the chat.
         .onAppear { takePersonalIntent(app.composerIntent) }
-        .onChange(of: app.composerIntent) { _, intent in takePersonalIntent(intent) }
+        .onChangeCompat(of: app.composerIntent) { _, intent in takePersonalIntent(intent) }
         .task(id: ResolveKey(loaded: app.threadsLoaded, online: app.status.isOnline, pairing: app.pairing?.id)) { await resolve() }
         // A draft's model takes its real id with the first send: that id
         // is the one to register as the main conversation.
@@ -223,7 +228,7 @@ struct PersonalHomeView: View {
             withAnimation(Motion.snappy) { tab = .chat }
             threadId = id
         }
-        .onChange(of: listedNow) { old, now in
+        .onChangeCompat(of: listedNow) { old, now in
             // Missing from a list is not proof it was deleted: a refresh
             // that started before it was created comes back without it.
             // resolve() asks the Mac about this one thread first.
@@ -583,7 +588,8 @@ private struct PersonalTabSwitch: View {
     /// About the system thumb's slide and settle (ThreadsView's layoutThumbTravel).
     private static let thumbTravel: Duration = .milliseconds(240)
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Picker("Page", selection: selection) {
             Text("Chat").tag(PersonalTab.chat)
             Text(LocalizedStringKey(PersonalTab.todayTitle)).tag(PersonalTab.today)
@@ -595,6 +601,8 @@ private struct PersonalTabSwitch: View {
         .personalGlass(Capsule())
         .accessibilityIdentifier("personal.tabSwitch")
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private var selection: Binding<PersonalTab> {
         Binding(get: { pick ?? tab }, set: { new in
@@ -620,9 +628,14 @@ private struct PersonalTabSwitch: View {
 private struct PersonalHeaderBar<H: View>: ViewModifier {
     let header: H
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         content.topBand { header }
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
 }
 
 extension View {
@@ -664,7 +677,8 @@ private struct PersonalRunsButton: View {
     @AppEnvironment private var app
     @Environment(\.colorScheme) private var colorScheme
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         // Runs and the herdr chats Alma follows, their status live.
         let tasks = runs.tasks(live: app.agents)
         let active = tasks.filter(\.isActive)
@@ -703,6 +717,9 @@ private struct PersonalRunsButton: View {
             .accessibilityValue(active.isEmpty ? Text("None") : Text("\(active.count) in progress"))
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// Groups secondary home-header actions into one glass circle matching the
@@ -718,7 +735,8 @@ private struct PersonalMoreButton: View {
     let onMemory: () -> Void
     @AppEnvironment private var app
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let pending = app.bots.pendingProposals.count
         let activeRuns = includeRuns ? runs.tasks(live: app.agents).filter(\.isActive) : []
         let dotColor: Color? = if pending > 0 {
@@ -783,17 +801,24 @@ private struct PersonalMoreButton: View {
         }
         .accessibilityLabel("More")
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 private struct SearchButton: View {
     let action: () -> Void
     @AppEnvironment private var app
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         // It opens every conversation, not just a search box: a magnifier
         // promised only search, and read as out of place over a chat.
         GlassCircleButton(symbol: "bubble.left.and.bubble.right", label: "Chats and search", badge: app.anyAgentBlocked, action: action)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 #if DEBUG

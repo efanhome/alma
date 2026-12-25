@@ -4,13 +4,15 @@
 import AVFoundation
 import SwiftUI
 import UIKit
+import Perception
 
 struct QRScannerView: View {
     let onCode: @MainActor (String) -> Void
     let onCancel: () -> Void
     @State private var denied = false
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         ZStack {
             Color.black.ignoresSafeArea()
             if denied {
@@ -51,14 +53,21 @@ struct QRScannerView: View {
         }
         .statusBarHidden()
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 private struct Reticle: View {
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         RoundedRectangle(cornerRadius: 24, style: .continuous)
             .strokeBorder(.white.opacity(0.9), lineWidth: 2)
             .frame(width: 240, height: 240)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 private struct CameraPreview: UIViewRepresentable {

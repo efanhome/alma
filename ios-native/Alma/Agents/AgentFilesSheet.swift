@@ -3,13 +3,14 @@
 // what is inside the pane's working directory.
 
 import SwiftUI
+import Perception
 
 @MainActor
-@Observable
+@Perceptible
 final class AgentFilesModel: FileSource, Identifiable {
     let paneID: String
     nonisolated var id: String { paneID }
-    @ObservationIgnored private let backend: any Backend
+    @PerceptionIgnored private let backend: any Backend
 
     private(set) var files: [FileNode] = []
     private(set) var filesLoaded = false

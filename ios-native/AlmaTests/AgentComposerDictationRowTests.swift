@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import XCTest
+import Perception
 @testable import Alma
 
 /// Long dictated words must leave the pill's cancel and done buttons on the
@@ -15,7 +16,8 @@ final class AgentComposerDictationRowTests: XCTestCase {
         let box: Box
         let words = String(repeating: "帮我把这个页面的标题改成深色模式下也能看清，然后再检查一遍 ", count: 6)
 
-        var body: some View {
+        @ViewBuilder
+        var _observedBody: some View {
             ComposerBarLayout(card: true) {
                 pill
                 Color.gray.frame(width: 32, height: 32)
@@ -24,6 +26,8 @@ final class AgentComposerDictationRowTests: XCTestCase {
             }
             .padding(.horizontal, 16)
         }
+
+        var body: some View { WithPerceptionTracking { _observedBody } }
 
         // The pill's shape: words that truncate, then its round buttons.
         private var pill: some View {

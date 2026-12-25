@@ -14,6 +14,7 @@
 // "\r" as one `input` message, for slow links (Discord: ylorn).
 
 import SwiftUI
+import Perception
 import UIKit
 import SwiftTerm
 
@@ -38,16 +39,17 @@ extension WorkspaceModel: TerminalSource {}
 struct TerminalTabView: View {
     let ws: any TerminalSource
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Group {
             if ws.workspaceMissing || ws.workspaceId == nil {
-                ContentUnavailableView("No project", systemImage: "folder.badge.questionmark",
+                CompatContentUnavailableView("No project", systemImage: "folder.badge.questionmark",
                                        description: Text("This chat isn't in a project, so there is nowhere to open a terminal."))
             } else if !ws.terminalsLoaded {
                 ProgressView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if ws.terminals.isEmpty {
-                ContentUnavailableView {
+                CompatContentUnavailableView {
                     Label("No terminals", systemImage: "terminal")
                 } description: {
                     Text("Open one here and it opens on your computer too, in this project.")
@@ -84,6 +86,9 @@ struct TerminalTabView: View {
         .background(Theme.Surface.background)
         .task(id: ws.workspaceId) { await ws.loadTerminals() }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 // MARK: - One session
@@ -99,7 +104,8 @@ enum TerminalInput {
 struct TerminalInputModeButton: View {
     @AppStorage(TerminalInput.lineModeKey) private var lineMode = false
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Button {
             Haptics.selection()
             lineMode.toggle()
@@ -109,13 +115,16 @@ struct TerminalInputModeButton: View {
                 .foregroundStyle(lineMode ? Theme.accent : Theme.Text.secondary)
                 .frame(width: 30, height: 30)
                 .background(Theme.Surface.composer, in: Circle())
-                .contentTransition(.symbolEffect(.replace))
+                .compatSymbolReplaceTransition()
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Line input")
         .accessibilityValue(lineMode ? "On" : "Off")
         .accessibilityHint("Type a whole line on the phone and send it at once")
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 struct TerminalSessionView: View {
@@ -124,7 +133,8 @@ struct TerminalSessionView: View {
     @AppStorage(TerminalInput.lineModeKey) private var lineMode = false
     @State private var state = TerminalSessionState()
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         ZStack(alignment: .bottom) {
             // Per key, the host keeps its bounds under the keyboard and
             // measures the overlap itself (TerminalHostView.keyboardOverlap):
@@ -148,7 +158,7 @@ struct TerminalSessionView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if lineMode { TerminalLineBar(state: state) }
         }
-        .onChange(of: lineMode) { _, on in
+        .onChangeCompat(of: lineMode) { _, on in
             // A switch made by hand: put the keyboard where the typing now goes.
             if on { state.wantsLineFocus = true } else { state.focusTerminal?() }
         }
@@ -156,9 +166,12 @@ struct TerminalSessionView: View {
         .task { await state.devType() }
         #endif
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
-@MainActor @Observable
+@MainActor @Perceptible
 final class TerminalSessionState {
     /// "Session ended" / "Reconnecting…" shown over the grid.
     var note: String?
@@ -172,12 +185,12 @@ final class TerminalSessionState {
     var ctrlArmed = false
     /// The session's input path (the same chained socket sends the keys
     /// use); false when there is no socket to take it.
-    @ObservationIgnored var send: ((String) -> Bool)?
+    @PerceptionIgnored var send: ((String) -> Bool)?
     /// Whether the Mac's program asked for application cursor keys.
-    @ObservationIgnored var applicationCursor: (() -> Bool)?
-    @ObservationIgnored var focusTerminal: (() -> Void)?
+    @PerceptionIgnored var applicationCursor: (() -> Bool)?
+    @PerceptionIgnored var focusTerminal: (() -> Void)?
     #if DEBUG
-    @ObservationIgnored var devKey: ((String) -> Void)?
+    @PerceptionIgnored var devKey: ((String) -> Void)?
     #endif
 
     /// The whole line and its Return, as one message. An empty line is
@@ -307,9 +320,10 @@ enum TerminalKey: CaseIterable {
 /// Line input's bar: the keys that cannot wait for a line, then the field
 /// and its send button. The Screen tab's keyboard bar, for a shell.
 private struct TerminalLineBar: View {
-    @Bindable var state: TerminalSessionState
+    @CompatBindable var state: TerminalSessionState
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(spacing: 0) {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
@@ -387,6 +401,9 @@ private struct TerminalLineBar: View {
         .background(Theme.Surface.background)
         .overlay(alignment: .top) { Divider().overlay(Theme.Surface.separator) }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// The line field: a UITextField so Return keeps the keyboard up, nothing

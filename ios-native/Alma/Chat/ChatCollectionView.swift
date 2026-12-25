@@ -9,6 +9,7 @@
 // intersecting the visible bounds.
 
 import SwiftUI
+import Perception
 import UIKit
 
 enum ChatListSection: Hashable, Sendable {
@@ -82,19 +83,19 @@ struct ChatRowPayload: Equatable {
 }
 
 @MainActor
-@Observable
+@Perceptible
 final class SendRippleBox {
     var value = SendRipple()
 }
 
 @MainActor
-@Observable
+@Perceptible
 final class CellPayloadBox {
     var payload: ChatRowPayload
     var touchRipples: TouchRipples?
     var env: ChatCellEnvironment
     /// Built ahead, a block at a time.
-    @ObservationIgnored let slices: RowSlices?
+    @PerceptionIgnored let slices: RowSlices?
 
     init(payload: ChatRowPayload, touchRipples: TouchRipples?, env: ChatCellEnvironment, slices: RowSlices? = nil) {
         self.slices = slices
@@ -107,16 +108,22 @@ final class CellPayloadBox {
 private struct SendRippleBoxModifier: ViewModifier {
     let box: SendRippleBox
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         content.environment(\.sendRipple, box.value)
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
 }
 
 private struct ChatMessageCellHost: View {
     let box: CellPayloadBox
     let rippleBox: SendRippleBox
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let payload = box.payload
         let env = box.env
         Group {
@@ -164,12 +171,15 @@ private struct ChatMessageCellHost: View {
         .environment(env.model.flight)
         .environment(env.lightbox)
         .background { ReplyFlash(on: payload.flashed, impactToken: payload.impactToken) }
-        .hoverEffectDisabled()
+        .compatHoverEffectDisabled()
         .modifier(CellTopAnchored())
         // Its view goes on to show another row (BuiltRow.giveView), which
         // starts afresh.
         .id(payload.sendKey)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// A cell's content always laid out at its own height, from the top.
@@ -182,9 +192,14 @@ private struct ChatMessageCellHost: View {
 /// content keeps its height and that frame's extra line hangs below the
 /// cell instead, where the next frame's taller cell takes it in.
 struct CellTopAnchored: ViewModifier {
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         TopAnchoredLayout { content }
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
 }
 
 struct TopAnchoredLayout: Layout {
@@ -1272,7 +1287,7 @@ final class ChatCollectionViewController: UIViewController, UICollectionViewDele
                 .environment(env.model)
                 .environment(env.model.workspace)
                 .environment(env.lightbox)
-                .hoverEffectDisabled()
+                .compatHoverEffectDisabled()
                 .modifier(CellTopAnchored())
                 .id(item)
         }
@@ -1351,7 +1366,7 @@ final class ChatCollectionViewController: UIViewController, UICollectionViewDele
             .environment(\.personalChat, env.personalChat)
             .environment(env.app)
             .environment(env.model)
-            .hoverEffectDisabled()
+            .compatHoverEffectDisabled()
         }
         .margins(.all, 0)
     }

@@ -1,4 +1,5 @@
 import SwiftUI
+import Perception
 
 /// A conversation Alma's was before (GET /api/personal/past), newest first.
 struct PersonalPastThread: Identifiable, Equatable, Sendable {
@@ -76,7 +77,8 @@ struct PersonalChatMenu: View {
     let threadId: String?
     let past: [PersonalPastThread]
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let online = app.status.isOnline
         Button {
             Task { await PersonalMain.startNew(app, current: threadId) }
@@ -127,4 +129,7 @@ struct PersonalChatMenu: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

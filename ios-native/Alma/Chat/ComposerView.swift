@@ -3,6 +3,7 @@
 // inlined as-is (text-like ones become text on the Mac side).
 
 import AVFoundation
+import Perception
 import GameController
 import ImageIO
 import PhotosUI
@@ -11,7 +12,7 @@ import UIKit
 import UniformTypeIdentifiers
 
 struct ComposerView: View {
-    @Bindable var model: ThreadModel
+    @CompatBindable var model: ThreadModel
     /// Space under the field: 8pt on the keyboard, none over the home
     /// indicator's safe area (the chat decides; see ChatView).
     var bottomGap: CGFloat = 8
@@ -563,7 +564,7 @@ struct ComposerView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIPasteboard.changedNotification)) { _ in
             clipHasText = UIPasteboard.general.hasStrings
         }
-        .onChange(of: editing) { _, now in
+        .onChangeCompat(of: editing) { _, now in
             if now { clipHasText = UIPasteboard.general.hasStrings }
         }
         .overlay(alignment: .top) { if pieces { ChristmasPile(model: model, radius: Self.pieceSize / 2) } }
@@ -643,7 +644,7 @@ struct ComposerView: View {
                                 Image(systemName: showsStop ? "stop.fill" : "arrow.up")
                                     .font(.system(size: 15, weight: .bold))
                                     .foregroundStyle(sendFg)
-                                    .contentTransition(.symbolEffect(.replace))
+                                    .compatSymbolReplaceTransition()
                             }
                         }
                         .frame(width: sendSize, height: sendSize)
@@ -757,23 +758,27 @@ struct ComposerView: View {
         }
         .animation(Motion.snappy, value: contentAnimKey)
         .alert("Microphone is off", isPresented: Binding(get: { dictation.accessDenied }, set: { if !$0 { dictation.dismissFailure() } })) {
-            Button("Open Settings") {
-                if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+            WithPerceptionTracking {
+                Button("Open Settings") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                }
+                Button("Cancel", role: .cancel) {}
             }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text(DictationEngine.current == .apple
-                 ? "Allow Alma to use the microphone and speech recognition in Settings to talk instead of typing."
-                 : "Allow Alma to use the microphone in Settings to talk instead of typing.")
+        }message: {
+            WithPerceptionTracking {
+                Text(DictationEngine.current == .apple
+                     ? "Allow Alma to use the microphone and speech recognition in Settings to talk instead of typing."
+                     : "Allow Alma to use the microphone in Settings to talk instead of typing.")
+            }
         }
         .onDisappear {
             dictation.cancel()
             hold = nil
         }
-        .onChange(of: text.isEmpty) { _, empty in
+        .onChangeCompat(of: text.isEmpty) { _, empty in
             if empty { heldWords = false }
         }
-        .onChange(of: hold == nil) { _, ended in
+        .onChangeCompat(of: hold == nil) { _, ended in
             if ended {
                 holdPolishing = false
                 holdSettled = nil
@@ -783,7 +788,7 @@ struct ComposerView: View {
 
     private var composerWithPickers: some View {
         composerAnimatedContent
-        .onChange(of: text) { _, new in
+        .onChangeCompat(of: text) { _, new in
             if let sent = justSent {
                 switch sent.judge(new) {
                 case .ignore: break
@@ -800,7 +805,7 @@ struct ComposerView: View {
             // Text being edited is the old message, not the draft.
             if model.editing == nil, let draftKey { ComposerDrafts.save(draftKey, ComposerReferences.materialize(new, tokens: tokens), mac: model.mac) }
         }
-        .onChange(of: attachments.map(\.id)) {
+        .onChangeCompat(of: attachments.map(\.id)) {
             guard model.editing == nil, let draftKey else { return }
             Self.keptAttachments[MacScope.key(draftKey, model.mac)] = attachments.isEmpty ? nil : attachments
         }
@@ -816,10 +821,12 @@ struct ComposerView: View {
         .background { if #unavailable(iOS 26) { Rectangle().fill(Theme.Personal.page).ignoresSafeArea() } }
         .onDrop(of: [.image, .fileURL, .item], isTargeted: $dropTargeted, perform: accept)
         .sheet(isPresented: $showModelPicker) {
-            ModelPickerView(threadId: model.thread?.id, threadModel: model.thread?.model, threadEffort: model.thread?.reasoningEffort, threadFast: model.thread?.fastMode)
+            WithPerceptionTracking {
+                ModelPickerView(threadId: model.thread?.id, threadModel: model.thread?.model, threadEffort: model.thread?.reasoningEffort, threadFast: model.thread?.fastMode)
+            }
         }
         .photosPicker(isPresented: $showPhotos, selection: $pickerItems, maxSelectionCount: 4, matching: .any(of: [.images, .videos]))
-        .onChange(of: pickerItems) { _, items in
+        .onChangeCompat(of: pickerItems) { _, items in
             Task {
                 for item in items {
                     if VideoExport.isVideo(item) { await addVideo(item); continue }
@@ -832,20 +839,40 @@ struct ComposerView: View {
             if case .success(let urls) = result { Task { for url in urls { await add(fileAt: url) } } }
         }
         .fullScreenCover(isPresented: $showCamera) {
-            CameraPicker { ui in if let ui { Task { await addImage { AttachmentImage.jpeg(from: ui) } } } }.ignoresSafeArea()
+            WithPerceptionTracking {
+                CameraPicker { ui in if let ui { Task { await addImage { AttachmentImage.jpeg(from: ui) } } } }.ignoresSafeArea()
+            }
         }
         .computerCover(item: $desktop) { live in
             ComputerSheet(live: live) { desktop = nil }
         }
         .alert("Couldn't attach", isPresented: Binding(get: { attachError != nil }, set: { if !$0 { attachError = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: { Text(attachError ?? "") }
+            WithPerceptionTracking {
+                Button("OK", role: .cancel) {}
+            }
+        }message: {
+            WithPerceptionTracking {
+                Text(attachError ?? "")
+            }
+        }
         .alert("Couldn't start a new chat", isPresented: Binding(get: { newChatError != nil }, set: { if !$0 { newChatError = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: { Text(newChatError ?? "") }
+            WithPerceptionTracking {
+                Button("OK", role: .cancel) {}
+            }
+        }message: {
+            WithPerceptionTracking {
+                Text(newChatError ?? "")
+            }
+        }
         .alert(String(localized: "Couldn't optimize prompt"), isPresented: Binding(get: { promptOptimizer.errorMessage != nil }, set: { if !$0 { promptOptimizer.errorMessage = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: { Text(promptOptimizer.errorMessage ?? "") }
+            WithPerceptionTracking {
+                Button("OK", role: .cancel) {}
+            }
+        }message: {
+            WithPerceptionTracking {
+                Text(promptOptimizer.errorMessage ?? "")
+            }
+        }
         .onDisappear {
             promptOptimizer.cancel(clearUndo: false)
             ComposerDrafts.flush()
@@ -854,7 +881,7 @@ struct ComposerView: View {
 
     private var composerStateObservers: some View {
         composerWithPickers
-        .onChange(of: model.editing) { _, editing in
+        .onChangeCompat(of: model.editing) { _, editing in
             // Entering edit mode moves the message into the field.
             if let editing {
                 let (plain, refs) = ComposerReferences.unmaterialize(editing.text)
@@ -865,7 +892,7 @@ struct ComposerView: View {
                 requestFocus()
             }
         }
-        .onChange(of: model.refill) { _, refill in
+        .onChangeCompat(of: model.refill) { _, refill in
             // An unsent message's Edit: its words (and files) back in the field.
             guard let refill else { return }
             let (plain, refs) = ComposerReferences.unmaterialize(refill.text)
@@ -880,22 +907,22 @@ struct ComposerView: View {
             attachments = refill.files.map(Self.attachment) + attachments
             requestFocus()
         }
-        .onChange(of: model.replyFocusToken) { _, _ in
+        .onChangeCompat(of: model.replyFocusToken) { _, _ in
             // Picking or swiping Reply puts the cursor in the field and pops
             // the keyboard, even when re-replying to the same message.
             if model.replying != nil { requestFocus() }
         }
-        .onChange(of: editing) { _, now in
+        .onChangeCompat(of: editing) { _, now in
             if !now { closeTrigger() }
             if !now, Date() < holdFocusUntil { requestFocus() }
         }
-        .onChange(of: editing) { _, now in model.composerFocused = now }
-        .onChange(of: micShown, initial: true) { _, now in
+        .onChangeCompat(of: editing) { _, now in model.composerFocused = now }
+        .onChangeCompat(of: micShown, initial: true) { _, now in
             model.composerMic = micActions
             model.composerMicShown = now
         }
-        .onChange(of: hold != nil, initial: true) { _, now in model.composerMicHeld = now }
-        .onChange(of: model.isGenerating) { was, now in
+        .onChangeCompat(of: hold != nil, initial: true) { _, now in model.composerMicHeld = now }
+        .onChangeCompat(of: model.isGenerating) { was, now in
             stopGuard.generationChanged(wasGenerating: was, isGenerating: now)
             stopGuardTimer?.cancel()
             if let rem = stopGuard.remainingGuard(isGenerating: now) {
@@ -907,8 +934,8 @@ struct ComposerView: View {
             }
         }
         #if DEBUG
-        .onChange(of: editing) { _, now in NotificationCenter.default.post(name: .almaDevComposerFocus, object: now) }
-        .onChange(of: model.isGenerating) { _, generating in
+        .onChangeCompat(of: editing) { _, now in NotificationCenter.default.post(name: .almaDevComposerFocus, object: now) }
+        .onChangeCompat(of: model.isGenerating) { _, generating in
             guard generating, !DevFlags.steerText.isEmpty, text.isEmpty else { return }
             text = DevFlags.steerText
             Task {
@@ -962,19 +989,22 @@ struct ComposerView: View {
     }
     #endif
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         composerStateObservers
         // A shortcut opened Alma's conversation: listen, or send its words.
         .onAppear { takeIntent() }
-        .onChange(of: app.composerIntent) { _, _ in takeIntent() }
+        .onChangeCompat(of: app.composerIntent) { _, _ in takeIntent() }
         .onAppear { takeShare() }
-        .onChange(of: app.shareDraft) { _, _ in takeShare() }
+        .onChangeCompat(of: app.shareDraft) { _, _ in takeShare() }
         .task {
             #if DEBUG
             await runDebugStartupTask()
             #endif
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     /// Shrinks and encodes off the main thread: a full-size photo used to be
     /// decoded, redrawn and base64'd on it, which froze the composer.
@@ -1062,7 +1092,6 @@ struct ComposerView: View {
     static var pasteboardHasFiles: Bool {
         UIPasteboard.general.types.contains(where: isFileType)
     }
-
 
     /// A document's own type (PDF, docx, zip…), not the text, picture or link
     /// an app may put next to it.
@@ -1288,7 +1317,7 @@ struct ComposerView: View {
         attachments = []
         // Sending an edit leaves the unsent draft where it was. Anything
         // else is the draft going out: it leaves the disk here, not only
-        // in `onChange(of: text)`, so a composer rebuilt before that runs
+        // in `onChangeCompat(of: text)`, so a composer rebuilt before that runs
         // can never restore (`onAppear`) words that were sent.
         if wasEditing {
             restoreDraft()
@@ -1869,7 +1898,8 @@ struct ReferenceScope {
 struct EditingStrip: View {
     let text: String
     let cancel: () -> Void
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HStack(spacing: 8) {
             Image(systemName: "pencil").font(.caption.weight(.semibold)).foregroundStyle(Theme.accent)
             VStack(alignment: .leading, spacing: 1) {
@@ -1894,6 +1924,9 @@ struct EditingStrip: View {
         .padding(.horizontal, Theme.Spacing.gutter)
         .padding(.top, 6)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// "Replying to …" banner above the field: whose message, its first line,
@@ -1919,7 +1952,8 @@ struct ReplyStrip: View {
         self.cancel = cancel
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HStack(spacing: 8) {
             Image(systemName: "arrowshape.turn.up.left").font(.caption.weight(.semibold)).foregroundStyle(Theme.accent)
             VStack(alignment: .leading, spacing: 1) {
@@ -1949,6 +1983,9 @@ struct ReplyStrip: View {
         .padding(.horizontal, Theme.Spacing.gutter)
         .padding(.top, 6)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// A pending attachment: a photo thumbnail or a document chip, with a
@@ -1958,7 +1995,8 @@ private struct AttachmentThumb: View {
     var open: (() -> Void)? = nil
     let remove: () -> Void
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Group {
             switch attachment.kind {
             case .image(let ui):
@@ -1997,6 +2035,9 @@ private struct AttachmentThumb: View {
             .accessibilityLabel("Remove attachment")
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// Photos leave the phone at most 1600 px on the long side, as JPEG.
@@ -2202,7 +2243,8 @@ struct ComposerMicButton: View {
     var held = false
     var size: CGFloat = 36
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Image(systemName: "mic")
             .font(.footnote.weight(.semibold))
             .foregroundStyle(Theme.Text.primary)
@@ -2223,4 +2265,7 @@ struct ComposerMicButton: View {
             .accessibilityAction { actions.onTap() }
             .accessibilityIdentifier("composerMic")
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

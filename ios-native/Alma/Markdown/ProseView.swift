@@ -22,12 +22,19 @@ final class ProseUIView: UIView {
         let tap = UITapGestureRecognizer(target: self, action: #selector(tapped))
         tap.delegate = self
         addGestureRecognizer(tap)
-        registerForTraitChanges([UITraitUserInterfaceStyle.self, UITraitAccessibilityContrast.self, UITraitDisplayScale.self]) { (view: Self, _) in
+        if #available(iOS 17.0, *) {
+            registerForTraitChanges([UITraitUserInterfaceStyle.self, UITraitAccessibilityContrast.self, UITraitDisplayScale.self]) { (view: Self, _) in
             view.recolour()
+        }
         }
     }
 
-    @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+        @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        if #unavailable(iOS 17.0) { recolour() }
+    }
 
     /// Moves to `layout`, keeping every line that is the same.
     func show(_ new: ProseLayout, _ ink: ProseInk) {

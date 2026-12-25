@@ -4,6 +4,7 @@
 // clicked, so the user sees what the Mac was told.
 
 import SwiftUI
+import Perception
 
 struct ScreenTapMark: Identifiable {
     let id = UUID()
@@ -33,23 +34,25 @@ struct ScreenTapMarks: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        TimelineView(.animation) { timeline in
-            Canvas { ctx, _ in
-                for mark in marks {
-                    let t = min(max(timeline.date.timeIntervalSince(mark.born) / ScreenTapMark.life, 0), 1)
-                    // Strong ease-out: it is there at once, then settles.
-                    let e = 1 - pow(1 - t, 3)
-                    let c = CGPoint(x: mark.page.x * k + offset.width, y: mark.page.y * (ky ?? k) + offset.height)
-                    let r = reduceMotion ? 16 : 10 + 10 * e
-                    let alpha = 1 - t
-                    // The centre dot, gone before the ring.
-                    let d = 4.5 * (1 - t)
-                    ctx.fill(Path(ellipseIn: CGRect(x: c.x - d, y: c.y - d, width: d * 2, height: d * 2)), with: .color(.white.opacity(0.9 * alpha)))
-                    for ring in mark.secondary ? [r, r + 6] : [r] {
-                        let rect = CGRect(x: c.x - ring, y: c.y - ring, width: ring * 2, height: ring * 2)
-                        // A dark halo under the white ring keeps it seen on light and dark windows alike.
-                        ctx.stroke(Path(ellipseIn: rect), with: .color(.black.opacity(0.35 * alpha)), lineWidth: 4)
-                        ctx.stroke(Path(ellipseIn: rect), with: .color(.white.opacity(0.95 * alpha)), lineWidth: 2)
+        TimelineView(.animation) {timeline in
+            WithPerceptionTracking {
+                Canvas { ctx, _ in
+                    for mark in marks {
+                        let t = min(max(timeline.date.timeIntervalSince(mark.born) / ScreenTapMark.life, 0), 1)
+                        // Strong ease-out: it is there at once, then settles.
+                        let e = 1 - pow(1 - t, 3)
+                        let c = CGPoint(x: mark.page.x * k + offset.width, y: mark.page.y * (ky ?? k) + offset.height)
+                        let r = reduceMotion ? 16 : 10 + 10 * e
+                        let alpha = 1 - t
+                        // The centre dot, gone before the ring.
+                        let d = 4.5 * (1 - t)
+                        ctx.fill(Path(ellipseIn: CGRect(x: c.x - d, y: c.y - d, width: d * 2, height: d * 2)), with: .color(.white.opacity(0.9 * alpha)))
+                        for ring in mark.secondary ? [r, r + 6] : [r] {
+                            let rect = CGRect(x: c.x - ring, y: c.y - ring, width: ring * 2, height: ring * 2)
+                            // A dark halo under the white ring keeps it seen on light and dark windows alike.
+                            ctx.stroke(Path(ellipseIn: rect), with: .color(.black.opacity(0.35 * alpha)), lineWidth: 4)
+                            ctx.stroke(Path(ellipseIn: rect), with: .color(.white.opacity(0.95 * alpha)), lineWidth: 2)
+                        }
                     }
                 }
             }

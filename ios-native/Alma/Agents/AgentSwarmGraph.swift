@@ -6,6 +6,7 @@
 // hdcSwarmDrawGraph in desktop-native/internal/app/hdc_swarm.go.
 
 import SwiftUI
+import Perception
 
 private struct SwarmNode {
     var name: String
@@ -98,28 +99,30 @@ struct SwarmGraph: View {
     private var replayEnd: Double { Double(snap.posts.count + 4) * SwarmGraphMath.replayStep }
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !animating)) { tl in
-            let now = tl.date
-            let replaying = replay.map { now.timeIntervalSince($0) < replayEnd } ?? false
-            ZStack(alignment: .bottom) {
-                Canvas { ctx, size in
-                    draw(&ctx, size, now: now, replay: replaying ? replay : nil)
-                }
-                if replaying, let replay {
-                    let i = Int(now.timeIntervalSince(replay) / SwarmGraphMath.replayStep)
-                    if i >= 0, i < snap.posts.count {
-                        let p = snap.posts[i]
-                        Text("#\(p.seq)  \(Swarm.displayName(p.agent)): \(p.text.replacingOccurrences(of: "\n", with: " "))")
-                            .font(.footnote)
-                            .foregroundStyle(Theme.Text.secondary)
-                            .lineLimit(1)
-                            .padding(.horizontal, 20)
-                            .padding(.bottom, 18)
-                            .allowsHitTesting(false)
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !animating)) {tl in
+            WithPerceptionTracking {
+                let now = tl.date
+                let replaying = replay.map { now.timeIntervalSince($0) < replayEnd } ?? false
+                ZStack(alignment: .bottom) {
+                    Canvas { ctx, size in
+                        draw(&ctx, size, now: now, replay: replaying ? replay : nil)
+                    }
+                    if replaying, let replay {
+                        let i = Int(now.timeIntervalSince(replay) / SwarmGraphMath.replayStep)
+                        if i >= 0, i < snap.posts.count {
+                            let p = snap.posts[i]
+                            Text("#\(p.seq)  \(Swarm.displayName(p.agent)): \(p.text.replacingOccurrences(of: "\n", with: " "))")
+                                .font(.footnote)
+                                .foregroundStyle(Theme.Text.secondary)
+                                .lineLimit(1)
+                                .padding(.horizontal, 20)
+                                .padding(.bottom, 18)
+                                .allowsHitTesting(false)
+                        }
                     }
                 }
+                .overlay(alignment: .topTrailing) { replayButton(replaying) }
             }
-            .overlay(alignment: .topTrailing) { replayButton(replaying) }
         }
         .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
         .task(id: replay) {

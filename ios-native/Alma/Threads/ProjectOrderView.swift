@@ -3,6 +3,7 @@
 // keeps its own order (the Mac's is left alone) until "Restore Computer Order".
 
 import SwiftUI
+import Perception
 
 struct ProjectOrderView: View {
     @AppEnvironment private var app
@@ -15,7 +16,8 @@ struct ProjectOrderView: View {
 
     private var followsMac: Bool { app.phoneProjectOrder == nil }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         NavigationStack {
             List {
                 Section {
@@ -64,4 +66,7 @@ struct ProjectOrderView: View {
         .presentationDetents([.medium, .large])
         .tint(Theme.accent)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

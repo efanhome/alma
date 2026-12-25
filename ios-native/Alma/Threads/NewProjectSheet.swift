@@ -4,6 +4,7 @@
 // a project just opens it.
 
 import SwiftUI
+import Perception
 
 struct NewProjectSheet: View {
     @AppEnvironment private var app
@@ -29,7 +30,11 @@ struct NewProjectSheet: View {
         NavigationStack(path: $stack) {
             page(root, isRoot: true)
                 .id(root ?? "~")
-                .navigationDestination(for: String.self) { p in page(p, isRoot: false) }
+                .navigationDestination(for: String.self) {p in
+            WithPerceptionTracking {
+                page(p, isRoot: false)
+            }
+        }
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 }
@@ -37,9 +42,13 @@ struct NewProjectSheet: View {
         .tint(Theme.accent)
         .interactiveDismissDisabled(creating)
         .alert("Couldn't create the project", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(error ?? "")
+            WithPerceptionTracking {
+                Button("OK", role: .cancel) {}
+            }
+        }message: {
+            WithPerceptionTracking {
+                Text(error ?? "")
+            }
         }
     }
 

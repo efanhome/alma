@@ -9,6 +9,7 @@ import MarkdownUI
 import SwiftMath
 import SwiftUI
 import UIKit
+import Perception
 
 // MARK: - Whole-text passes
 
@@ -413,7 +414,8 @@ struct MathInlineBlockView: View {
     @State private var renderedKey = ""
     @State private var renderedImage: UIImage?
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let key = MathImages.cacheKey(latex, size: fontSize, display: false)
         let hit = MathImages.cached(latex, size: fontSize, display: false)
         let image: UIImage? = if let hit { hit } else if renderedKey == key { renderedImage } else { nil }
@@ -433,6 +435,9 @@ struct MathInlineBlockView: View {
             renderedImage = img
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// A `$$…$$` / `\[…\]` block, centred; scrolls sideways when wider than
@@ -443,7 +448,8 @@ struct MathBlockView: View {
     @State private var renderedKey = ""
     @State private var renderedImage: UIImage?
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let key = MathImages.cacheKey(latex, size: 19, display: true)
         let hit = MathImages.cached(latex, size: 19, display: true)
         let image: UIImage? = if let hit { hit } else if renderedKey == key { renderedImage } else { nil }
@@ -454,7 +460,7 @@ struct MathBlockView: View {
                         .foregroundStyle(Theme.Text.primary)
                         .padding(.vertical, 4)
                 }
-                .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+                .compatScrollBounceBehavior(axes: .horizontal)
                 .frame(maxWidth: .infinity)
                 .accessibilityLabel(latex)
             } else {
@@ -470,6 +476,9 @@ struct MathBlockView: View {
             renderedImage = img
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 // MARK: - Blocks
@@ -490,7 +499,8 @@ struct AlertBlockView: View {
         }
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let s = style
         VStack(alignment: .leading, spacing: 6) {
             Label(s.title, systemImage: s.icon)
@@ -501,6 +511,9 @@ struct AlertBlockView: View {
         .padding(.leading, 12)
         .overlay(alignment: .leading) { Rectangle().fill(s.color).frame(width: 2) }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// `<details><summary>…</summary>…</details>`: closed until tapped.
@@ -510,7 +523,8 @@ struct DetailsBlockView: View {
     var streaming = false
     @State private var open = false
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(alignment: .leading, spacing: 8) {
             Button {
                 open.toggle()
@@ -535,6 +549,9 @@ struct DetailsBlockView: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// The footnotes, under a rule, in smaller type.
@@ -542,7 +559,8 @@ struct FootnotesView: View {
     let text: String
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let mathSize = round(typeSize.markdownBody * 14 / 17)
         VStack(alignment: .leading, spacing: 8) {
             Divider()
@@ -553,4 +571,7 @@ struct FootnotesView: View {
                 .modifier(SelectableUnlessLinked(linked: MarkdownCache.hasLink(text)))
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

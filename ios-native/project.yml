@@ -5,7 +5,7 @@ name: Alma
 options:
   bundleIdPrefix: me.yetone
   deploymentTarget:
-    iOS: "17.0"
+    iOS: "16.2"
   xcodeVersion: "26.0"
   createIntermediateGroups: true
   generateEmptyDirectories: true
@@ -46,6 +46,10 @@ packages:
   # sherpa-onnx's C API + onnxruntime, for local SenseVoice dictation.
   SherpaOnnx:
     path: Packages/SherpaOnnx
+  # Observation back-port for iOS 16.2; delegates to system Observation on iOS 17+.
+  Perception:
+    url: https://github.com/pointfreeco/swift-perception
+    exactVersion: "2.0.11"
 targets:
   Alma:
     type: application
@@ -90,6 +94,7 @@ targets:
       - package: SwiftTerm
       - package: SherpaOnnx
         product: SherpaOnnxC
+      - package: Perception
     # A Release build from an SDK older than iOS 27 runs letterboxed in a
     # phone-sized window on iPhone Duo's inner display: refuse to make one,
     # whoever archives and however. ~/.local/share/alma-tf/tf.sh archives
@@ -252,6 +257,7 @@ targets:
       - path: AlmaTests
     dependencies:
       - target: Alma
+      - package: Perception
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: me.yetone.alma.tests

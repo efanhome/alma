@@ -1,4 +1,5 @@
 import SwiftUI
+import Perception
 
 // The full-screen page's "…": everything about the session in one glass
 // popover, as Yosei's 会话 sheet (recording, 2026-12-07 07:01): the computer
@@ -49,12 +50,16 @@ struct ScreenSessionSheet: View {
                         .accessibilityIdentifier("screen.session.done")
                 }
             }
-            .navigationDestination(for: String.self) { _ in ScreenSessionSettings(live: live) }
+            .navigationDestination(for: String.self) {_ in
+            WithPerceptionTracking {
+                ScreenSessionSettings(live: live)
+            }
+        }
         }
         .frame(idealWidth: 340, idealHeight: 620)
-        .presentationCompactAdaptation(.popover)
+        .compatPresentationCompactPopover()
         .preferredColorScheme(.dark)
-        .presentationBackground {
+        .compatPresentationBackgroundView {
             ZStack {
                 Rectangle().fill(.ultraThinMaterial)
                 Self.backdrop.opacity(0.90)
@@ -361,7 +366,7 @@ struct ScreenSessionSheet: View {
                 }
             }
             .pickerStyle(.segmented)
-            .onChange(of: game) { Haptics.selection() }
+            .onChangeCompat(of: game) { Haptics.selection() }
             .accessibilityIdentifier("screen.session.games")
             if let m = ScreenGameMode(rawValue: game), m != .off {
                 Text(m.hint)
@@ -402,7 +407,8 @@ private struct ScreenSessionSettings: View {
     @AppStorage(ScreenLiveModel.fitPhoneErrorKey) private var fitPhoneError: String?
     @AppStorage(ScreenLiveModel.privacyScreenKey) private var privacyScreen = false
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Form {
             Section {
                 Toggle("Fit to phone screen", isOn: $fitPhone)
@@ -462,6 +468,9 @@ private struct ScreenSessionSettings: View {
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.inline)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 extension ScreenFitSize {
@@ -480,28 +489,30 @@ struct ScreenSizePicture: View {
     let size: ScreenFitSize
 
     var body: some View {
-        GeometryReader { g in
-            let f = 1 / size.factor
-            let line = 3.0 * f
-            ZStack(alignment: .topLeading) {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(Color.white.opacity(0.10))
-                // The menu bar.
-                Rectangle()
-                    .fill(Color.white.opacity(0.28))
-                    .frame(height: max(2, 5 * f))
-                // A window of lines of text.
-                VStack(alignment: .leading, spacing: line) {
-                    ForEach(0..<Int((g.size.height - 16) / (line * 2)), id: \.self) { i in
-                        Capsule()
-                            .fill(Color.white.opacity(0.46))
-                            .frame(width: (g.size.width - 24) * (i % 3 == 2 ? 0.55 : 0.85), height: line)
+        GeometryReader {g in
+            WithPerceptionTracking {
+                let f = 1 / size.factor
+                let line = 3.0 * f
+                ZStack(alignment: .topLeading) {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(Color.white.opacity(0.10))
+                    // The menu bar.
+                    Rectangle()
+                        .fill(Color.white.opacity(0.28))
+                        .frame(height: max(2, 5 * f))
+                    // A window of lines of text.
+                    VStack(alignment: .leading, spacing: line) {
+                        ForEach(0..<Int((g.size.height - 16) / (line * 2)), id: \.self) { i in
+                            Capsule()
+                                .fill(Color.white.opacity(0.46))
+                                .frame(width: (g.size.width - 24) * (i % 3 == 2 ? 0.55 : 0.85), height: line)
+                        }
                     }
+                    .padding(.top, 10 * f + 4)
+                    .padding(.leading, 8)
                 }
-                .padding(.top, 10 * f + 4)
-                .padding(.leading, 8)
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
-            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
         .accessibilityHidden(true)
     }
@@ -511,7 +522,8 @@ struct ScreenSizePicture: View {
 private struct ScreenTouchPicture: View {
     let trackpad: Bool
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         ZStack {
             RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .fill(Color.white.opacity(0.10))
@@ -533,4 +545,7 @@ private struct ScreenTouchPicture: View {
         .animation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.2), value: trackpad)
         .accessibilityHidden(true)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

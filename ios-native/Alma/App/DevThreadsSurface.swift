@@ -1,5 +1,6 @@
 #if DEBUG
 import SwiftUI
+import Perception
 
 /// The chat list with no pairing (ALMA_DEV_SCREEN=threads): a fixed set of
 /// chats. ALMA_DEV_THREADS_DESIGN=after: the proposal (Later, undo, the
@@ -13,7 +14,8 @@ struct DevThreadsSurface: View {
     @AppEnvironment private var app
     @State private var ready = false
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Group {
             if ready { ThreadsView() } else { Color.clear }
         }
@@ -206,6 +208,8 @@ struct DevThreadsSurface: View {
             ready = true
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     /// ALMA_DEV_THREADS_OPEN's conversation: eight exchanges.
     /// ALMA_DEV_THREADS_CODE=text: the last reply ends in a ```text block of

@@ -5,6 +5,7 @@
 // on its own is cut, at its end.
 
 import SwiftUI
+import Perception
 
 enum PathTail {
     /// The path, then shorter and shorter forms that keep its anchor
@@ -39,7 +40,8 @@ struct PathLine: View {
 
     init(_ path: String) { self.path = path }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let forms = PathTail.candidates(path)
         ViewThatFits(in: .horizontal) {
             ForEach(Array(forms.enumerated()), id: \.offset) { i, form in
@@ -53,4 +55,7 @@ struct PathLine: View {
         }
         .accessibilityLabel(path)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

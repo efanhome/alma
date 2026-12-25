@@ -102,30 +102,24 @@ enum QuickChatWidgetChoice: String, AppEnum, Sendable {
     }
 }
 
-struct QuickChatWidgetIntent: WidgetConfigurationIntent {
-    static let title: LocalizedStringResource = "Quick Chat"
-    static let description = IntentDescription("Choose what tapping the small or lock screen widget opens.")
-
-    @Parameter(title: "Action", default: .newChat)
-    var action: QuickChatWidgetChoice
-}
-
 struct QuickChatEntry: TimelineEntry {
     let date: Date
     let choice: QuickChatWidgetChoice
 }
 
-struct QuickChatProvider: AppIntentTimelineProvider {
+/// Static provider so the widget also works on iOS 16.2 (AppIntentConfiguration is iOS 17+).
+/// Tapping opens a new chat by default; deep links remain unchanged.
+struct QuickChatProvider: TimelineProvider {
     func placeholder(in context: Context) -> QuickChatEntry {
-        QuickChatEntry(date: .now, choice: .newChat)
+        QuickChatEntry(date: Date(), choice: .newChat)
     }
 
-    func snapshot(for configuration: QuickChatWidgetIntent, in context: Context) async -> QuickChatEntry {
-        QuickChatEntry(date: .now, choice: configuration.action)
+    func getSnapshot(in context: Context, completion: @escaping (QuickChatEntry) -> Void) {
+        completion(QuickChatEntry(date: Date(), choice: .newChat))
     }
 
-    func timeline(for configuration: QuickChatWidgetIntent, in context: Context) async -> Timeline<QuickChatEntry> {
-        Timeline(entries: [QuickChatEntry(date: .now, choice: configuration.action)], policy: .never)
+    func getTimeline(in context: Context, completion: @escaping (Timeline<QuickChatEntry>) -> Void) {
+        completion(Timeline(entries: [QuickChatEntry(date: Date(), choice: .newChat)], policy: .never))
     }
 }
 
@@ -133,7 +127,7 @@ struct AlmaQuickChatWidget: Widget {
     static let kind = "me.yetone.alma.widgets.quick-chat"
 
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: Self.kind, intent: QuickChatWidgetIntent.self, provider: QuickChatProvider()) { entry in
+        StaticConfiguration(kind: Self.kind, provider: QuickChatProvider()) { entry in
             QuickChatWidgetView(entry: entry)
         }
         .configurationDisplayName("Quick Chat")
@@ -197,13 +191,7 @@ private struct QuickChatWidgetView: View {
                 smallView
             }
         }
-        .containerBackground(for: .widget) {
-            if family == .systemSmall || family == .systemMedium {
-                WidgetPalette.canvas
-            } else {
-                Color.clear
-            }
-        }
+        .modifier(WidgetBackgroundCompat(family: family))
     }
 
     private var brandMark: some View {
@@ -401,5 +389,23 @@ private struct QuickChatWidgetView: View {
     private var inlineView: some View {
         Label(entry.choice.inlineKey, systemImage: entry.choice.symbol)
             .widgetURL(entry.choice.action.url)
+    }
+}
+
+/// `.containerBackground` is iOS 17+; plain `.background` keeps iOS 16.2 widgets opaque and clean.
+private struct WidgetBackgroundCompat: ViewModifier {
+    let family: WidgetFamily
+
+    var backgroundColor: Color {
+        family == .systemSmall || family == .systemMedium ? WidgetPalette.canvas : Color.clear
+    }
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if #available(iOS 17.0, *) {
+            content.containerBackground(for: .widget) { backgroundColor }
+        } else {
+            content.background(backgroundColor)
+        }
     }
 }

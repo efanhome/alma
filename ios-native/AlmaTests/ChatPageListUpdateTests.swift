@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import Perception
 import XCTest
 @testable import Alma
 
@@ -82,7 +83,7 @@ final class ChatPageListUpdateTests: XCTestCase {
         XCTAssertEqual(read(), 0)
         final class Count: @unchecked Sendable { var n = 0 }
         let told = Count()
-        func watch() { withObservationTracking { _ = read() } onChange: { told.n += 1 } }
+        func watch() { withPerceptionTracking { _ = read() } onChange: { told.n += 1 } }
         watch()
         // Another chat's update that leaves the answer as it was.
         app.handleForTesting(ThreadEvent(.object(["type": .string("thread_updated"), "data": threadJSON(7, at: 5)]))!)

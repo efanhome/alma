@@ -5,13 +5,14 @@
 // and could not be put away (Discord: EC).
 
 import SwiftUI
+import Perception
 import UIKit
 import WebKit
 
 @MainActor
-@Observable
+@Perceptible
 final class WebBrowserModel: NSObject, WKNavigationDelegate, WKUIDelegate {
-    @ObservationIgnored let webView: WKWebView
+    @PerceptionIgnored let webView: WKWebView
     var canGoBack = false
     var canGoForward = false
     var progress = 0.0
@@ -24,9 +25,9 @@ final class WebBrowserModel: NSObject, WKNavigationDelegate, WKUIDelegate {
     /// colour past its edges.
     var band: UIColor = .systemBackground
 
-    @ObservationIgnored private var observations: [NSKeyValueObservation] = []
-    @ObservationIgnored private var lastOffset: CGFloat = 0
-    @ObservationIgnored private var travel: CGFloat = 0
+    @PerceptionIgnored private var observations: [NSKeyValueObservation] = []
+    @PerceptionIgnored private var lastOffset: CGFloat = 0
+    @PerceptionIgnored private var travel: CGFloat = 0
 
     init(url: URL) {
         let config = WKWebViewConfiguration()
@@ -69,7 +70,7 @@ final class WebBrowserModel: NSObject, WKNavigationDelegate, WKUIDelegate {
     /// The page's own background, read once it has loaded: most pages set
     /// no theme colour, and the colour past their edges is often white
     /// over a page that is not.
-    @ObservationIgnored private var pageColor: UIColor?
+    @PerceptionIgnored private var pageColor: UIColor?
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         let js = """
@@ -142,7 +143,8 @@ struct WebBrowserView: View {
     var onBand: (UIColor) -> Void = { _ in }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         ZStack(alignment: .top) {
             WebViewHost(webView: model.webView)
                 .ignoresSafeArea()
@@ -159,14 +161,18 @@ struct WebBrowserView: View {
         }
         .overlay(alignment: .bottom) { controls }
         .background(Color(uiColor: model.band).ignoresSafeArea())
-        .onChange(of: model.band, initial: true) { _, b in onBand(b) }
+        .onChangeCompat(of: model.band, initial: true) { _, b in onBand(b) }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     /// A hairline that fills while the page loads.
     private var progressLine: some View {
-        GeometryReader { g in
-            Theme.Text.primary.opacity(0.5)
-                .frame(width: g.size.width * model.progress, height: 2)
+        GeometryReader {g in
+            WithPerceptionTracking {
+                Theme.Text.primary.opacity(0.5)
+                    .frame(width: g.size.width * model.progress, height: 2)
+            }
         }
         .frame(height: 2)
         .opacity(model.loading && model.progress < 1 ? 1 : 0)

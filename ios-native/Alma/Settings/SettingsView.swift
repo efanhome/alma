@@ -1,6 +1,7 @@
 // Phone settings are deliberately small: everything else belongs to the Mac.
 
 import SwiftUI
+import Perception
 import UIKit
 import UserNotifications
 
@@ -28,7 +29,7 @@ struct SettingsView: View {
     @AppStorage(ScreenLiveModel.fitSizeKey) private var screenFitSize = ScreenFitSize.balanced.rawValue
     @AppStorage(ScreenLiveModel.fitPhoneErrorKey) private var screenFitPhoneError: String?
     @AppStorage(ComposerPrefs.keepKeyboardKey) private var keepKeyboardAfterSend = false
-    @Bindable private var effects = EffectsPrefs.shared
+    @CompatBindable private var effects = EffectsPrefs.shared
     @AppStorage(TextSize.defaultsKey) private var textSize = TextSize.standard.rawValue
     @AppStorage(RoutePreference.defaultsKey) private var routePreference: RoutePreference = .automatic
     @AppStorage(LocalRouteNotice.key) private var localRouteNotice = true
@@ -69,17 +70,17 @@ struct SettingsView: View {
             switch app.route {
             case .direct?:
                 switch app.road {
-                case .lan?: Text("Connected · Local network").foregroundStyle(Theme.accent)
-                case .tailscale?: Text("Connected · Direct over Tailscale").foregroundStyle(Theme.accent)
-                case .internet?: Text("Connected · Direct over the internet").foregroundStyle(Theme.accent)
-                case nil: Text("Connected · Direct").foregroundStyle(Theme.accent)
+                case .lan?: Text("Connected · Local network").foregroundColor(Theme.accent)
+                case .tailscale?: Text("Connected · Direct over Tailscale").foregroundColor(Theme.accent)
+                case .internet?: Text("Connected · Direct over the internet").foregroundColor(Theme.accent)
+                case nil: Text("Connected · Direct").foregroundColor(Theme.accent)
                 }
-            case .relay?: Text("Connected · Via relay").foregroundStyle(Theme.accent)
-            case nil: Text("Connected").foregroundStyle(Theme.accent)
+            case .relay?: Text("Connected · Via relay").foregroundColor(Theme.accent)
+            case nil: Text("Connected").foregroundColor(Theme.accent)
             }
-        case .connecting: Text("Connecting…").foregroundStyle(.secondary)
-        case .offline(let m): Text(m).foregroundStyle(Theme.Status.waiting)
-        case .unpaired: Text("Not paired").foregroundStyle(.secondary)
+        case .connecting: Text("Connecting…").foregroundColor(.secondary)
+        case .offline(let m): Text(m).foregroundColor(Theme.Status.waiting)
+        case .unpaired: Text("Not paired").foregroundColor(.secondary)
         }
     }
 
@@ -232,9 +233,9 @@ struct SettingsView: View {
                 } footer: {
                     Text(notificationsFooter)
                 }
-                .onChange(of: notifyLevel) { app.notifyPrefsChanged() }
-                .onChange(of: notifySound) { app.notifyPrefsChanged() }
-                .onChange(of: notifyBatch) { app.notifyPrefsChanged() }
+                .onChangeCompat(of: notifyLevel) { app.notifyPrefsChanged() }
+                .onChangeCompat(of: notifySound) { app.notifyPrefsChanged() }
+                .onChangeCompat(of: notifyBatch) { app.notifyPrefsChanged() }
                 if app.bots.supported {
                     Section("Personal Bots & Rooms") {
                         NavigationLink {
@@ -468,7 +469,7 @@ struct SettingsView: View {
                             Text("Relay only").tag(RoutePreference.relayOnly)
                             Text("Tailscale only").tag(RoutePreference.tailnetOnly)
                         }
-                        .onChange(of: routePreference) {
+                        .onChangeCompat(of: routePreference) {
                             NotificationCenter.default.post(name: RoutePreference.changed, object: nil)
                         }
                         Toggle("Local Wi-Fi notice", isOn: $localRouteNotice)
@@ -500,17 +501,23 @@ struct SettingsView: View {
                 isPresented: Binding(get: { forgetting != nil }, set: { if !$0 { forgetting = nil } }),
                 titleVisibility: .visible,
                 presenting: forgetting
-            ) { p in
-                Button("Forget", role: .destructive) {
-                    // Leaving the Mac on screen rebuilds the list behind this sheet.
-                    if p.id == app.pairing?.id { dismiss() }
-                    app.forget(p.id)
+            ) {p in
+                WithPerceptionTracking {
+                    Button("Forget", role: .destructive) {
+                        // Leaving the Mac on screen rebuilds the list behind this sheet.
+                        if p.id == app.pairing?.id { dismiss() }
+                        app.forget(p.id)
+                    }
                 }
-            } message: { _ in
-                Text("You'll need to scan the QR code again to reconnect.")
+            }message: {_ in
+                WithPerceptionTracking {
+                    Text("You'll need to scan the QR code again to reconnect.")
+                }
             }
             .sheet(isPresented: $adding) {
-                PairingView(onDone: { adding = false; dismiss() })
+                WithPerceptionTracking {
+                    PairingView(onDone: { adding = false; dismiss() })
+                }
             }
         }
         .presentationDetents([.large])
@@ -539,7 +546,8 @@ private struct TerminalFontPicker: View {
     @AppStorage(TerminalFont.defaultsKey) private var raw = TerminalFont.jetbrains.rawValue
     private var selected: TerminalFont { TerminalFont(rawValue: raw) ?? .jetbrains }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         List {
             Section {
                 ForEach(TerminalFont.allCases) { face in
@@ -578,6 +586,9 @@ private struct TerminalFontPicker: View {
         .navigationTitle("Terminal Font")
         .navigationBarTitleDisplayMode(.inline)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// The palettes the Terminal tab can paint with: the Mac's own theme, Alma's
@@ -588,7 +599,8 @@ private struct TerminalSchemePicker: View {
     private var choice: TerminalScheme.Choice { TerminalScheme.Choice(rawValue: raw) }
     private var dark: Bool { colorScheme == .dark }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         List {
             Section {
                 row(.mac, title: String(localized: "Same as Computer"), subtitle: macSubtitle,
@@ -615,6 +627,8 @@ private struct TerminalSchemePicker: View {
         .navigationTitle("Color Scheme")
         .navigationBarTitleDisplayMode(.inline)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private var macSubtitle: String {
         let name = dark ? TerminalScheme.macDarkTheme : TerminalScheme.macLightTheme
@@ -656,7 +670,8 @@ private struct TerminalSchemePicker: View {
 private struct SchemeSwatch: View {
     let scheme: TerminalScheme
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(alignment: .leading, spacing: SettingsGrid.Swatch.lineGapY) {
             Text("\u{276F} ls")
                 .font(.system(size: 9, weight: .medium, design: .monospaced))
@@ -672,6 +687,9 @@ private struct SchemeSwatch: View {
         .background(Color(uiColor: scheme.backgroundColor), in: RoundedRectangle(cornerRadius: SettingsGrid.Swatch.radius, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: SettingsGrid.Swatch.radius, style: .continuous).strokeBorder(Theme.Surface.separator, lineWidth: 0.5))
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 extension Bundle {
@@ -685,7 +703,8 @@ extension Bundle {
 /// Settings → Live translation: from → into, the Mac's (both write the same
 /// liveTranslation settings).
 private struct LiveLanguageRows: View {
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let lt = LiveTranslator.shared
         Picker("Translate from", selection: Binding(get: { lt.source }, set: { lt.setLanguages(source: $0, target: lt.target) })) {
             ForEach(LiveLang.sources, id: \.code) { Text($0.name).tag($0.code) }
@@ -696,11 +715,15 @@ private struct LiveLanguageRows: View {
         }
         .accessibilityIdentifier("settings.liveTranslate.target")
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// Why nothing is translated.
 private struct LiveTranslateFooter: View {
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let lt = LiveTranslator.shared
         VStack(alignment: .leading, spacing: SettingsGrid.footerGapY) {
             if lt.same {
@@ -714,4 +737,7 @@ private struct LiveTranslateFooter: View {
         }
         .onAppear { lt.refreshModel() }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

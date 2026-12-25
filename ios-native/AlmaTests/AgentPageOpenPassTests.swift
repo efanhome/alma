@@ -1,4 +1,4 @@
-import Observation
+import Perception
 import SwiftUI
 import UIKit
 import XCTest
@@ -23,16 +23,17 @@ final class AgentPageOpenPassTests: XCTestCase {
         XCTAssertFalse(due(7 * 3600))
     }
 
-    @MainActor @Observable
+    @MainActor @Perceptible
     final class Stage {
-        @ObservationIgnored let hint = GamesHintDue()
-        @ObservationIgnored var chats = 0
-        @ObservationIgnored var hints: [Bool] = []
+        @PerceptionIgnored let hint = GamesHintDue()
+        @PerceptionIgnored var chats = 0
+        @PerceptionIgnored var hints: [Bool] = []
     }
 
     private struct Chat: View {
         let stage: Stage
-        var body: some View {
+        @ViewBuilder
+        var _observedBody: some View {
             stage.chats += 1
             return VStack {
                 Watching {
@@ -41,6 +42,9 @@ final class AgentPageOpenPassTests: XCTestCase {
                 }
             }
         }
+
+        var body: some View { WithPerceptionTracking { _observedBody } }
+
     }
 
     func testTheHintLeavesTheChatAlone() throws {
@@ -163,7 +167,7 @@ final class AgentPageOpenPassTests: XCTestCase {
         XCTAssertEqual(reading.current, 5)
         final class News: @unchecked Sendable { var count = 0 }
         let news = News()
-        withObservationTracking { _ = reading.current } onChange: { news.count += 1 }
+        withPerceptionTracking { _ = reading.current } onChange: { news.count += 1 }
         reading.sync(marks, atEnd: true, firstLoadedId: "m3")
         reading.resize(600, marks: marks, atEnd: true, firstLoadedId: "m3")
         reading.report("m4", top: -300, marks: marks, atEnd: true, firstLoadedId: "m3")

@@ -5,10 +5,11 @@
 // itself.
 
 import AVFoundation
+import Perception
 import SwiftUI
 import UIKit
 
-@MainActor @Observable
+@MainActor @Perceptible
 final class VoiceNotePlayer {
     static let shared = VoiceNotePlayer()
 
@@ -22,12 +23,12 @@ final class VoiceNotePlayer {
     /// Lengths learnt from the files, for clips sent without one.
     private(set) var durations: [String: Double] = [:]
 
-    @ObservationIgnored private var player: AVAudioPlayer?
-    @ObservationIgnored private var delegate: Delegate?
-    @ObservationIgnored private var ticker: Task<Void, Never>?
-    @ObservationIgnored private var load: Task<Void, Never>?
-    @ObservationIgnored private var generation = 0
-    @ObservationIgnored nonisolated(unsafe) private var observers: [NSObjectProtocol] = []
+    @PerceptionIgnored private var player: AVAudioPlayer?
+    @PerceptionIgnored private var delegate: Delegate?
+    @PerceptionIgnored private var ticker: Task<Void, Never>?
+    @PerceptionIgnored private var load: Task<Void, Never>?
+    @PerceptionIgnored private var generation = 0
+    @PerceptionIgnored nonisolated(unsafe) private var observers: [NSObjectProtocol] = []
 
     init() {
         // A call takes the audio, and the app has none in the background.
@@ -253,7 +254,8 @@ struct VoiceCapsule: View {
 
     private var player: VoiceNotePlayer { .shared }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let phase = player.phase(of: voice)
         let total = player.duration(of: voice)
         let width = Self.waveformWidth(seconds: total)
@@ -290,6 +292,8 @@ struct VoiceCapsule: View {
         .accessibilityElement(children: .contain)
     }
 
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
     @ViewBuilder
     private func glyph(_ phase: VoiceNotePlayer.Phase) -> some View {
         ZStack {
@@ -317,7 +321,8 @@ struct VoiceWaveformView: View {
     let progress: Double
     let tint: Color
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Canvas { ctx, size in
             let count = VoiceCapsule.barCount(width: size.width)
             let heights = VoiceWaveform.bars(waveform, count: count)
@@ -333,6 +338,9 @@ struct VoiceWaveformView: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// A ring that turns once every 0.8s; under reduced motion it breathes
@@ -341,5 +349,9 @@ struct VoiceSpinner: View {
     let color: Color
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    var body: some View { RingSpinner(color: color, still: reduceMotion) }
+    @ViewBuilder
+    var _observedBody: some View { RingSpinner(color: color, still: reduceMotion) }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

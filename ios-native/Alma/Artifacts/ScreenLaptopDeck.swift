@@ -7,6 +7,7 @@
 // fingers up and down zoom the picture in the lid.
 
 import SwiftUI
+import Perception
 import UIKit
 
 /// What the deck's middle is.
@@ -93,7 +94,9 @@ struct ScreenLaptopDeck: View {
 
     var body: some View {
         GeometryReader { g in
-            let m = ScreenLaptopMetrics(size: CGSize(width: g.size.width, height: max(0, g.size.height - bottomInset)))
+            WithPerceptionTracking {
+
+                let m = ScreenLaptopMetrics(size: CGSize(width: g.size.width, height: max(0, g.size.height - bottomInset)))
             VStack(spacing: 0) {
                 if m.strip > 0 {
                     ZStack {
@@ -132,9 +135,11 @@ struct ScreenLaptopDeck: View {
                 }
             }
             .allowsHitTesting(lit)
+            }
+
         }
         .environment(\.colorScheme, scheme)
-        .onChange(of: live.windowsSupported, initial: true) { _, on in
+        .onChangeCompat(of: live.windowsSupported, initial: true) { _, on in
             if on, live.windowChoices.isEmpty { live.requestWindows() }
         }
     }
@@ -405,7 +410,8 @@ struct ScreenDockApps: View {
         return kept + apps.filter { !order.contains(Self.key($0)) }
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let list = shown
         let s = Self.scales(count: list.count, icon: icon, finger: still ? nil : finger, magnify: magnify)
         let dx = Self.shifts(s, icon: icon)
@@ -438,7 +444,7 @@ struct ScreenDockApps: View {
         .animation(M.enter.animation(0.2), value: notice)
         .contentShape(Capsule())
         .gesture(drag(list))
-        .onChange(of: apps.map(Self.key), initial: true) { _, keys in
+        .onChangeCompat(of: apps.map(Self.key), initial: true) { _, keys in
             order = order.filter(keys.contains) + keys.filter { !order.contains($0) }
         }
         .accessibilityElement(children: .contain)
@@ -457,6 +463,8 @@ struct ScreenDockApps: View {
         }
         #endif
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     @ViewBuilder private func tile(_ c: ScreenWindowChoice) -> some View {
         if let image = c.icon {
@@ -537,7 +545,7 @@ struct ScreenDockApps: View {
                     let i = Self.pick(count: list.count, icon: icon, x: v.location.x)
                     if list.indices.contains(i) { choose(list[i]) }
                 }
-                withAnimation(M.enter.animation(0.18)) {
+                withCompatAnimation(M.enter.animation(0.18), duration: Double(0.18)) {
                     magnify = 0
                 } completion: {
                     if !touching {
@@ -609,7 +617,8 @@ private struct DeckRound: View {
     var side: CGFloat = 30
     var on = false
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Image(systemName: symbol)
             .font(.system(size: side * 0.42, weight: .medium))
             .foregroundStyle(on ? Theme.Deck.onMic : Theme.Deck.controlFg)
@@ -618,6 +627,9 @@ private struct DeckRound: View {
             .overlay { Circle().strokeBorder(Theme.Deck.padEdge, lineWidth: on ? 0 : 0.5) }
             .contentShape(Circle())
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 private struct DeckRoundButton: View {
@@ -626,7 +638,8 @@ private struct DeckRoundButton: View {
     let id: String
     let action: () -> Void
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Button {
             Haptics.selection()
             action()
@@ -637,6 +650,9 @@ private struct DeckRoundButton: View {
         .accessibilityLabel(label)
         .accessibilityIdentifier(id)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// Brightness or volume: one round button that opens into − symbol +,
@@ -656,7 +672,8 @@ private struct DeckStepper: View {
 
     private var expanded: Bool { open == id }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HStack(spacing: 0) {
             if expanded { step("minus", down, "Down") }
             Button {
@@ -679,9 +696,11 @@ private struct DeckStepper: View {
         .overlay { Capsule().strokeBorder(Theme.Deck.padEdge, lineWidth: 0.5) }
         // Opening is a change of shape on screen: strong ease-in-out.
         .animation(reduceMotion ? nil : ScreenLaptopMotion.move.animation(0.22), value: expanded)
-        .onChange(of: expanded) { _, now in if now { wait() } }
+        .onChangeCompat(of: expanded) { _, now in if now { wait() } }
         .onDisappear { idle?.cancel() }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func step(_ glyph: String, _ key: String, _ name: String) -> some View {
         Button {
@@ -696,7 +715,7 @@ private struct DeckStepper: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.pressable)
-        .buttonRepeatBehavior(.enabled)
+        .compatButtonRepeatEnabled()
         .transition(.opacity)
         .accessibilityLabel(Text(label) + Text(verbatim: " ") + Text(LocalizedStringKey(name)))
         .accessibilityIdentifier("laptop.\(id).\(name.lowercased())")

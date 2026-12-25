@@ -1,5 +1,6 @@
 #if DEBUG
 import SwiftUI
+import Perception
 
 /// Boards with no pairing (ALMA_DEV_SCREEN=board): the real boards page
 /// over the agents list, against a stand-in Mac that keeps boards in memory
@@ -28,7 +29,12 @@ struct DevBoardSurface: View {
             Group {
                 if let first = path.first { AgentRoute.page(for: first) }
             }
-            .navigationDestination(for: String.self) { AgentRoute.page(for: $0) }
+            .navigationDestination(for: String.self) { _pw0 in
+        WithPerceptionTracking {
+                AgentRoute.page(for: _pw0)
+            
+        }
+    }
         }
     }
 
@@ -52,11 +58,16 @@ struct DevBoardSurface: View {
             } else {
                 NavigationStack(path: $path) {
                     AgentsHomeView()
-                        .navigationDestination(for: String.self) { AgentRoute.page(for: $0) }
+                        .navigationDestination(for: String.self) { _pw0 in
+        WithPerceptionTracking {
+                AgentRoute.page(for: _pw0)
+            
+        }
+    }
                 }
             }
         }
-        .onChange(of: app.requestedThreadId) { _, id in
+        .onChangeCompat(of: app.requestedThreadId) { _, id in
             guard !real, let id else { return }
             let push = app.requestedPush
             app.requestedThreadId = nil

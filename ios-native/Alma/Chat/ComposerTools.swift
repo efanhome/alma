@@ -1,4 +1,5 @@
 import SwiftUI
+import Perception
 
 /// The tools row under a conversation's field, as on the desktop: +, More,
 /// reasoning effort, the model, then the context ring beside send
@@ -14,7 +15,8 @@ enum ComposerTools {
 struct ToolFace<Content: View>: View {
     @ViewBuilder var content: Content
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HStack(spacing: 5) { content }
             .font(.footnote.weight(.medium))
             .foregroundStyle(Theme.Personal.ink.opacity(0.75))
@@ -23,6 +25,9 @@ struct ToolFace<Content: View>: View {
             .frame(minWidth: ComposerTools.size, minHeight: ComposerTools.size)
             .contentShape(Capsule())
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// More: what the conversation can do beyond a message, as the desktop's ⋯.
@@ -33,7 +38,8 @@ struct ComposerMoreButton: View {
     @Binding var open: Bool
     @State private var pressed = false
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         ToolFace { Image(systemName: "ellipsis").font(.system(size: 16, weight: .semibold)) }
             .opacity(pressed ? 0.7 : 1)
             .accessibilityHidden(true)
@@ -42,6 +48,9 @@ struct ComposerMoreButton: View {
                                  items: items, open: $open, pressed: $pressed)
             }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// How hard the model thinks: the level in use, a menu of the model's levels.
@@ -56,7 +65,8 @@ struct ComposerEffortButton: View {
 
     private var level: String { selection.map(ModelPickerView.label) ?? unset }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         // Short of room (a long model name beside it), the glyph alone;
         // the menu still says the level (ComposerBarLayout.Yields).
         ToolFace {
@@ -84,6 +94,9 @@ struct ComposerEffortButton: View {
                              open: $open, pressed: $pressed)
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// The model in use; a tap opens the picker. It stays in the tools row:
@@ -101,7 +114,8 @@ struct ComposerModelButton: View {
     var identifier = "composerModel"
     let action: () -> Void
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Button {
             Haptics.selection()
             action()
@@ -112,6 +126,9 @@ struct ComposerModelButton: View {
         .accessibilityLabel(String(localized: "Model, \([title, detail].compactMap { $0 }.joined(separator: ", "))"))
         .accessibilityIdentifier(identifier)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// The model button's face, for a sheet's button and a menu's alike.
@@ -120,7 +137,8 @@ struct ComposerModelFace: View {
     let title: String
     var detail: String? = nil
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         ToolFace {
             ModelMark(modelID: modelID)
             VStack(alignment: .leading, spacing: 0) {
@@ -139,6 +157,9 @@ struct ComposerModelFace: View {
                 .foregroundStyle(Theme.Personal.ink.opacity(0.4))
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// How full the context window is: a ring, and the figure beside it once
@@ -181,21 +202,23 @@ struct ComposerContextRing: View {
         }
         .buttonStyle(.plain)
         .popover(isPresented: $showsDetail) {
-            VStack(alignment: .leading, spacing: 10) {
-                Text("Context: \(ContextUsage.tokens(usage.totalTokens)) / \(ContextUsage.tokens(usage.contextWindow)) tokens (\(usage.shown)%)")
-                    .monospacedDigit()
-                if let onCompact {
-                    Button("Compact context") {
-                        showsDetail = false
-                        onCompact()
+            WithPerceptionTracking {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Context: \(ContextUsage.tokens(usage.totalTokens)) / \(ContextUsage.tokens(usage.contextWindow)) tokens (\(usage.shown)%)")
+                        .monospacedDigit()
+                    if let onCompact {
+                        Button("Compact context") {
+                            showsDetail = false
+                            onCompact()
+                        }
+                        .fontWeight(.medium)
                     }
-                    .fontWeight(.medium)
                 }
+                .font(.footnote)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .compatPresentationCompactPopover()
             }
-            .font(.footnote)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .presentationCompactAdaptation(.popover)
         }
         .accessibilityLabel(String(localized: "Context \(usage.shown)% full"))
         .accessibilityIdentifier("composerContext")

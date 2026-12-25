@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import Perception
 import XCTest
 @testable import Alma
 
@@ -19,14 +20,18 @@ final class RowsAfterPushTests: XCTestCase {
         super.tearDown()
     }
 
-    @Observable final class Stage { var path: [String] = [] }
+    @Perceptible final class Stage { var path: [String] = [] }
 
     struct Pages: View {
-        @Bindable var stage: Stage
+        @CompatBindable var stage: Stage
         let model: ThreadModel
         var body: some View {
             NavigationStack(path: $stage.path) {
-                Text("List").navigationDestination(for: String.self) { _ in ChatView(model: model) }
+                Text("List").navigationDestination(for: String.self) {_ in
+            WithPerceptionTracking {
+                ChatView(model: model)
+            }
+        }
             }
         }
     }

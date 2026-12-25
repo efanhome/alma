@@ -4,7 +4,7 @@
 // bar and the battle sheet use live here too, so tests can read them.
 
 import Foundation
-import Observation
+import Perception
 
 /// Where a chat's operation is asked: its ref on the computer that shows
 /// it, and, for a herdr chat on another computer, the ref the paired Mac's
@@ -37,7 +37,7 @@ struct LegionContext: Equatable, Hashable, Sendable {
 }
 
 @MainActor
-@Observable
+@Perceptible
 final class LegionModel {
     /// The operation as last fetched; nil for a chat in none.
     private(set) var view: LegionOpView?
@@ -45,12 +45,12 @@ final class LegionModel {
     var error: String?
     /// What is being sent: an ask's id, "pause" or "go".
     private(set) var sending: String?
-    @ObservationIgnored private var backend: (any Backend)?
+    @PerceptionIgnored private var backend: (any Backend)?
     /// The pairing whose server answered (nil: the one on screen): where
     /// a member's conversation is opened from.
-    @ObservationIgnored private(set) var scope: String?
-    @ObservationIgnored private var key: LegionContext?
-    @ObservationIgnored private let nap = PollNap()
+    @PerceptionIgnored private(set) var scope: String?
+    @PerceptionIgnored private var key: LegionContext?
+    @PerceptionIgnored private let nap = PollNap()
 
     /// The bar shows while the operation is under way.
     var shows: Bool { view?.isActive == true }

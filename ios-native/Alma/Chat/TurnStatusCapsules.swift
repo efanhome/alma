@@ -4,6 +4,7 @@
 // and the subagents still out.
 
 import SwiftUI
+import Perception
 
 struct TurnStatusCapsules: View {
     /// Handed in, never read from the environment: this sits in the
@@ -42,17 +43,19 @@ struct TurnStatusCapsules: View {
                     Text("Working")
                         .font(.footnote.weight(.semibold))
                     if let startedAt {
-                        TimelineView(.periodic(from: startedAt, by: 1)) { ctx in
-                            HStack(spacing: 7) {
-                                Text(Self.elapsed(from: startedAt, to: ctx.date))
-                                if let rate = model.speed.rate(at: ctx.date) {
-                                    Text("\(Int(rate.rounded())) tok/s")
-                                        .transition(.opacity)
+                        TimelineView(.periodic(from: startedAt, by: 1)) {ctx in
+                            WithPerceptionTracking {
+                                HStack(spacing: 7) {
+                                    Text(Self.elapsed(from: startedAt, to: ctx.date))
+                                    if let rate = model.speed.rate(at: ctx.date) {
+                                        Text("\(Int(rate.rounded())) tok/s")
+                                            .transition(.opacity)
+                                    }
                                 }
+                                .font(.footnote)
+                                .monospacedDigit()
+                                .foregroundStyle(.secondary)
                             }
-                            .font(.footnote)
-                            .monospacedDigit()
-                            .foregroundStyle(.secondary)
                         }
                     }
                 }
@@ -114,7 +117,8 @@ struct QueuedStrip: View {
     let sendNow: () -> Void
     let remove: () -> Void
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HStack(spacing: 8) {
             Image(systemName: "clock").font(.caption.weight(.semibold)).foregroundStyle(Theme.accent)
             Text(text).font(.caption).foregroundStyle(.secondary).lineLimit(1)
@@ -145,11 +149,15 @@ struct QueuedStrip: View {
         .padding(.horizontal, Theme.Spacing.gutter)
         .padding(.top, 6)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// "Branching…" over the composer while a Branch is on its way.
 struct BranchingCapsule: View {
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HStack(spacing: 7) {
             ProgressView().controlSize(.mini)
             Text("Branching…").font(.footnote.weight(.semibold))
@@ -161,4 +169,7 @@ struct BranchingCapsule: View {
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("branchingCapsule")
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

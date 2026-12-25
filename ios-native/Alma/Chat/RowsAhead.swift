@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import Perception
 
 /// Rows of the conversation built before the page reaches them.
 ///
@@ -309,16 +310,16 @@ final class RowRoom: UIScrollView {
 /// time (PM-439). A long reply takes as long to build as eight frames last.
 /// Built whole, it stopped the page once for every reply that came in; a
 /// block of it fits in what one frame leaves over.
-@MainActor @Observable
+@MainActor @Perceptible
 final class RowSlices {
     /// How many of the first slices of each reply in the row are there. None
     /// at first: what is around them takes as long to build as a block does.
-    @ObservationIgnored private var there = 0
+    @PerceptionIgnored private var there = 0
     /// The longest reply in the row, in slices, once it is laid out: a block
     /// is one, a table one for every few of its rows (PlainTable.Slices).
-    @ObservationIgnored private var most = 0
+    @PerceptionIgnored private var most = 0
     /// Something comes under the replies (BuiltLast).
-    @ObservationIgnored private var hasEnd = false
+    @PerceptionIgnored private var hasEnd = false
     /// Read by a reply that is cut short, and by no other: a row that is
     /// whole is not drawn again to hear so.
     private var grown = 0
@@ -377,9 +378,13 @@ struct BuiltLast<Content: View>: View {
     @ViewBuilder let content: Content
     @Environment(\.rowSlices) private var slices
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         if slices?.end() ?? true { content }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// A row of the conversation, built.

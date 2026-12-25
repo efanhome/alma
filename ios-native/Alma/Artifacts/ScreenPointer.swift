@@ -4,6 +4,7 @@
 // wherever that pointer is (see PageTouchSurface's trackpad).
 
 import SwiftUI
+import Perception
 
 /// The pointer: a macOS arrow, its tip on the spot the next click hits.
 /// It reads the model's position itself, so a moving pointer redraws only
@@ -23,7 +24,8 @@ struct ScreenCursor: View {
     /// the two pointers apart.
     var front = true
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let size = live.displaySize
         let k = size.width > 0 ? fit.width / size.width * zoom.scale : 0
         let at = Self.spot(live.cursor, display: size, fit: fit, zoom: zoom)
@@ -49,6 +51,8 @@ struct ScreenCursor: View {
         .allowsHitTesting(false)
         .accessibilityHidden(!Self.exposed)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     /// Where Mac point `p` is drawn in the stage's box: its fraction of
     /// the display across and down, each on its own, of the picture as
@@ -115,7 +119,8 @@ struct ScreenCursorShape {
 private struct ArrowCursor: View {
     let height: CGFloat
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let shape = ArrowShape()
         ZStack(alignment: .topLeading) {
             shape.stroke(Color.white, style: StrokeStyle(lineWidth: 2.4, lineJoin: .round))
@@ -124,6 +129,9 @@ private struct ArrowCursor: View {
         .frame(width: height * ArrowShape.aspect, height: height, alignment: .topLeading)
         .shadow(color: .black.opacity(0.35), radius: 1.6, x: 0, y: 1)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// The arrow's outline, tip at the top-left corner.
@@ -155,7 +163,8 @@ struct ScreenMouseModeButton: View {
     var floating = false
     @AppStorage(ScreenLiveModel.padKey) private var padOn = true
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Button {
             Haptics.selection()
             withAnimation(Motion.snappy) { live.mouseMode.toggle() }
@@ -165,7 +174,7 @@ struct ScreenMouseModeButton: View {
                 .foregroundStyle(live.mouseMode ? Theme.accent : Theme.Text.primary)
                 .frame(width: floating ? 30 : 28, height: floating ? 30 : 28)
                 .contentShape(Rectangle())
-                .contentTransition(.symbolEffect(.replace))
+                .compatSymbolReplaceTransition()
         }
         .buttonStyle(.plain)
         .floatingChrome(Circle(), interactive: false, when: floating)
@@ -187,6 +196,9 @@ struct ScreenMouseModeButton: View {
         .accessibilityValue(live.mouseMode ? "On" : "Off")
         .accessibilityHint("Move a pointer with your finger, like a trackpad, instead of tapping where you touch")
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// The gestures of the mode in use: once, the first time each mode is
@@ -214,7 +226,8 @@ struct ScreenMouseHint: View {
         ("plus.magnifyingglass", "Zoom", "Pinch, then slide two fingers"),
     ]
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 10) {
                 Image(systemName: live.mouseMode ? "cursorarrow" : "hand.point.up.left")
@@ -273,6 +286,9 @@ struct ScreenMouseHint: View {
         .padding(.bottom, 12)
         .accessibilityElement(children: .contain)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// Where the zoomed view is on the whole screen (Yosei's): the screen
@@ -291,7 +307,8 @@ struct ScreenMinimap: View {
             && fit.width > 0 && fit.height > 0
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let w: CGFloat = min(120, max(60, viewport.width * 0.28))
         let h = fit.width > 0 ? w * fit.height / fit.width : 0
         ZStack(alignment: .topLeading) {
@@ -320,7 +337,7 @@ struct ScreenMinimap: View {
         .opacity(shown && zoomed ? 1 : 0)
         .animation(.timingCurve(0.23, 1, 0.32, 1, duration: shown ? 0.16 : 0.24), value: shown)
         .allowsHitTesting(false)
-        .onChange(of: zoom) { _, _ in
+        .onChangeCompat(of: zoom) { _, _ in
             guard zoomed else { shown = false; return }
             shown = true
             tick += 1
@@ -335,4 +352,7 @@ struct ScreenMinimap: View {
         .accessibilityElement()
         .accessibilityIdentifier("screen.minimap")
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

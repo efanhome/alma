@@ -2,10 +2,10 @@
 // the ledger that keeps snapshots from clobbering live writes.
 
 import Foundation
-import Observation
+import Perception
 
 @MainActor
-@Observable
+@Perceptible
 final class ThreadModel {
     /// The server id. A draft starts out with its client-side draft id
     /// and takes the real one once the row exists.
@@ -19,13 +19,13 @@ final class ThreadModel {
     /// The title a draft's row is created with.
     private var draftTitle = ChatThread.untitled
     /// A draft's row was made on the Mac.
-    @ObservationIgnored var onCreated: (@MainActor (ChatThread) -> Void)?
+    @PerceptionIgnored var onCreated: (@MainActor (ChatThread) -> Void)?
     /// A new lead (New Lead, or Lead mode switched on in the draft): its
     /// row turns Lead mode on before the first message goes, so the first
     /// turn already leads.
     var startsLead = false
     /// Whether the chat has a stocking in it, and so snow.
-    @ObservationIgnored let christmas = Christmas.Scan()
+    @PerceptionIgnored let christmas = Christmas.Scan()
     private unowned let app: AppModel
     /// The paired computer this conversation is on. A model can outlive a
     /// switch to another computer (a send awaiting its upload, an ack
@@ -64,12 +64,12 @@ final class ThreadModel {
     /// rather than scanning every message on pure text delta flushes.
     private(set) var hasSubagentCalls = false
     private(set) var subagentCalls: [Part] = []
-    @ObservationIgnored private var suppressSubagentRefresh = false
+    @PerceptionIgnored private var suppressSubagentRefresh = false
     /// Monotonic revision bumped whenever non-streaming message mutations occur
     /// so ChatView and ChatCollectionView can skip O(N) scans during text streaming.
-    @ObservationIgnored private(set) var nonStreamingMutationTick = 0
-    @ObservationIgnored private(set) var userMarksRevision = 0
-    @ObservationIgnored private(set) var recentStreamingIds: Set<String> = []
+    @PerceptionIgnored private(set) var nonStreamingMutationTick = 0
+    @PerceptionIgnored private(set) var userMarksRevision = 0
+    @PerceptionIgnored private(set) var recentStreamingIds: Set<String> = []
     /// Each reply's activity segments as the reader folded them, by
     /// TurnFold.key: the user message's fold-all sets a whole turn's.
     var segmentFold: [String: Bool] = [:]
@@ -91,11 +91,11 @@ final class ThreadModel {
     }
     /// Liveness: if a generating turn sees no WS activity for 25s (e.g. missed
     /// `thread_generating:false`), trigger one quiet reconciliation fetch.
-    @ObservationIgnored private var lastStreamActivityAt = Date.distantPast
+    @PerceptionIgnored private var lastStreamActivityAt = Date.distantPast
     /// The running reply's speed, read by the Working capsule once a second.
-    @ObservationIgnored private(set) var speed = StreamSpeed()
-    @ObservationIgnored private var streamLivenessTask: Task<Void, Never>?
-    @ObservationIgnored private var stopReconcileTask: Task<Void, Never>?
+    @PerceptionIgnored private(set) var speed = StreamSpeed()
+    @PerceptionIgnored private var streamLivenessTask: Task<Void, Never>?
+    @PerceptionIgnored private var stopReconcileTask: Task<Void, Never>?
     static let streamStallSeconds: TimeInterval = 25
     static let stopReconcileSeconds: TimeInterval = 4
     /// When the flag last changed: a fetch requested before that is older
@@ -125,7 +125,7 @@ final class ThreadModel {
     /// owns the dictation; these are how the button outside it reaches it.
     var composerMicShown = false
     var composerMicHeld = false
-    @ObservationIgnored var composerMic: ComposerMicActions?
+    @PerceptionIgnored var composerMic: ComposerMicActions?
     /// Bumped when the user sends: the list follows their own message.
     private(set) var sendTick = 0
     /// The sent words flying from the composer to their bubble.
@@ -179,11 +179,11 @@ final class ThreadModel {
     private var accumulators: [String: DeltaAccumulator] = [:]
     private var earlyDeltas: [String: [MessageDelta]] = [:]
     private var gapResync = GapResync()
-    @ObservationIgnored private var missedTurn = MissedTurn()
+    @PerceptionIgnored private var missedTurn = MissedTurn()
     private var gapResyncTask: Task<Void, Never>?
-    @ObservationIgnored private var dirtyStreamingIds: Set<String> = []
-    @ObservationIgnored private var lastDeltaFlush: TimeInterval = 0
-    @ObservationIgnored private var deltaFlushTask: Task<Void, Never>?
+    @PerceptionIgnored private var dirtyStreamingIds: Set<String> = []
+    @PerceptionIgnored private var lastDeltaFlush: TimeInterval = 0
+    @PerceptionIgnored private var deltaFlushTask: Task<Void, Never>?
     private static let structuralDeltaTypes: Set<String> = [
         "part_add", "part_update", "text_done", "tool_output_set", "metadata_update",
     ]
@@ -652,9 +652,9 @@ final class ThreadModel {
         followUp = true
     }
     static let staleLoad: TimeInterval = 10
-    @ObservationIgnored private var loadGeneration = 0
-    @ObservationIgnored private var loadStartedAt: Date?
-    @ObservationIgnored private var followUp = false
+    @PerceptionIgnored private var loadGeneration = 0
+    @PerceptionIgnored private var loadStartedAt: Date?
+    @PerceptionIgnored private var followUp = false
 
     /// When the latest load was asked for.
     private(set) var loadAskedAt: Date?
@@ -1475,7 +1475,7 @@ final class ThreadModel {
 
     /// The guide under the turn that needed the user's browser, kept here so
     /// it doesn't start over when its row does.
-    @ObservationIgnored private(set) var browserGuide: BrowserGuideModel?
+    @PerceptionIgnored private(set) var browserGuide: BrowserGuideModel?
 
     func follow(_ want: BrowserGuide.Want) {
         if let g = browserGuide, g.messageId == want.messageId {

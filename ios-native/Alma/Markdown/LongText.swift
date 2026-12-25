@@ -6,6 +6,7 @@
 // screen — as the desktop does (msg_huge.go).
 
 import SwiftUI
+import Perception
 
 enum LongText {
     /// UTF-8 bytes shown in a chat row: some 8,000 CJK characters, 24,000
@@ -172,7 +173,11 @@ struct LongTextNote: View {
                 .foregroundStyle(Theme.accent)
                 .buttonStyle(.plain)
         }
-        .sheet(isPresented: $open) { LongTextSheet(text: full) }
+        .sheet(isPresented: $open) {
+            WithPerceptionTracking {
+                LongTextSheet(text: full)
+            }
+        }
     }
 }
 
@@ -192,8 +197,10 @@ struct LongTextSheet: View {
         NavigationStack {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 10) {
-                    ForEach(pieces.indices, id: \.self) { i in
-                        MarkdownText(text: pieces[i])
+                    WithPerceptionTracking {
+                        ForEach(pieces.indices, id: \.self) { i in
+                            MarkdownText(text: pieces[i])
+                        }
                     }
                 }
                 .padding(.horizontal, 18)
@@ -264,7 +271,11 @@ struct LongReplyRow: View, Equatable {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, Theme.Spacing.gutter)
-        .sheet(isPresented: $selecting) { SelectTextSheet(text: text, onQuote: nil) }
+        .sheet(isPresented: $selecting) {
+            WithPerceptionTracking {
+                SelectTextSheet(text: text, onQuote: nil)
+            }
+        }
     }
 }
 
@@ -274,7 +285,8 @@ struct LongReplyEnd: View {
     let message: ChatMessage
     let personal: Bool
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         BuiltLast {
             EndResourceCards(resources: message.endResources)
                 .padding(.leading, personal ? 4 : 0)
@@ -287,4 +299,7 @@ struct LongReplyEnd: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

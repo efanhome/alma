@@ -16,6 +16,7 @@ import cmark_gfm
 import cmark_gfm_extensions
 import SwiftUI
 import UIKit
+import Perception
 
 @MainActor
 struct ProseDoc {
@@ -458,9 +459,11 @@ struct ProseMetrics {
     private struct Probe: View {
         let found: (CGRect) -> Void
         var body: some View {
-            GeometryReader { g in
-                let _ = found(g.frame(in: .global))
-                Color.clear
+            GeometryReader {g in
+                WithPerceptionTracking {
+                    let _ = found(g.frame(in: .global))
+                    Color.clear
+                }
             }
         }
     }

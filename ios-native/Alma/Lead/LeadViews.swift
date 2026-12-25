@@ -5,6 +5,7 @@
 // only for what waits on the person.
 
 import SwiftUI
+import Perception
 
 /// A thread's state: a dot (breathing while it works), a check once done,
 /// a fainter one once its work is in.
@@ -15,7 +16,8 @@ struct LeadDot: View {
     /// Visual effects off (or Reduce Motion): no breathing.
     @PlainEffects private var plain
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         ZStack {
             switch state {
             case .done, .settled:
@@ -35,6 +37,8 @@ struct LeadDot: View {
         .accessibilityHidden(true)
     }
 
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
     static func color(_ s: LeadState) -> Color {
         switch s {
         case .working: Theme.Text.primary
@@ -52,7 +56,8 @@ struct LeadAgentMark: View {
     let agent: String
     var size: CGFloat = 13
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Group {
             if let kind = AgentKind(rawValue: agent) {
                 Image(kind.image).resizable().scaledToFit()
@@ -67,6 +72,9 @@ struct LeadAgentMark: View {
         .frame(width: size, height: size)
         .accessibilityLabel(Lead.agentTitle(agent))
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 // MARK: - Strip
@@ -76,7 +84,8 @@ struct LeadStrip: View {
     let open: () -> Void
     @AppStorage(LeadThreadSort.defaultsKey) private var sort = LeadThreadSort.default
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let shown = links.shown(sortedBy: sort)
         let waits = Lead.waits(links)
         HStack(spacing: 8) {
@@ -134,6 +143,9 @@ struct LeadStrip: View {
         .accessibilityAction { open() }
         .accessibilityIdentifier("leadStrip")
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 // MARK: - Banners
@@ -144,7 +156,8 @@ struct LeadBanners: View {
     let links: LeadLinks
     let open: (LeadOpen) -> Void
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(alignment: .leading, spacing: 6) {
             if let lead = links.ledBy {
                 line(Lead.ledBy(lead), symbol: "arrow.up.left") { open(lead.open) }
@@ -159,6 +172,8 @@ struct LeadBanners: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, Theme.Spacing.gutter)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func line(_ text: String, symbol: String, action: @escaping () -> Void) -> some View {
         Button {
@@ -285,19 +300,25 @@ struct LeadSheet: View {
             }
             .alert(String(localized: "lead.failed", defaultValue: "Couldn't change the lead"),
                    isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) {
-                Button(String(localized: "OK"), role: .cancel) { model.error = nil }
-            } message: {
-                Text(model.error ?? "")
+                WithPerceptionTracking {
+                    Button(String(localized: "OK"), role: .cancel) { model.error = nil }
+                }
+            }message: {
+                WithPerceptionTracking {
+                    Text(model.error ?? "")
+                }
             }
-            .navigationDestination(for: String.self) { ref in
-                LeadDetailPage(model: model, ref: ref, open: open) { path.removeAll() }
+            .navigationDestination(for: String.self) {ref in
+                WithPerceptionTracking {
+                    LeadDetailPage(model: model, ref: ref, open: open) { path.removeAll() }
+                }
             }
         }
         .onAppear { loadGoal() }
-        .onChange(of: model.links?.lead?.goal) { _, _ in if !goalFocused { loadGoal(force: true) } }
-        .onChange(of: goalFocused) { _, focused in if !focused { saveGoal() } }
+        .onChangeCompat(of: model.links?.lead?.goal) { _, _ in if !goalFocused { loadGoal(force: true) } }
+        .onChangeCompat(of: goalFocused) { _, focused in if !focused { saveGoal() } }
         .onDisappear { saveGoal() }
-        .onChange(of: model.links?.lead?.active) { _, _ in modeOverride = nil }
+        .onChangeCompat(of: model.links?.lead?.active) { _, _ in modeOverride = nil }
     }
 
     private var sortMenu: some View {
@@ -414,7 +435,8 @@ struct LeadCard: View {
     let child: LeadChild
     var ask: LeadAsk?
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let why = ask?.line ?? (child.ciFailed ? Lead.ciFailed : nil)
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             LeadAgentMark(agent: child.agent, size: 14)
@@ -445,6 +467,9 @@ struct LeadCard: View {
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 // MARK: - Hosting
@@ -467,7 +492,8 @@ private struct LeadLinksHost: ViewModifier {
     @State private var picked: LeadChild?
     @State private var openError: String?
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         content
             // A bar, not an overlay: the conversation starts below the
             // lines and blurs out under them, as under the header.
@@ -491,33 +517,46 @@ private struct LeadLinksHost: ViewModifier {
                 picked = nil
                 go(c.open)
             }) {
-                LeadSheet(model: model, allowsLeadMode: allowsLeadMode, thread: thread) { c in
-                    picked = c
-                    sheetShown = false
+                WithPerceptionTracking {
+                    LeadSheet(model: model, allowsLeadMode: allowsLeadMode, thread: thread) { c in
+                        picked = c
+                        sheetShown = false
+                    }
+                    .presentationDetents([.large])
+                    .swarmFormSizing()
                 }
-                .presentationDetents([.large])
-                .swarmFormSizing()
             }
             // Lead mode switched from a menu: the sheet has its own alert,
             // and without this one a failure there was silent.
             .alert(String(localized: "lead.failed", defaultValue: "Couldn't change the lead"),
                    isPresented: Binding(get: { model.error != nil && !sheetShown }, set: { if !$0 { model.error = nil } })) {
-                Button(String(localized: "OK"), role: .cancel) { model.error = nil }
-            } message: {
-                Text(model.error ?? "")
+                WithPerceptionTracking {
+                    Button(String(localized: "OK"), role: .cancel) { model.error = nil }
+                }
+            }message: {
+                WithPerceptionTracking {
+                    Text(model.error ?? "")
+                }
             }
             .alert(String(localized: "lead.cantOpen", defaultValue: "Couldn't open it"),
                    isPresented: Binding(get: { openError != nil }, set: { if !$0 { openError = nil } })) {
-                Button(String(localized: "OK"), role: .cancel) { openError = nil }
-            } message: {
-                Text(openError ?? "")
+                WithPerceptionTracking {
+                    Button(String(localized: "OK"), role: .cancel) { openError = nil }
+                }
+            }message: {
+                WithPerceptionTracking {
+                    Text(openError ?? "")
+                }
             }
             #if DEBUG
-            .onChange(of: model.showsStrip) { _, shows in
+            .onChangeCompat(of: model.showsStrip) { _, shows in
                 if shows, ["lead", "thread"].contains(DevLeadFixture.autoOpen) { sheetShown = true }
             }
             #endif
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
 
     /// The thread the sheet opens on; the list without one.
     private var thread: String? {

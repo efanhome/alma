@@ -6,6 +6,7 @@
 // again, on the thread that scrolls.
 
 import SwiftUI
+import Perception
 import UIKit
 
 /// How fast the reveal goes: what is pending is spread over the time until
@@ -50,14 +51,14 @@ struct ProsePace {
 }
 
 /// A prose block drawn by us while it is written.
-@MainActor @Observable
+@MainActor @Perceptible
 final class ProseLive {
-    @ObservationIgnored private(set) var doc: ProseDoc
-    @ObservationIgnored var ink: ProseInk
-    @ObservationIgnored private(set) var layout: ProseLayout?
-    @ObservationIgnored private var metrics: ProseMetrics
-    @ObservationIgnored private var scale: CGFloat = 3
-    @ObservationIgnored weak var view: ProseUIView?
+    @PerceptionIgnored private(set) var doc: ProseDoc
+    @PerceptionIgnored var ink: ProseInk
+    @PerceptionIgnored private(set) var layout: ProseLayout?
+    @PerceptionIgnored private var metrics: ProseMetrics
+    @PerceptionIgnored private var scale: CGFloat = 3
+    @PerceptionIgnored weak var view: ProseUIView?
     /// The height as last told to SwiftUI. A change of it is the only thing
     /// a frame of the reveal asks SwiftUI to look at.
     private(set) var height: CGFloat = 0
@@ -65,7 +66,7 @@ final class ProseLive {
     private(set) var version = 0
 
     /// Sites whose icons are on their way.
-    @ObservationIgnored private var asked: Set<String> = []
+    @PerceptionIgnored private var asked: Set<String> = []
 
     init(_ doc: ProseDoc, metrics: ProseMetrics, front: Double, growing: String? = nil) {
         self.doc = doc
@@ -112,7 +113,7 @@ final class ProseLive {
 }
 
 /// A reply on its way out: which block the front is in, how each shows.
-@MainActor @Observable
+@MainActor @Perceptible
 final class ProseFlow {
     enum Show: Equatable {
         /// Written: MarkdownUI's own, as every reply that stands.
@@ -157,28 +158,28 @@ final class ProseFlow {
     /// All of it is out and nothing more comes.
     private(set) var settled = false
 
-    @ObservationIgnored private var text: String?
-    @ObservationIgnored private var streaming = false
-    @ObservationIgnored private var native = true
-    @ObservationIgnored private var typeSize = DynamicTypeSize.large
-    @ObservationIgnored private var blocks: [MarkdownBlock] = []
+    @PerceptionIgnored private var text: String?
+    @PerceptionIgnored private var streaming = false
+    @PerceptionIgnored private var native = true
+    @PerceptionIgnored private var typeSize = DynamicTypeSize.large
+    @PerceptionIgnored private var blocks: [MarkdownBlock] = []
     /// Characters in each block's source: its size until it is entered.
-    @ObservationIgnored private var sizes: [Double] = []
-    @ObservationIgnored private var pace = ProsePace()
+    @PerceptionIgnored private var sizes: [Double] = []
+    @PerceptionIgnored private var pace = ProsePace()
     /// The block the front is in, and its front when we do not draw it.
-    @ObservationIgnored private var at = 0
-    @ObservationIgnored private var cut = ProseInk()
-    @ObservationIgnored private var lives: [Int: ProseLive] = [:]
+    @PerceptionIgnored private var at = 0
+    @PerceptionIgnored private var cut = ProseInk()
+    @PerceptionIgnored private var lives: [Int: ProseLive] = [:]
     /// What a block passed at once took over the pace, paid back before the
     /// front moves again.
-    @ObservationIgnored private var owed = 0.0
-    @ObservationIgnored private var idleFor = 0.0
-    @ObservationIgnored private var cutAt = 0.0
+    @PerceptionIgnored private var owed = 0.0
+    @PerceptionIgnored private var idleFor = 0.0
+    @PerceptionIgnored private var cutAt = 0.0
     /// The text ends in the middle of a link, which waits for the rest.
-    @ObservationIgnored private var held = false
-    @ObservationIgnored private var link: CADisplayLink?
-    @ObservationIgnored private var visible = false
-    @ObservationIgnored private var ticked = 0.0
+    @PerceptionIgnored private var held = false
+    @PerceptionIgnored private var link: CADisplayLink?
+    @PerceptionIgnored private var visible = false
+    @PerceptionIgnored private var ticked = 0.0
 
     /// iOS versions whose SwiftUI text was checked line by line against
     /// ProseLayout (ProseParityTests).
@@ -455,7 +456,8 @@ struct FlowingMarkdown: View {
 
     private struct Given: Equatable { let text: String; let streaming, native: Bool; let typeSize: DynamicTypeSize }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         // A translation is written into the block's own view, and a find
         // mark drawn on it.
         let native = find == nil && !(translatable && LiveTranslator.shared.active)
@@ -463,13 +465,16 @@ struct FlowingMarkdown: View {
         let _ = flow.start(text, streaming: streaming, whole: !fromStart, native: native, typeSize: typeSize)
         let flows = flow.started && !flow.settled
         MarkdownText(text: text, streaming: flows, flow: flows ? flow : nil)
-            .onChange(of: given) { _, g in
+            .onChangeCompat(of: given) { _, g in
                 guard flow.started else { return }
                 flow.set(g.text, streaming: g.streaming, whole: false, native: g.native, typeSize: g.typeSize)
             }
             .onAppear { flow.appear(true) }
             .onDisappear { flow.appear(false) }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 extension ProseFlow {
@@ -488,9 +493,13 @@ struct ProseBlockView: View {
     let live: ProseLive
     @Environment(\.openURL) private var openURL
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         ProseSurface(live: live, height: live.height, version: live.version, open: { openURL($0) })
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 private struct ProseSurface: UIViewRepresentable {

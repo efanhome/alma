@@ -4,13 +4,14 @@
 // live in the chrome, which fades out while the reader is zooming.
 
 import CoreTransferable
+import Perception
 import ImageIO
 import Photos
 import SwiftUI
 import UIKit
 
 /// Whoever wants to open an image drops it here; ChatView presents it.
-@MainActor @Observable
+@MainActor @Perceptible
 final class Lightbox {
     struct Item: Identifiable {
         let id = UUID()
@@ -29,7 +30,7 @@ final class Lightbox {
         let result: ImageAnnotation.Result
     }
     /// The conversation's images in reading order, asked for when one opens.
-    @ObservationIgnored var gallery: @MainActor () -> [String] = { [] }
+    @PerceptionIgnored var gallery: @MainActor () -> [String] = { [] }
 
     func show(_ image: UIImage, url: String, annotating: Bool = false) {
         Haptics.selection()
@@ -123,7 +124,7 @@ struct ImageLightboxView: View {
         .task(id: Detail(url: urls[index], use: annotating ? .marks : zoomed ? .zoom : .page)) {
             await sharpen(urls[index], for: annotating ? .marks : zoomed ? .zoom : .page)
         }
-        .onChange(of: index) { _, _ in bytes.keep(near) }
+        .onChangeCompat(of: index) { _, _ in bytes.keep(near) }
         .task(id: index) {
             // Once the pages have come to rest: letting go of a picture
             // builds pages again, and a turn has no frame to spare for it.
@@ -132,24 +133,32 @@ struct ImageLightboxView: View {
             pictures.keep(near)
         }
         .alert("Couldn't save", isPresented: Binding(get: { saveError != nil }, set: { if !$0 { saveError = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: { Text(saveError ?? "") }
+            WithPerceptionTracking {
+                Button("OK", role: .cancel) {}
+            }
+        }message: {
+            WithPerceptionTracking {
+                Text(saveError ?? "")
+            }
+        }
     }
 
     /// The open image with its neighbours on either side, a swipe away.
     private var pager: some View {
-        GeometryReader { geo in
-            let step = geo.size.width + Self.pageGap
-            ZStack {
-                ForEach(neighbours, id: \.self) { i in
-                    page(i)
-                        .offset(x: CGFloat(i - index) * step)
-                        .modifier(PageSlide(motion: motion))
-                        .task(id: PageKey(url: urls[i], box: box)) { await load(urls[i]) }
+        GeometryReader {geo in
+            WithPerceptionTracking {
+                let step = geo.size.width + Self.pageGap
+                ZStack {
+                    ForEach(neighbours, id: \.self) { i in
+                        page(i)
+                            .offset(x: CGFloat(i - index) * step)
+                            .modifier(PageSlide(motion: motion))
+                            .task(id: PageKey(url: urls[i], box: box)) { await load(urls[i]) }
+                    }
                 }
+                .onAppear { [size = geo.size] in measured(size) }
+                .onChangeCompat(of: geo.size) { _, size in measured(size) }
             }
-            .onAppear { [size = geo.size] in measured(size) }
-            .onChange(of: geo.size) { _, size in measured(size) }
         }
     }
 
@@ -288,7 +297,7 @@ struct ImageLightboxView: View {
                         }
                         .buttonStyle(.pressable)
                         circleButton(savedFlash ? "checkmark" : "arrow.down.to.line") { save(image) }
-                            .contentTransition(.symbolEffect(.replace))
+                            .compatSymbolReplaceTransition()
                     }
                 }
             }
@@ -369,7 +378,7 @@ struct ImageLightboxView: View {
 /// The open page's picture and its neighbours', each with the pixels a page
 /// can show. A Mac screenshot is 30 MB at full size, and whatever draws the
 /// page unpacks all of what it is given.
-@MainActor @Observable
+@MainActor @Perceptible
 private final class PagePictures {
     /// The open picture with every pixel a zoom can show, only while it is
     /// zoomed or being marked up.
@@ -383,7 +392,7 @@ private final class PagePictures {
     private var images: [String: UIImage]
     var sharp: Sharp?
     /// The page size, in pixels, `images` were made for.
-    @ObservationIgnored var made: [String: CGSize] = [:]
+    @PerceptionIgnored var made: [String: CGSize] = [:]
 
     init(_ url: String, _ image: UIImage) { images = [url: image] }
 
@@ -410,19 +419,23 @@ private struct PictureReader<Content: View>: View {
     let url: String
     @ViewBuilder let content: (UIImage?) -> Content
 
-    var body: some View { content(pictures.of(url)) }
+    @ViewBuilder
+    var _observedBody: some View { content(pictures.of(url)) }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 // MARK: - Pages under a swipe
 
 /// How far the pages have moved sideways. Read only by `PageSlide`: a swipe
 /// moves the pages and builds nothing else of the viewer again.
-@MainActor @Observable
+@MainActor @Perceptible
 private final class PageMotion {
     var offset: CGFloat = 0
     /// Where the pages are drawn right now, a spring under way included.
-    @ObservationIgnored let drawn = Drawn()
-    @ObservationIgnored private var start: CGFloat?
+    @PerceptionIgnored let drawn = Drawn()
+    @PerceptionIgnored private var start: CGFloat?
 
     /// Where this swipe took hold of the pages.
     func begin() -> CGFloat {
@@ -440,9 +453,13 @@ private final class PageMotion {
 private struct PageSlide: ViewModifier {
     let motion: PageMotion
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         content.modifier(Slide(x: motion.offset, drawn: motion.drawn))
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
 
     private struct Slide: GeometryEffect {
         var x: CGFloat
@@ -545,19 +562,21 @@ private struct ZoomableImage: View {
     private var maxScale: CGFloat { Self.maxScale }
 
     var body: some View {
-        GeometryReader { geo in
-            let fitted = fittedSize(in: geo.size)
-            Image(uiImage: image)
-                .resizable()
-                .aspectRatio(contentMode: .fit)
-                .frame(width: fitted.width, height: fitted.height)
-                .scaleEffect(scale, anchor: anchor)
-                .offset(pan)
-                .frame(width: geo.size.width, height: geo.size.height)
-                .contentShape(Rectangle())
-                .gesture(magnify(in: geo.size, fitted: fitted))
-                .simultaneousGesture(drag(in: geo.size, fitted: fitted))
-                .onTapGesture(count: 2) { location in doubleTap(at: location, in: geo.size, fitted: fitted) }
+        GeometryReader {geo in
+            WithPerceptionTracking {
+                let fitted = fittedSize(in: geo.size)
+                Image(uiImage: image)
+                    .resizable()
+                    .aspectRatio(contentMode: .fit)
+                    .frame(width: fitted.width, height: fitted.height)
+                    .scaleEffect(scale, anchor: anchor)
+                    .offset(pan)
+                    .frame(width: geo.size.width, height: geo.size.height)
+                    .contentShape(Rectangle())
+                    .modifier(magnify(in: geo.size, fitted: fitted))
+                    .simultaneousGesture(drag(in: geo.size, fitted: fitted))
+                    .onTapGesture(count: 2) { location in doubleTap(at: location, in: geo.size, fitted: fitted) }
+            }
         }
     }
 
@@ -567,19 +586,19 @@ private struct ZoomableImage: View {
         return CGSize(width: image.size.width * ratio, height: image.size.height * ratio)
     }
 
-    private func magnify(in bounds: CGSize, fitted: CGSize) -> some Gesture {
-        MagnifyGesture(minimumScaleDelta: 0.01)
-            .onChanged { value in
-                if lastScale == 1 && scale == 1 {
+    private func magnify(in bounds: CGSize, fitted: CGSize) -> CompatMagnifyModifier {
+        CompatMagnifyModifier(
+            onChanged: { magnification, startLocation in
+                if lastScale == 1 && scale == 1, let startLocation {
                     // Zoom towards the fingers, expressed in the image's own frame.
                     let origin = CGPoint(x: (bounds.width - fitted.width) / 2, y: (bounds.height - fitted.height) / 2)
-                    anchor = UnitPoint(x: ((value.startLocation.x - origin.x) / fitted.width).clamped(0, 1),
-                                       y: ((value.startLocation.y - origin.y) / fitted.height).clamped(0, 1))
+                    anchor = UnitPoint(x: ((startLocation.x - origin.x) / fitted.width).clamped(0, 1),
+                                       y: ((startLocation.y - origin.y) / fitted.height).clamped(0, 1))
                 }
-                scale = (lastScale * value.magnification).clamped(minScale * 0.7, maxScale * 1.3)
+                scale = (lastScale * magnification).clamped(minScale * 0.7, maxScale * 1.3)
                 zoomed = scale > 1.02
-            }
-            .onEnded { _ in
+            },
+            onEnded: {
                 withAnimation(Motion.settle) {
                     scale = scale.clamped(minScale, maxScale)
                     if scale <= 1.02 { scale = 1; pan = .zero; anchor = .center }
@@ -589,6 +608,7 @@ private struct ZoomableImage: View {
                 lastPan = pan
                 zoomed = scale > 1
             }
+        )
     }
 
     private func drag(in bounds: CGSize, fitted: CGSize) -> some Gesture {
@@ -674,4 +694,29 @@ private struct ZoomableImage: View {
 
 private extension CGFloat {
     func clamped(_ lo: CGFloat, _ hi: CGFloat) -> CGFloat { Swift.min(Swift.max(self, lo), hi) }
+}
+
+private struct CompatMagnifyModifier: ViewModifier {
+    let onChanged: (CGFloat, CGPoint?) -> Void
+    let onEnded: () -> Void
+
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
+        if #available(iOS 17.0, *) {
+            content.gesture(
+                MagnifyGesture(minimumScaleDelta: 0.01)
+                    .onChanged { value in onChanged(value.magnification, value.startLocation) }
+                    .onEnded { _ in onEnded() }
+            )
+        } else {
+            content.gesture(
+                MagnificationGesture(minimumScaleDelta: 0.01)
+                    .onChanged { value in onChanged(value, nil) }
+                    .onEnded { _ in onEnded() }
+            )
+        }
+    }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
 }

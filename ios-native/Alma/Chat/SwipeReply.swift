@@ -16,6 +16,7 @@
 import SwiftUI
 import UIKit
 import WebKit
+import Perception
 
 /// Pure geometry, gating, rubber-band physics, and eligibility rules for
 /// right-to-left swipe-to-reply. Shared conceptually with Android's
@@ -254,7 +255,8 @@ private struct SwipeReplyModifier: ViewModifier {
         reduceMotion ? .easeOut(duration: 0.15) : Motion.snappy
     }
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         let offset = state.visualOffset
         let progress = state.progress
         let armed = state.armed
@@ -301,7 +303,7 @@ private struct SwipeReplyModifier: ViewModifier {
                     }
                 )
             }
-            .onChange(of: enabled) { _, now in
+            .onChangeCompat(of: enabled) { _, now in
                 if !now, state.active || state.visualOffset < 0 {
                     withAnimation(snapBackAnimation) {
                         state.cancel()
@@ -314,6 +316,10 @@ private struct SwipeReplyModifier: ViewModifier {
                 }
             }
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
 }
 
 private struct SwipeReplyBadge: View {
@@ -321,7 +327,8 @@ private struct SwipeReplyBadge: View {
     let armed: Bool
     let reduceMotion: Bool
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let size = SwipeReplyMetrics.badgeSize
         let scale = SwipeReplyMetrics.badgeScale(progress: progress, armed: armed, reduceMotion: reduceMotion)
         let alpha = SwipeReplyMetrics.badgeAlpha(progress: progress)
@@ -340,6 +347,9 @@ private struct SwipeReplyBadge: View {
         .opacity(alpha)
         .animation(reduceMotion ? .easeOut(duration: 0.12) : Motion.pop, value: armed)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 // MARK: - UIKit Pan Gesture Bridge

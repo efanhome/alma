@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import XCTest
+import Perception
 @testable import Alma
 
 /// On a busy main thread an update of the page can still carry the text from
@@ -22,12 +23,16 @@ final class TypedTextTests: XCTestCase {
     private struct Host: View {
         let kind: Kind
         @ObservedObject var page: Page
-        var body: some View {
+        @ViewBuilder
+        var _observedBody: some View {
             switch kind {
             case .chat: ChatComposerField(text: page.binding, accessibilityLabel: "Message Alma", onPastePayloads: { _ in })
             case .agent: AgentComposerField(text: page.binding, placeholder: "Message", onPasteImages: { _ in })
             }
         }
+
+        var body: some View { WithPerceptionTracking { _observedBody } }
+
     }
 
     private func find<T: UIView>(_ v: UIView) -> T? { (v as? T) ?? v.subviews.lazy.compactMap { self.find($0) as T? }.first }

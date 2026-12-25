@@ -1,4 +1,5 @@
 import SwiftUI
+import Perception
 
 /// The guide under a turn that needed the user's browser: what will happen,
 /// in a picture, then the steps, with the buttons pressed on the computer
@@ -11,7 +12,8 @@ struct BrowserGuideCard: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shown = false
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Group {
             if guide.settled {
                 card
@@ -30,8 +32,10 @@ struct BrowserGuideCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, Theme.Spacing.gutter)
         .task { await guide.watch() }
-        .onChange(of: guide.connectedHere) { Haptics.notify(.success) }
+        .onChangeCompat(of: guide.connectedHere) { Haptics.notify(.success) }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private var state: BrowserGuide.Need { guide.state }
 
@@ -163,7 +167,7 @@ struct BrowserGuideCard: View {
             }
         }
         .scrollIndicators(.hidden)
-        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+        .compatScrollBounceBehavior(axes: .horizontal)
         .padding(.leading, 32)
     }
 
@@ -274,7 +278,8 @@ private struct GuideButtonLabel: View {
         (self.title, self.icon, self.filled, self.busy) = (title, icon, filled, busy)
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HStack(spacing: 6) {
             if let icon { Image(systemName: icon).font(.footnote) }
             title.lineLimit(1)
@@ -289,13 +294,17 @@ private struct GuideButtonLabel: View {
         .fixedSize()
         .contentShape(Capsule())
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// A step's number, or its check once done.
 private struct GuideDot: View {
     let number: Int?
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         ZStack {
             if let number {
                 Circle().strokeBorder(Theme.Palette.border, lineWidth: 1)
@@ -309,6 +318,9 @@ private struct GuideDot: View {
         .accessibilityHidden(number != nil)
         .accessibilityLabel(Text("Done"))
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// What will happen, without a word of explanation: the user's own tab
@@ -318,7 +330,8 @@ private struct BrowserGuidePicture: View {
     let live: Bool
     private let ink = Theme.Text.primary
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(spacing: 0) {
             Spacer(minLength: 0)
             window.frame(maxWidth: 316).padding(.horizontal, 20)
@@ -329,6 +342,8 @@ private struct BrowserGuidePicture: View {
         .overlay(alignment: .bottom) { Rectangle().fill(Theme.Palette.line2).frame(height: 0.5) }
         .accessibilityHidden(true)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private var window: some View {
         let shape = UnevenRoundedRectangle(topLeadingRadius: 10, topTrailingRadius: 10, style: .continuous)

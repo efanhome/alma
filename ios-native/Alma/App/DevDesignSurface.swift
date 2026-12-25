@@ -1,5 +1,6 @@
 #if DEBUG
 import SwiftUI
+import Perception
 
 /// The chat page with no pairing (ALMA_DEV_SCREEN=design): a fixed
 /// conversation that is mid-turn, to look over the turn's capsules and
@@ -17,7 +18,8 @@ struct DevDesignSurface: View {
     @AppEnvironment private var app
     @State private var model: ThreadModel?
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         NavigationStack {
             if let model {
                 ChatView(model: model)
@@ -77,6 +79,8 @@ struct DevDesignSurface: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private static let thinking = [
         "Searching apparently only covers current data? Let me look at the chats logs directory ~/.config/alma/chats to see the private chat logs. That might be the richest source for reflections and events, and the diary directory too.",

@@ -1,3 +1,4 @@
+import Perception
 import SwiftUI
 
 /// One model GET /api/herdr/models?agent= lists: its id (what the agent's
@@ -391,19 +392,19 @@ struct AgentLaunchPick: Codable, Equatable, Sendable {
 /// (the lazy page's composer, WorktreeCreatingView). The host is asked once
 /// for its list; until it answers, or when it has nothing to offer,
 /// nothing is shown and the agent starts on its own defaults.
-@MainActor @Observable
+@MainActor @Perceptible
 final class AgentLaunchPicker {
     let agent: AgentKind
     private(set) var launch: AgentLaunch?
     private(set) var pick = AgentLaunchPick()
     /// Explicit per-chat permission override ("ask" or "bypass"); nil defers to the host default.
     private(set) var permissionMode: String?
-    @ObservationIgnored private let defaults: UserDefaults
-    @ObservationIgnored private let load: (() async -> AgentLaunch?)?
-    @ObservationIgnored private let loadFull: (() async -> AgentLaunch?)?
-    @ObservationIgnored private var loading: Task<Void, Never>?
-    @ObservationIgnored private var touched = false
-    @ObservationIgnored private var permTouched = false
+    @PerceptionIgnored private let defaults: UserDefaults
+    @PerceptionIgnored private let load: (() async -> AgentLaunch?)?
+    @PerceptionIgnored private let loadFull: (() async -> AgentLaunch?)?
+    @PerceptionIgnored private var loading: Task<Void, Never>?
+    @PerceptionIgnored private var touched = false
+    @PerceptionIgnored private var permTouched = false
 
     init(agent: AgentKind, defaults: UserDefaults = .standard, launch: AgentLaunch? = nil, load: (() async -> AgentLaunch?)? = nil, loadFull: (() async -> AgentLaunch?)? = nil) {
         self.agent = agent

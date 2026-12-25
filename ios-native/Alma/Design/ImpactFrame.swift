@@ -5,6 +5,7 @@
 // Respects Reduce Motion by collapsing hitstop to 0ms and skipping sharp pulses.
 
 import SwiftUI
+import Perception
 
 enum Hitstop {
     /// Crisp 3-frame (45ms) tactile commit pause on high-commitment decisions
@@ -32,7 +33,8 @@ struct ImpactFrame: View {
     static let peakDurationMs: Int = 45
     static let decayDuration: Double = 0.28
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
             .fill(Theme.Text.primary.opacity(fillAlpha))
             .overlay(
@@ -70,4 +72,7 @@ struct ImpactFrame: View {
                 }
             }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

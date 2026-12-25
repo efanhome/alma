@@ -4,6 +4,7 @@ import PhotosUI
 import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
+import Perception
 
 // A video picked from the photo library, made sendable: re-encoded as an
 // MP4 at a size the link and the computer can take (a phone's 4K HEVC
@@ -89,11 +90,15 @@ enum VideoExport {
 
 /// The play mark over a video's still.
 struct VideoBadge: View {
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Image(systemName: "play.fill")
             .font(.system(size: 11, weight: .bold))
             .foregroundStyle(.white)
             .padding(6)
             .background(.black.opacity(0.45), in: Circle())
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

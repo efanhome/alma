@@ -4,6 +4,7 @@
 // thread, and only the rows on screen are laid out, so all of it reads in place.
 
 import SwiftUI
+import Perception
 
 struct MarkdownPage: View {
     let text: String
@@ -13,10 +14,12 @@ struct MarkdownPage: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
-                ForEach(rows ?? []) { row in
-                    MarkdownBlockRow(block: row.block, live: false, tail: 0).equatable()
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.top, row.id == 0 ? 0 : row.goesOn ? itemGap : 10)
+                WithPerceptionTracking {
+                    ForEach(rows ?? []) { row in
+                        MarkdownBlockRow(block: row.block, live: false, tail: 0).equatable()
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.top, row.id == 0 ? 0 : row.goesOn ? itemGap : 10)
+                    }
                 }
             }
             .modifier(LoopbackOpensOnComputer())

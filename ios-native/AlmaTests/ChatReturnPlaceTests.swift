@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import Perception
 import XCTest
 @testable import Alma
 
@@ -148,20 +149,25 @@ final class ChatReturnPlaceTests: XCTestCase {
     }
 }
 
-@MainActor @Observable private final class ProbePath { var ids: [String] = [] }
+@MainActor @Perceptible private final class ProbePath { var ids: [String] = [] }
 
 /// The personal home's shape: the root page asks the registry for its
 /// model in `body`, so a release while covered rebuilds it.
 private struct ProbeHost: View {
     @AppEnvironment private var app
-    @Bindable var nav: ProbePath
+    @CompatBindable var nav: ProbePath
     let threadId: String
 
     var body: some View {
         NavigationStack(path: $nav.ids) {
             ChatView(model: app.threadModel(for: threadId))
                 .id(threadId)
-                .navigationDestination(for: String.self) { Text($0) }
+                .navigationDestination(for: String.self) { _pw0 in
+        WithPerceptionTracking {
+                Text(_pw0)
+            
+        }
+    }
         }
     }
 }

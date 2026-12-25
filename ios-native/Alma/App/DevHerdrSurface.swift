@@ -1,5 +1,6 @@
 #if DEBUG
 import SwiftUI
+import Perception
 
 /// herdr design mockups, no pairing (ALMA_DEV_SCREEN=herdr): the real agents
 /// list and agent page against a stand-in Mac that answers from fixtures.
@@ -64,13 +65,22 @@ struct DevHerdrSurface: View {
             } else {
                 NavigationStack(path: $path) {
                     AgentsHomeView()
-                        .navigationDestination(for: String.self) { AgentRoute.page(for: $0) }
+                        .navigationDestination(for: String.self) { _pw0 in
+        WithPerceptionTracking {
+                AgentRoute.page(for: _pw0)
+            
+        }
+    }
                 }
             }
         }
-        .sheet(isPresented: $showSettings) { SettingsView() }
+        .sheet(isPresented: $showSettings) {
+            WithPerceptionTracking {
+                SettingsView()
+            }
+        }
         // The More menu's pages, opened as ThreadsView opens them.
-        .onChange(of: app.requestedThreadId) { _, id in
+        .onChangeCompat(of: app.requestedThreadId) { _, id in
             guard !split, let id, AgentRoute.isAgentPage(id) else { return }
             app.requestedThreadId = nil
             path = [id]
@@ -540,7 +550,7 @@ enum DevHerdrFixture {
     -      - framework: Vendor/SQLite.xcframework
     +      - framework: Vendor/SQLite/SQLite.xcframework
              embed: true
-     
+
     """
     static let newFileDiff = """
     diff --git a/scripts/build-sqlite.sh b/scripts/build-sqlite.sh

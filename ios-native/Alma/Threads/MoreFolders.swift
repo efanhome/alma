@@ -5,6 +5,7 @@
 // path (`~/` is fine), or picked by walking the computer's folders.
 
 import SwiftUI
+import Perception
 
 /// The folders as rows (swipe one away) over a field that adds one. The
 /// field's button walks the computer's folders while it is empty, and adds
@@ -23,7 +24,8 @@ struct MoreFoldersSection: View {
 
     @FocusState private var focused: Bool
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Section {
             ForEach(folders, id: \.self) { f in
                 Label {
@@ -75,6 +77,8 @@ struct MoreFoldersSection: View {
             if let header { Text(header) }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func add() {
         let p = typed.trimmingCharacters(in: .whitespaces)
@@ -148,33 +152,35 @@ struct MoreFoldersSheet: View {
                     Button("Done", action: finish).fontWeight(.semibold).disabled(saving)
                 }
             }
-            .navigationDestination(for: String.self) { p in
-                ComputerFolderPage(
-                    api: api,
-                    path: p, isRoot: p == browse.first, showHidden: $showHidden, busy: false,
-                    pickTitle: { _ in "Add Folder" },
-                    mark: { folders.contains($0) ? "Added" : nil },
-                    onUp: { listing in
-                        guard let parent = listing.parent, !browse.isEmpty else { return }
-                        Haptics.selection()
-                        browse[0] = parent
-                    },
-                    onHome: {
-                        Haptics.selection()
-                        browse = ["~"]
-                    },
-                    onPick: { p in
-                        browse = []
-                        commit(MoreFolders.adding(p, to: folders))
-                    },
-                    onOpen: { browse.append($0) }
-                )
-                .id(p)
+            .navigationDestination(for: String.self) {p in
+                WithPerceptionTracking {
+                    ComputerFolderPage(
+                        api: api,
+                        path: p, isRoot: p == browse.first, showHidden: $showHidden, busy: false,
+                        pickTitle: { _ in "Add Folder" },
+                        mark: { folders.contains($0) ? "Added" : nil },
+                        onUp: { listing in
+                            guard let parent = listing.parent, !browse.isEmpty else { return }
+                            Haptics.selection()
+                            browse[0] = parent
+                        },
+                        onHome: {
+                            Haptics.selection()
+                            browse = ["~"]
+                        },
+                        onPick: { p in
+                            browse = []
+                            commit(MoreFolders.adding(p, to: folders))
+                        },
+                        onOpen: { browse.append($0) }
+                    )
+                    .id(p)
+                }
             }
         }
         .tint(Theme.accent)
         .interactiveDismissDisabled(saving)
-        .onChange(of: browse.isEmpty) { _, empty in
+        .onChangeCompat(of: browse.isEmpty) { _, empty in
             if !empty { detent = .large }
         }
         .presentationDetents([.medium, .large], selection: $detent)

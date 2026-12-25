@@ -11,6 +11,7 @@
 // postmortem/361).
 
 import MarkdownUI
+import Perception
 import SwiftUI
 import UIKit
 
@@ -390,7 +391,7 @@ final class TableFullscreenOrientationController {
 /// Presents a Markdown table in a dedicated full-screen UIHostingController
 /// on top of the active presentation chain, decoupled from inline row lifetime.
 @MainActor
-@Observable
+@Perceptible
 final class MarkdownTablePresenter {
     static let shared = MarkdownTablePresenter()
 
@@ -410,8 +411,8 @@ final class MarkdownTablePresenter {
 
     private(set) var item: Item?
     let orientation: TableFullscreenOrientationController
-    @ObservationIgnored private weak var hostingController: TableFullscreenHostingController<TableFullscreenHostView>?
-    @ObservationIgnored private var reconcileTask: Task<Void, Never>?
+    @PerceptionIgnored private weak var hostingController: TableFullscreenHostingController<TableFullscreenHostView>?
+    @PerceptionIgnored private var reconcileTask: Task<Void, Never>?
 
     init(orientation: TableFullscreenOrientationController? = nil) {
         self.orientation = orientation ?? TableFullscreenOrientationController()
@@ -550,7 +551,8 @@ struct MarkdownTableBlockView: View {
 
     private static let barHeight: CGFloat = 32
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let read = block?.read ?? PlainTable.read(content.renderMarkdown(), typeSize: typeSize)
         ScrollsIfWide(least: read.least) {
             // A block with a link in it is not selectable to begin with
@@ -591,6 +593,8 @@ struct MarkdownTableBlockView: View {
                 .strokeBorder(Theme.Surface.separator, lineWidth: 1)
         )
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     @ViewBuilder private func cells(_ read: PlainTable.Read) -> some View {
         if let table = read.table {
@@ -642,7 +646,8 @@ private struct TableFullscreenHostView: View {
     let item: MarkdownTablePresenter.Item
     let dismiss: () -> Void
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Group {
             if let app = item.context.app {
                 core.environment(app)
@@ -656,6 +661,8 @@ private struct TableFullscreenHostView: View {
         .modifier(LoopbackOpensOnComputer())
         .modifier(TextSizeOverride())
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private var core: some View {
         TableFullscreenView(item: item, dismiss: dismiss)
@@ -671,7 +678,8 @@ private struct TableFullscreenView: View {
     @State private var copied = false
     @State private var copyTask: Task<Void, Never>?
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(spacing: 0) {
             toolbar
             Theme.Surface.separator.frame(height: 0.5)
@@ -681,6 +689,8 @@ private struct TableFullscreenView: View {
         .onDisappear { copyTask?.cancel() }
         .accessibilityIdentifier("markdown.table.fullscreen")
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private var toolbar: some View {
         HStack(spacing: 10) {
@@ -738,7 +748,7 @@ private struct TableFullscreenView: View {
                 }
                 Image(systemName: copied ? "checkmark" : "doc.on.doc")
                     .font(.subheadline.weight(.semibold))
-                    .contentTransition(.symbolEffect(.replace))
+                    .compatSymbolReplaceTransition()
             }
             .foregroundStyle(copied ? Motion.copiedTint(scheme) : Theme.Text.primary)
             .padding(.horizontal, copied ? 10 : 8)
@@ -753,15 +763,17 @@ private struct TableFullscreenView: View {
     @ViewBuilder
     private var tableViewport: some View {
         if let parsed = item.parsed, parsed.columnCount > 0 {
-            GeometryReader { geo in
-                ScrollView([.horizontal, .vertical], showsIndicators: true) {
-                    FullscreenStickyTableView(
-                        table: parsed,
-                        typeSize: typeSize,
-                        minViewportWidth: geo.size.width
-                    )
+            GeometryReader {geo in
+                WithPerceptionTracking {
+                    ScrollView([.horizontal, .vertical], showsIndicators: true) {
+                        FullscreenStickyTableView(
+                            table: parsed,
+                            typeSize: typeSize,
+                            minViewportWidth: geo.size.width
+                        )
+                    }
+                    .coordinateSpace(name: "tableFullScroll")
                 }
-                .coordinateSpace(name: "tableFullScroll")
             }
         } else {
             let mathSize = round(typeSize.markdownBody * 15 / 17)
@@ -795,7 +807,8 @@ private struct FullscreenStickyTableView: View {
     let typeSize: DynamicTypeSize
     let minViewportWidth: CGFloat
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let allRows = table.allRows
         let cols = table.columnCount
         FullscreenTableLayout(rowCount: allRows.count, columnCount: cols, minTotalWidth: minViewportWidth) {
@@ -829,6 +842,9 @@ private struct FullscreenStickyTableView: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// Pins header row elements to the top of the named `tableFullScroll` viewport
@@ -836,16 +852,22 @@ private struct FullscreenStickyTableView: View {
 private struct StickyHeaderPin: ViewModifier {
     let active: Bool
 
-    func body(content: Content) -> some View {
+    @State private var headerMinY: CGFloat = 0
+
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         if active {
-            content.visualEffect { view, proxy in
-                let minY = proxy.frame(in: .named("tableFullScroll")).minY
-                return view.offset(y: minY < 0 ? -minY : 0)
-            }
+            content
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("tableFullScroll")).minY } action: { headerMinY = $0 }
+                .offset(y: headerMinY < 0 ? -headerMinY : 0)
         } else {
             content
         }
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
 }
 
 private struct FullscreenTableCellView: View {
@@ -855,7 +877,8 @@ private struct FullscreenTableCellView: View {
     let showTrailingDivider: Bool
     let typeSize: DynamicTypeSize
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let safeMarkdown = MarkdownTableModel.inlineCellMarkdown(markdown)
         let mathSize = round(typeSize.markdownBody * 15 / 17)
         Group {
@@ -879,6 +902,9 @@ private struct FullscreenTableCellView: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// Single-pass table grid layout: computes exact column widths across header

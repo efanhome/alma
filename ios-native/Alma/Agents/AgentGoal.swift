@@ -7,6 +7,7 @@
 
 import SwiftUI
 import UIKit
+import Perception
 
 // MARK: - Model
 
@@ -240,26 +241,28 @@ struct GoalChip: View {
 
     var body: some View {
         // The minutes tick over; no second-by-second count.
-        TimelineView(.everyMinute) { context in
-            Button(action: open) {
-                HStack(spacing: 8) {
-                    if let goal = ongoing.goal { goalPart(goal, now: context.date) }
-                    if ongoing.goal != nil, ongoing.loop != nil {
-                        Rectangle().fill(Theme.Surface.separator).frame(width: 1, height: 12)
+        TimelineView(.everyMinute) {context in
+            WithPerceptionTracking {
+                Button(action: open) {
+                    HStack(spacing: 8) {
+                        if let goal = ongoing.goal { goalPart(goal, now: context.date) }
+                        if ongoing.goal != nil, ongoing.loop != nil {
+                            Rectangle().fill(Theme.Surface.separator).frame(width: 1, height: 12)
+                        }
+                        if let loop = ongoing.loop { loopPart(loop, now: context.date) }
                     }
-                    if let loop = ongoing.loop { loopPart(loop, now: context.date) }
+                    .font(.caption.weight(.medium))
+                    .lineLimit(1)
+                    .padding(.horizontal, 11)
+                    .frame(height: 28)
+                    .floatingChrome(Capsule(), interactive: false)
+                    .contentShape(Capsule())
                 }
-                .font(.caption.weight(.medium))
-                .lineLimit(1)
-                .padding(.horizontal, 11)
-                .frame(height: 28)
-                .floatingChrome(Capsule(), interactive: false)
-                .contentShape(Capsule())
+                .buttonStyle(.pressable)
+                .accessibilityElement(children: .combine)
+                .accessibilityHint(Text("Shows the goal and the loop"))
+                .accessibilityIdentifier("agentGoalChip")
             }
-            .buttonStyle(.pressable)
-            .accessibilityElement(children: .combine)
-            .accessibilityHint(Text("Shows the goal and the loop"))
-            .accessibilityIdentifier("agentGoalChip")
         }
     }
 
@@ -311,19 +314,24 @@ struct GoalChip: View {
 struct GoalRowGlyph: View {
     let goal: HerdrGoal
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Image(systemName: goal.isHeld ? GoalGlyph.held : GoalGlyph.goal)
             .font(.caption2.weight(.semibold))
             .foregroundStyle(goal.isHeld ? GoalTint.amber : Theme.Text.secondary)
             .accessibilityLabel(goal.isHeld ? Text(GoalText.held(goal.status)) : Text("Goal"))
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// On the chat's row, where its time goes: ↻ and when the loop runs next.
 struct LoopRowTime: View {
     let loop: HerdrLoop
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HStack(spacing: 3) {
             Image(systemName: GoalGlyph.loop).imageScale(.small)
             if let next = loop.next { Text(GoalText.time(next)).monospacedDigit() }
@@ -333,6 +341,9 @@ struct LoopRowTime: View {
         .accessibilityElement(children: .combine)
         .accessibilityLabel(loop.next.map { Text("Loop, next at \(GoalText.time($0))") } ?? Text("Loop"))
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 // MARK: - Sheet
@@ -380,18 +391,20 @@ struct GoalSheet: View {
                 .transition(.opacity)
             } else {
                 ScrollView {
-                    TimelineView(.everyMinute) { context in
-                        VStack(alignment: .leading, spacing: 0) {
-                            goalSection(now: context.date)
-                            if GoalCommand.loops(agent) || ongoing?.loop != nil {
-                                Rectangle().fill(Theme.Surface.separator).frame(height: 1 / 3)
-                                loopSection(now: context.date)
+                    TimelineView(.everyMinute) {context in
+                        WithPerceptionTracking {
+                            VStack(alignment: .leading, spacing: 0) {
+                                goalSection(now: context.date)
+                                if GoalCommand.loops(agent) || ongoing?.loop != nil {
+                                    Rectangle().fill(Theme.Surface.separator).frame(height: 1 / 3)
+                                    loopSection(now: context.date)
+                                }
                             }
                         }
                     }
                     .padding(.top, 14)
                 }
-                .scrollBounceBehavior(.basedOnSize)
+                .compatScrollBounceBehavior()
                 .transition(.opacity)
             }
         }
@@ -492,11 +505,13 @@ struct GoalSheet: View {
         if goal.isCodex {
             VStack(alignment: .leading, spacing: 6) {
                 if let budget = goal.tokenBudget, budget > 0 {
-                    GeometryReader { g in
-                        let f = min(1, Double(goal.tokensUsed ?? 0) / Double(budget))
-                        ZStack(alignment: .leading) {
-                            Capsule().fill(Theme.Surface.separator)
-                            Capsule().fill(goal.isHeld ? GoalTint.amber : Theme.Text.secondary).frame(width: g.size.width * f)
+                    GeometryReader {g in
+                        WithPerceptionTracking {
+                            let f = min(1, Double(goal.tokensUsed ?? 0) / Double(budget))
+                            ZStack(alignment: .leading) {
+                                Capsule().fill(Theme.Surface.separator)
+                                Capsule().fill(goal.isHeld ? GoalTint.amber : Theme.Text.secondary).frame(width: g.size.width * f)
+                            }
                         }
                     }
                     .frame(height: 3)
@@ -674,7 +689,8 @@ private struct GoalButton: View {
     let action: () -> Void
     @Environment(\.isEnabled) private var enabled
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Button(action: action) {
             HStack(spacing: 5) {
                 if let systemImage { Image(systemName: systemImage).imageScale(.small) }
@@ -694,6 +710,9 @@ private struct GoalButton: View {
         }
         .buttonStyle(.pressable)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 // MARK: - Editor
@@ -708,7 +727,8 @@ struct GoalEditor: View {
     let start: (String) -> Void
     @FocusState private var focused: Bool
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(alignment: .leading, spacing: 12) {
             if GoalCommand.loops(agent) {
                 Picker("Kind", selection: $draft.kind.animation(Motion.snappy)) {
@@ -772,4 +792,7 @@ struct GoalEditor: View {
         .animation(Motion.snappy, value: draft.trimmed.isEmpty)
         .onAppear { focused = true }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import Perception
 
 /// Alma | herdr | Remote Desktop as the system's own tab bar: a phone's
 /// floating glass bar at the foot, a Duo's glass rail down the right edge
@@ -36,7 +37,8 @@ struct SideTabs<Alma: View, Herdr: View>: View {
         self.herdrPage = herdrPage()
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         // Read here, in this body: the side may live in an observable
         // object, and a read only inside the selection's getter (run by the
         // tab bar) is not this body's, so a switch would not redraw it.
@@ -67,6 +69,9 @@ struct SideTabs<Alma: View, Herdr: View>: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// A phone's tabs. Takes the object, not a binding to its side: making a
@@ -75,7 +80,7 @@ struct SideTabs<Alma: View, Herdr: View>: View {
 /// chat row, on each switch (PM-394).
 struct PhoneSideTabs<Alma: View, Herdr: View>: View {
     @AppEnvironment private var app
-    @Bindable var nav: PhoneTabsNav
+    @CompatBindable var nav: PhoneTabsNav
     let alma: Bool
     let herdr: Bool
     /// The computer has yet to say whether it has herdr. A page asked for
@@ -99,7 +104,8 @@ struct PhoneSideTabs<Alma: View, Herdr: View>: View {
         self.herdrPage = herdrPage()
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         SideTabs(side: $nav.side, alma: alma, herdr: herdr || herdrUnknown && nav.side == .herdr, desktop: desktop, screen: screen) { almaPage } herdrPage: { herdrPage }
             .task(id: herdr) {
                 guard alma, herdr else { return }
@@ -108,6 +114,9 @@ struct PhoneSideTabs<Alma: View, Herdr: View>: View {
                 }
             }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// herdr's page laid out while Alma's is on show, as a Duo's column already
@@ -169,7 +178,7 @@ enum HerdrAhead {
 /// written there (a notification, a menu), read by PhoneSideTabs and
 /// PhoneHerdrStack only, so switching tabs or pushing an agent's page runs
 /// neither ThreadsView's body nor Alma's chat list (PM-393).
-@MainActor @Observable
+@MainActor @Perceptible
 final class PhoneTabsNav {
     var side: SidebarSide
     var herdrPath: [String] = []
@@ -187,9 +196,14 @@ private struct HerdrFoot: ViewModifier {
     let nav: PhoneTabsNav
     let covered: Bool
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         content.toolbar(!covered && (nav.side != .alma || nav.almaFoot) ? .visible : .hidden, for: .tabBar)
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
 }
 
 /// A phone's herdr tab: its own stack over herdr's list.
@@ -216,7 +230,7 @@ struct PhoneHerdrStack<Other: View>: View {
     }
 
     var body: some View {
-        @Bindable var nav = nav
+        @CompatBindable var nav = nav
         let covered = !nav.herdrPath.isEmpty
         NavigationStack(path: $nav.herdrPath) {
             AgentsHomeView(isActive: nav.side == .herdr, inTabs: true, onBack: onBack)
@@ -224,10 +238,14 @@ struct PhoneHerdrStack<Other: View>: View {
                 .environment(\.sidebarAddMac, addMac)
                 .environment(\.chatHeaderInPage, headerInPage)
                 .environment(\.agentsListCovered, covered)
-                .navigationDestination(for: String.self) { id in page(id) }
+                .navigationDestination(for: String.self) {id in
+            WithPerceptionTracking {
+                page(id)
+            }
+        }
         }
         .modifier(HerdrFoot(nav: nav, covered: covered))
-        .onChange(of: nav.herdrPath) { _, now in
+        .onChangeCompat(of: nav.herdrPath) { _, now in
             let page = now.last { $0.hasPrefix(AgentRoute.panePrefix) || $0.hasPrefix(AgentRoute.tabPrefix) } ?? ""
             LastAgentPage.note(page, key: lastPageKey)
         }

@@ -1,4 +1,5 @@
 import SwiftUI
+import Perception
 
 // Cite: Quote on a selection puts that passage on the next turn, as the
 // desktop does (desktop-native/internal/app/ct_cite.go).
@@ -188,7 +189,8 @@ struct CiteText: View {
 
     private var chip: Color { Theme.Personal.ink.opacity(scheme == .dark ? 0.13 : 0.09) }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Group {
             if #available(iOS 18.0, *) {
                 // The chip drawn rounded behind the passage's run.
@@ -202,6 +204,8 @@ struct CiteText: View {
         .lineLimit(lineLimit)
         .multilineTextAlignment(.leading)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func muted(_ s: String) -> AttributedString {
         var a = AttributedString(s)
@@ -232,7 +236,8 @@ struct CiteCard: View {
     /// A shade darker than the bubble it sits in: a plain fill, not glass.
     static let fill = Theme.dynA(0x000000, 0.055, 0x000000, 0.22)
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let listed = !cite.messageId.isEmpty && (thread?.isListed(cite.messageId) ?? jumper?.isListed(cite.messageId) ?? false)
         Button {
             Haptics.selection()
@@ -251,6 +256,9 @@ struct CiteCard: View {
         .accessibilityLabel("Quote: \(cite.shownText)")
         .accessibilityHint(listed ? "Shows the original message" : "")
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 extension View {
@@ -490,7 +498,8 @@ struct CiteMarkable: ViewModifier {
     /// (AgentFind.popScale).
     @State private var popPhase: Double = 0
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         if #available(iOS 18.0, *), let mark, let range = mark.cite.markRange(in: text()) {
             content
                 .textRenderer(CiteMarkRenderer(range: range, color: Theme.accent.opacity(scheme == .dark ? 0.32 : 0.22), level: mark.on ? 1 : 0))
@@ -504,12 +513,16 @@ struct CiteMarkable: ViewModifier {
                 // Find moved onto this paragraph's match: it pops once. Built
                 // only now (scrolled into view for it), it pops if the move
                 // was a moment ago.
-                .onChange(of: find.pop) { if current != nil { pop() } }
+                .onChangeCompat(of: find.pop) { if current != nil { pop() } }
                 .onAppear { if current != nil, Date().timeIntervalSince(find.popAt) < AgentFind.popLate { pop() } }
         } else {
             content
         }
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
 }
 
 private extension CiteMarkable {

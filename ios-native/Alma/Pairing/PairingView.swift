@@ -3,6 +3,7 @@
 // to add another Mac.
 
 import SwiftUI
+import Perception
 
 struct PairingView: View {
     @AppEnvironment private var app
@@ -69,18 +70,28 @@ struct PairingView: View {
         }
         .background(Theme.Surface.background)
         .fullScreenCover(isPresented: $scanning) {
-            QRScannerView(onCode: { code in scanning = false; apply(code) }, onCancel: { scanning = false })
+            WithPerceptionTracking {
+                QRScannerView(onCode: { code in scanning = false; apply(code) }, onCancel: { scanning = false })
+            }
         }
         .alert("Paste pairing link", isPresented: $pasting) {
-            TextField("alma://connect?…", text: $pasted)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-            Button("Connect") { apply(pasted); pasted = "" }
-            Button("Cancel", role: .cancel) { pasted = "" }
+            WithPerceptionTracking {
+                TextField("alma://connect?…", text: $pasted)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                Button("Connect") { apply(pasted); pasted = "" }
+                Button("Cancel", role: .cancel) { pasted = "" }
+            }
         }
         .alert("Couldn't pair", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
-            Button("OK") { error = nil }
-        } message: { Text(error ?? "") }
+            WithPerceptionTracking {
+                Button("OK") { error = nil }
+            }
+        }message: {
+            WithPerceptionTracking {
+                Text(error ?? "")
+            }
+        }
     }
 
     private func apply(_ raw: String) {

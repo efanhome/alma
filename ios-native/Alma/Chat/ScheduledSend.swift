@@ -5,6 +5,7 @@
 // brings to every device (Discord: xiaoyumuxi).
 
 import SwiftUI
+import Perception
 
 struct ScheduledSend: Hashable, Sendable {
     let text: String
@@ -62,7 +63,8 @@ struct ScheduledSendSheet: View {
 
     private var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         NavigationStack {
             Form {
                 Section {
@@ -112,6 +114,9 @@ struct ScheduledSendSheet: View {
         }
         .presentationDetents([.medium, .large])
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// Over the composer while a send waits: what goes out and when, Send Now
@@ -122,7 +127,8 @@ struct ScheduledSendStrip: View {
     let sendNow: () -> Void
     let cancel: () -> Void
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HStack(spacing: 8) {
             Image(systemName: "clock")
                 .font(.footnote.weight(.semibold))
@@ -162,4 +168,7 @@ struct ScheduledSendStrip: View {
         .floatingChrome(Capsule(), interactive: false)
         .accessibilityIdentifier("scheduledSendStrip")
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

@@ -6,8 +6,9 @@
 // ("拍了拍alma的小字提醒也要实现多端同步").
 
 import SwiftUI
+import Perception
 
-@MainActor @Observable
+@MainActor @Perceptible
 final class PersonalPats {
     static let shared = PersonalPats()
 
@@ -84,18 +85,26 @@ final class PersonalPats {
 /// A run of pat lines.
 struct PersonalPatLines: View {
     let count: Int
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         ForEach(0..<count, id: \.self) { _ in PersonalPatLine() }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// The line itself: small and centered, like the time stamps.
 struct PersonalPatLine: View {
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Text("You patted Alma")
             .font(.caption)
             .foregroundStyle(Theme.Personal.mutedOnPage)
             .frame(maxWidth: .infinity)
             .accessibilityAddTraits(.isStaticText)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

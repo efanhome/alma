@@ -1,4 +1,5 @@
 import SwiftUI
+import Perception
 
 /// One emoji the user put on a message: `metadata.reactions` on the Mac
 /// (shared/lib/messageReactions.ts holds the rules both sides follow).
@@ -36,7 +37,8 @@ struct ReactionChips: View {
     let alignment: HorizontalAlignment
     @Environment(ThreadModel.self) private var thread: ThreadModel?
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let reactions = message.metadata.reactions
         if !reactions.isEmpty {
             HStack(spacing: 4) {
@@ -59,6 +61,9 @@ struct ReactionChips: View {
             .frame(maxWidth: .infinity, alignment: alignment == .trailing ? .trailing : .leading)
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// The emoji row at the top of a message's long-press menu. It lives inside
@@ -68,7 +73,8 @@ struct ReactionPalette: View {
     let message: ChatMessage
     let thread: ThreadModel
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let active = Set(message.metadata.reactions.map(\.emoji))
         ControlGroup {
             ForEach(MessageReaction.quick, id: \.self) { emoji in
@@ -84,6 +90,9 @@ struct ReactionPalette: View {
                 .accessibilityLabel(active.contains(emoji) ? "Remove \(emoji)" : "React with \(emoji)")
             }
         }
-        .controlGroupStyle(.palette)
+        .compatPaletteControlGroup()
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

@@ -1,4 +1,5 @@
 import SwiftUI
+import Perception
 
 /// Catch the Cat: a cat sits in the middle of a board of points; put a stone
 /// on one each turn and it takes a step along its shortest way to the edge.
@@ -12,9 +13,13 @@ struct CatTrap: View {
     @Binding var score: String
     @Environment(\.colorScheme) private var scheme
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         GamePage(game: .cat, score: $score, dark: scheme == .dark)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Theme.Text.primary.opacity(0.04))
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

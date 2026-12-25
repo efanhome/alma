@@ -7,6 +7,7 @@
 // in one request (server-go/internal/personal/today.go).
 
 import SwiftUI
+import Perception
 
 struct PersonalTodayRow: Identifiable, Equatable, Sendable {
     let id: String
@@ -184,7 +185,7 @@ enum TodaySpan: Hashable, CaseIterable {
     }
 }
 
-@MainActor @Observable
+@MainActor @Perceptible
 final class PersonalTodayModel {
     var span: TodaySpan = .today
     private(set) var pages: [TodaySpan: PersonalToday] = [:]
@@ -218,7 +219,6 @@ final class PersonalTodayModel {
     #endif
 }
 
-
 /// The day as a letterbox, not a log: the date it is and what came of it,
 /// what waits for the user first (the one thing marked), then the day's
 /// output by the part of the day it came in, and the runs with nothing to
@@ -231,7 +231,8 @@ struct TodayView: View {
     var open: (PersonalTodayRow) -> Void
     @State private var showQuiet = false
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: TodayMetrics.sectionGap) {
                 TodayHead(model: model)
@@ -255,8 +256,10 @@ struct TodayView: View {
             guard app.status.isOnline else { return }
             await model.load(app.api)
         }
-        .onChange(of: model.span) { _, _ in showQuiet = false }
+        .onChangeCompat(of: model.span) { _, _ in showQuiet = false }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private struct LoadKey: Equatable { let span: TodaySpan; let online: Bool; let tick: Int }
 
@@ -409,7 +412,8 @@ enum TodayMetrics {
 private struct TodayHead: View {
     let model: PersonalTodayModel
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .center, spacing: 12) {
                 headline
@@ -423,6 +427,8 @@ private struct TodayHead: View {
         }
         .padding(.horizontal, 4)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private var headline: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -468,7 +474,8 @@ private struct TodaySpanSwitch: View {
     @Binding var span: TodaySpan
     @Namespace private var chip
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HStack(spacing: 0) {
             ForEach(TodaySpan.allCases, id: \.self) { s in
                 let on = span == s
@@ -499,6 +506,9 @@ private struct TodaySpanSwitch: View {
         .personalGlass(Capsule(), .light)
         .fixedSize()
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// A section's name over its card, set in from the card's edge like the
@@ -507,7 +517,8 @@ private struct TodaySectionHeader: View {
     let title: Text
     var count: Int? = nil
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HStack(spacing: 6) {
             title
                 .font(.system(size: 13, weight: .semibold))
@@ -526,25 +537,36 @@ private struct TodaySectionHeader: View {
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 private struct TodayCard<Content: View>: View {
     @ViewBuilder let content: Content
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(spacing: 0) { content }
             .padding(.horizontal, TodayMetrics.inset)
             .frame(maxWidth: .infinity, alignment: .leading)
             .personalGlass(RoundedRectangle(cornerRadius: TodayMetrics.radius, style: .continuous))
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// A rule between rows: from under the text to the card's inset.
 private struct TodayHairline: View {
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Rectangle().fill(Theme.Personal.hairline).frame(height: 0.5)
             .padding(.leading, TodayMetrics.icon + TodayMetrics.iconGap)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 private struct TodayIcon: View {
@@ -552,7 +574,8 @@ private struct TodayIcon: View {
     let tint: Color
     let tinted: Bool
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Image(systemName: symbol)
             .font(.system(size: 13, weight: .semibold))
             .foregroundStyle(tinted ? tint : Theme.Personal.muted)
@@ -560,6 +583,9 @@ private struct TodayIcon: View {
             .background(tinted ? tint.opacity(0.14) : Theme.Personal.well, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
             .accessibilityHidden(true)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// Empty, loading failed, or the Mac too old: still a card, never bare text.
@@ -567,7 +593,8 @@ private struct TodayEmpty: View {
     let symbol: String
     let title: Text
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         TodayCard {
             VStack(spacing: 10) {
                 Image(systemName: symbol)
@@ -582,6 +609,9 @@ private struct TodayEmpty: View {
             .padding(.vertical, 32)
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// One run: what it was and when, then one line of what came of it (or,
@@ -594,7 +624,8 @@ private struct TodayRowView: View {
 
     private var opens: Bool { row.messageId != nil || row.herdrPaneId != nil || row.runThreadId != nil }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(alignment: .leading, spacing: 8) {
             Button {
                 guard opens else { return }
@@ -634,6 +665,8 @@ private struct TodayRowView: View {
         }
         .opacity(dim ? 0.62 : 1)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     /// "⚠︎ Failed · Rate limited": the mark in the row's colour, the words grey.
     private var detail: Text {

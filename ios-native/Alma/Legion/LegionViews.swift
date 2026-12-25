@@ -5,6 +5,7 @@
 // what waits on the person.
 
 import SwiftUI
+import Perception
 
 // MARK: - Bar
 
@@ -13,7 +14,8 @@ struct LegionBar: View {
     let view: LegionOpView
     let open: () -> Void
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HStack(spacing: 8) {
             Image(systemName: "hexagon")
                 .font(.footnote.weight(.semibold))
@@ -72,6 +74,8 @@ struct LegionBar: View {
         .accessibilityIdentifier("legionBar")
     }
 
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
     private func count(_ n: Int, state: LeadState) -> some View {
         HStack(spacing: 2) {
             LeadDot(state: state, size: 6)
@@ -92,13 +96,16 @@ struct LegionBar: View {
 struct LegionBoard: View {
     let view: LegionOpView
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Canvas { ctx, size in
             draw(&ctx, size)
         }
         .accessibilityElement()
         .accessibilityLabel(accessibility)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     /// Greys by owner, in the members' order: different enough side by side.
     private static let tints: [Double] = [0.62, 0.36, 0.5, 0.24, 0.44, 0.3]
@@ -233,9 +240,13 @@ struct LegionSheet: View {
                 }
             }
             .alert(Legion.failed, isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) {
-                Button(String(localized: "OK"), role: .cancel) { model.error = nil }
-            } message: {
-                Text(model.error ?? "")
+                WithPerceptionTracking {
+                    Button(String(localized: "OK"), role: .cancel) { model.error = nil }
+                }
+            }message: {
+                WithPerceptionTracking {
+                    Text(model.error ?? "")
+                }
             }
         }
         .tint(Theme.Text.primary)
@@ -278,7 +289,7 @@ struct LegionSheet: View {
             }
             .padding(.bottom, 24)
         }
-        .scrollBounceBehavior(.basedOnSize)
+        .compatScrollBounceBehavior()
     }
 
     private var hairline: some View {
@@ -367,7 +378,8 @@ struct LegionMemberRow: View {
     let model: LegionModel
     let open: () -> Void
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(alignment: .leading, spacing: 8) {
             Button {
                 Haptics.selection()
@@ -391,6 +403,8 @@ struct LegionMemberRow: View {
         .opacity(member.state == "withdrawn" ? 0.45 : 1)
         .accessibilityIdentifier("legionMember-\(member.callsign)")
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private var header: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
@@ -427,11 +441,13 @@ struct LegionMemberRow: View {
     }
 
     private var progressLine: some View {
-        GeometryReader { g in
-            ZStack(alignment: .leading) {
-                Capsule().fill(Theme.Surface.separator)
-                Capsule().fill(Theme.Text.primary.opacity(member.state == "done" ? 0.45 : 0.8))
-                    .frame(width: g.size.width * progress)
+        GeometryReader {g in
+            WithPerceptionTracking {
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Theme.Surface.separator)
+                    Capsule().fill(Theme.Text.primary.opacity(member.state == "done" ? 0.45 : 0.8))
+                        .frame(width: g.size.width * progress)
+                }
             }
         }
         .frame(height: 2)
@@ -448,7 +464,8 @@ struct LegionAskBlock: View {
     /// Opens the asker's conversation; nil: there is none to open.
     let openConversation: (() -> Void)?
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(ask.text.isEmpty ? Lead.stateLabel(.needsYou) : ask.text)
                 .font(.footnote)
@@ -472,6 +489,8 @@ struct LegionAskBlock: View {
         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Theme.Surface.separator, lineWidth: 0.5))
         .accessibilityIdentifier("legionAsk-\(ask.id)")
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     @ViewBuilder private var options: some View {
         ForEach(ask.options, id: \.self) { o in
@@ -527,15 +546,16 @@ private struct LegionHost: ViewModifier {
     @State private var picked: LegionMember?
     @State private var openError: String?
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         content
             .task(id: taskKey) {
                 guard let context else { return }
                 await model.run(context) { [app] scope in app.backend(on: scope) }
             }
-            .onChange(of: app.legionTick) { _, _ in model.refresh() }
-            .onChange(of: model.view?.id) { _, _ in takeRequest() }
-            .onChange(of: app.requestedLegion) { _, _ in
+            .onChangeCompat(of: app.legionTick) { _, _ in model.refresh() }
+            .onChangeCompat(of: model.view?.id) { _, _ in takeRequest() }
+            .onChangeCompat(of: app.requestedLegion) { _, _ in
                 model.refresh()
                 takeRequest()
             }
@@ -544,26 +564,35 @@ private struct LegionHost: ViewModifier {
                 picked = nil
                 go(m)
             }) {
-                LegionSheet(model: model) { m in
-                    picked = m
-                    sheetShown = false
+                WithPerceptionTracking {
+                    LegionSheet(model: model) { m in
+                        picked = m
+                        sheetShown = false
+                    }
+                    .presentationDetents([.medium, .large])
+                    .presentationDragIndicator(.visible)
+                    .swarmFormSizing()
                 }
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
-                .swarmFormSizing()
             }
             .alert(String(localized: "lead.cantOpen", defaultValue: "Couldn't open it"),
                    isPresented: Binding(get: { openError != nil }, set: { if !$0 { openError = nil } })) {
-                Button(String(localized: "OK"), role: .cancel) { openError = nil }
-            } message: {
-                Text(openError ?? "")
+                WithPerceptionTracking {
+                    Button(String(localized: "OK"), role: .cancel) { openError = nil }
+                }
+            }message: {
+                WithPerceptionTracking {
+                    Text(openError ?? "")
+                }
             }
             #if DEBUG
-            .onChange(of: model.shows) { _, shows in
+            .onChangeCompat(of: model.shows) { _, shows in
                 if shows, DevLegionFixture.autoOpen { sheetShown = true }
             }
             #endif
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
 
     private var taskKey: String {
         "\(app.connectionGeneration)|\(context?.targets.map { "\($0.scope ?? "")>\($0.ref)" }.joined(separator: ",") ?? "")"

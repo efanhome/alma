@@ -2,6 +2,7 @@
 // Goal Blackboards, and Group Chat Bot Memberships.
 
 import SwiftUI
+import Perception
 
 // MARK: - Helpers
 
@@ -80,7 +81,8 @@ struct BotAuthorHeader: View {
     let author: BotAuthorMeta
     var mood: BotMood = .idle
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let seed = author.slug.isEmpty ? author.name : author.slug
         let tint = botReadableTint(author.color, dark: scheme == .dark)
         HStack(spacing: 6) {
@@ -94,6 +96,9 @@ struct BotAuthorHeader: View {
         }
         .accessibilityElement(children: .combine)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// Who is speaking in a bot thread, in one capsule over the composer: a bot
@@ -136,11 +141,13 @@ struct BotSpeakingCapsule: View {
                 .foregroundStyle(Theme.Text.primary)
                 .lineLimit(1)
             if let startedAt {
-                TimelineView(.periodic(from: startedAt, by: 1)) { ctx in
-                    Text(TurnStatusCapsules.elapsed(from: startedAt, to: ctx.date))
-                        .font(.caption)
-                        .monospacedDigit()
-                        .foregroundStyle(Theme.Text.secondary)
+                TimelineView(.periodic(from: startedAt, by: 1)) {ctx in
+                    WithPerceptionTracking {
+                        Text(TurnStatusCapsules.elapsed(from: startedAt, to: ctx.date))
+                            .font(.caption)
+                            .monospacedDigit()
+                            .foregroundStyle(Theme.Text.secondary)
+                    }
                 }
             }
             ProgressView()
@@ -160,13 +167,17 @@ struct BotSpeakingCapsule: View {
 struct BotSpeakingDot: View {
     let tint: Color
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         ZStack {
             Circle().fill(Theme.Surface.background).frame(width: 9, height: 9)
             BreathingDot(color: tint, size: 6, breathing: true, period: 0.6, phase: 0.6)
         }
         .accessibilityHidden(true)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 // MARK: - Bot Room Banner & Goal Blackboard (inside ChatView)
@@ -332,13 +343,19 @@ struct BotRoomBannerView: View {
         .padding(.horizontal, 12)
         .padding(.bottom, 4)
         .sheet(isPresented: $showMembers) {
-            RoomMembersSheet(room: room)
+            WithPerceptionTracking {
+                RoomMembersSheet(room: room)
+            }
         }
         .sheet(isPresented: $showNewGoal) {
-            RoomGoalEditorSheet(room: room)
+            WithPerceptionTracking {
+                RoomGoalEditorSheet(room: room)
+            }
         }
         .sheet(isPresented: $showNewTask) {
-            RoomTaskEditorSheet(room: room)
+            WithPerceptionTracking {
+                RoomTaskEditorSheet(room: room)
+            }
         }
     }
 
@@ -574,7 +591,8 @@ private struct RoomMembersSheet: View {
     private var memberIds: Set<String> { Set(room.members.map(\.botId)) }
     private var available: [BotProfile] { app.bots.bots.filter { $0.enabled && !memberIds.contains($0.id) } }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         NavigationStack {
             List {
                 if let error {
@@ -636,6 +654,8 @@ private struct RoomMembersSheet: View {
         .presentationDetents([.medium, .large])
     }
 
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
     private func add(_ botId: String) {
         guard let api = app.api else { return }
         busy = true
@@ -684,7 +704,8 @@ private struct RoomGoalEditorSheet: View {
         _criteriaText = State(initialValue: (room.activeGoal?.acceptanceCriteria ?? []).joined(separator: "\n"))
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         NavigationStack {
             Form {
                 if let error {
@@ -712,6 +733,8 @@ private struct RoomGoalEditorSheet: View {
         }
         .presentationDetents([.medium, .large])
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func save() {
         guard let api = app.api else { return }
@@ -753,7 +776,8 @@ private struct RoomTaskEditorSheet: View {
         _ownerBotId = State(initialValue: room.members.first?.botId ?? "alma")
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         NavigationStack {
             Form {
                 if let error {
@@ -782,6 +806,8 @@ private struct RoomTaskEditorSheet: View {
         .presentationDetents([.medium])
     }
 
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
     private func save() {
         guard let api = app.api else { return }
         busy = true
@@ -808,7 +834,8 @@ private struct RoomTaskEditorSheet: View {
 struct BotsDirectorySheet: View {
     @Environment(\.dismiss) private var dismiss
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         NavigationStack {
             BotsDirectoryView(onOpenThread: { dismiss() })
                 .toolbar {
@@ -819,6 +846,9 @@ struct BotsDirectorySheet: View {
         }
         .presentationDetents([.large])
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 struct BotsDirectoryView: View {
@@ -1009,22 +1039,30 @@ struct BotsDirectoryView: View {
             await app.bots.refresh(app.api)
         }
         .sheet(isPresented: $showNewBot) {
-            CreateBotSheet()
+            WithPerceptionTracking {
+                CreateBotSheet()
+            }
         }
         .confirmationDialog(
             pendingDelete.map { botDeleteTitle($0.name) } ?? "",
             isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
             titleVisibility: .visible,
             presenting: pendingDelete
-        ) { bot in
-            Button("Delete Bot", role: .destructive) { deleteBot(bot) }
-        } message: { _ in
-            Text(botDeleteMessage)
+        ) {bot in
+            WithPerceptionTracking {
+                Button("Delete Bot", role: .destructive) { deleteBot(bot) }
+            }
+        }message: {_ in
+            WithPerceptionTracking {
+                Text(botDeleteMessage)
+            }
         }
         .sheet(isPresented: $showNewRoom) {
-            CreateRoomSheet(onCreated: { tid in
-                openThread(tid)
-            })
+            WithPerceptionTracking {
+                CreateRoomSheet(onCreated: { tid in
+                    openThread(tid)
+                })
+            }
         }
     }
 
@@ -1145,17 +1183,19 @@ struct BotDetailView: View {
     }
 
     var body: some View {
-        ScrollViewReader { proxy in
-            form
-                #if DEBUG
-                // ALMA_DEV_BOT_SCROLL=channels: the shot rig's view of the bound chats.
-                .task {
-                    if let to = ProcessInfo.processInfo.environment["ALMA_DEV_BOT_SCROLL"] {
-                        try? await Task.sleep(for: .milliseconds(400))
-                        proxy.scrollTo(to, anchor: .top)
+        ScrollViewReader {proxy in
+            WithPerceptionTracking {
+                form
+                    #if DEBUG
+                    // ALMA_DEV_BOT_SCROLL=channels: the shot rig's view of the bound chats.
+                    .task {
+                        if let to = ProcessInfo.processInfo.environment["ALMA_DEV_BOT_SCROLL"] {
+                            try? await Task.sleep(for: .milliseconds(400))
+                            proxy.scrollTo(to, anchor: .top)
+                        }
                     }
-                }
-                #endif
+                    #endif
+            }
         }
     }
 
@@ -1295,15 +1335,24 @@ struct BotDetailView: View {
         }
         .modifier(BotRoutinePresentations(bot: bot, channels: channels, model: page))
         .sheet(isPresented: $showJoinGroup) {
-            JoinGroupSheet(bot: bot, onJoined: { Task { await loadDetail() } })
+            WithPerceptionTracking {
+                JoinGroupSheet(bot: bot, onJoined: { Task { await loadDetail() } })
+            }
         }
         .sheet(isPresented: $showBindChannel) {
-            BindChannelSheet(bot: bot, bound: Set(channels.map(\.id)), onBound: { channels = $0.channels })
+            WithPerceptionTracking {
+                BindChannelSheet(bot: bot, bound: Set(channels.map(\.id)), onBound: { channels = $0.channels })
+            
         }
+    }
         .confirmationDialog(botDeleteTitle(bot.name), isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button("Delete Bot", role: .destructive) { deleteBot() }
-        } message: {
-            Text(botDeleteMessage)
+            WithPerceptionTracking {
+                Button("Delete Bot", role: .destructive) { deleteBot() }
+            }
+        }message: {
+            WithPerceptionTracking {
+                Text(botDeleteMessage)
+            }
         }
     }
 
@@ -1461,7 +1510,8 @@ private struct BindChannelSheet: View {
         return app.bots.bot(for: b.botId)?.name
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         NavigationStack {
             Form {
                 if let error {
@@ -1520,6 +1570,8 @@ private struct BindChannelSheet: View {
         .presentationDetents([.medium, .large])
     }
 
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
     private func bind(platform: String, chatId: String, name: String) {
         guard let api = app.api else { return }
         busy = true
@@ -1553,7 +1605,8 @@ private struct JoinGroupSheet: View {
     @State private var busy = false
     @State private var error: String?
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         NavigationStack {
             Form {
                 if let error {
@@ -1618,6 +1671,8 @@ private struct JoinGroupSheet: View {
         .presentationDetents([.medium, .large])
     }
 
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
     private func join(targetKind: String, platform: String, targetId: String, targetName: String) {
         guard let api = app.api else { return }
         busy = true
@@ -1656,7 +1711,8 @@ private struct CreateBotSheet: View {
     @State private var busy = false
     @State private var error: String?
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         NavigationStack {
             Form {
                 if let error {
@@ -1702,6 +1758,8 @@ private struct CreateBotSheet: View {
         }
         .presentationDetents([.large])
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func createCustom() {
         guard let api = app.api else { return }
@@ -1773,7 +1831,8 @@ struct CreateRoomSheet: View {
     /// What a blank name becomes: "Designer & Writer".
     private var autoTitle: String { botGroupRoomTitle(pickedNames) }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         NavigationStack {
             Form {
                 if let error {
@@ -1814,6 +1873,8 @@ struct CreateRoomSheet: View {
         }
         .presentationDetents([.large])
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func create() {
         guard let api = app.api else { return }

@@ -1,4 +1,5 @@
 import SwiftUI
+import Perception
 
 /// The system's spoked activity indicator, quicker and in the text's colour.
 /// A UIKit view (`FrameLoop`), so never under a layer effect, which can't
@@ -15,13 +16,16 @@ struct Spinner: View {
     static let period = 0.8
     private static let spokes = 8
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         FrameLoop(clip: Self.clip(size == .mini ? 13 : 17))
             .foregroundStyle(tint.map(AnyShapeStyle.init) ?? AnyShapeStyle(.secondary))
             .accessibilityElement()
             .accessibilityLabel(Text("Loading…"))
             .accessibilityAddTraits(.updatesFrequently)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     /// A turn, one frame a spoke.
     private static func clip(_ side: CGFloat) -> FrameLoop.Clip {
@@ -48,9 +52,13 @@ struct Spinner: View {
 /// (the user: "图标和右边的文字没有水平对齐"). A hidden circle holds the place;
 /// the spinner turns at its centre.
 struct SpinnerMark: View {
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Image(systemName: "circle")
             .hidden()
             .overlay { ProgressView().controlSize(.mini) }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

@@ -3,7 +3,7 @@
 // alt1), and Dark, and keep in-app icon surfaces (SideSwitch, PairingView) in
 // step with the active choice.
 
-import Observation
+import Perception
 import SwiftUI
 import UIKit
 
@@ -76,11 +76,11 @@ final class UIApplicationAppIconBackend: AppIconBackend {
 }
 
 @MainActor
-@Observable
+@Perceptible
 final class AppIconStore {
     static let shared = AppIconStore()
 
-    @ObservationIgnored private let backend: AppIconBackend
+    @PerceptionIgnored private let backend: AppIconBackend
     private(set) var current: AppIconChoice
     private(set) var applying: AppIconChoice?
     var lastError: String?
@@ -146,13 +146,17 @@ struct AppIconThumbnail: View {
         }
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         iconImage
             .frame(width: size, height: size)
             .clipShape(shape)
             .overlay(shape.strokeBorder(Theme.Surface.separator, lineWidth: 0.5))
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// Settings → Appearance → App Icon.
@@ -213,7 +217,7 @@ struct AppIconPicker: View {
         .navigationTitle("App Icon")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { store.refresh() }
-        .onChange(of: scenePhase) { _, phase in
+        .onChangeCompat(of: scenePhase) { _, phase in
             if phase == .active { store.refresh() }
         }
         .alert(
@@ -223,9 +227,13 @@ struct AppIconPicker: View {
                 set: { if !$0 { store.lastError = nil } }
             )
         ) {
-            Button("OK", role: .cancel) { store.lastError = nil }
-        } message: {
-            Text(store.lastError ?? "")
+            WithPerceptionTracking {
+                Button("OK", role: .cancel) { store.lastError = nil }
+            }
+        }message: {
+            WithPerceptionTracking {
+                Text(store.lastError ?? "")
+            }
         }
     }
 }

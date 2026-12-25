@@ -5,10 +5,11 @@
 // never starts over another app's; only a tap on the switch does.
 
 import AVFoundation
+import Perception
 import SwiftUI
 import UIKit
 
-@MainActor @Observable
+@MainActor @Perceptible
 final class ChristmasMusic {
     static let shared = ChristmasMusic()
     static let mutedKey = "christmas-music-muted"
@@ -40,21 +41,21 @@ final class ChristmasMusic {
     /// another app was playing, or the headphones came out.
     private(set) var held = false
 
-    @ObservationIgnored var world: World { didSet { refresh() } }
-    @ObservationIgnored private let defaults: UserDefaults
-    @ObservationIgnored private let center: NotificationCenter
-    @ObservationIgnored private var chats: Set<ObjectIdentifier> = []
+    @PerceptionIgnored var world: World { didSet { refresh() } }
+    @PerceptionIgnored private let defaults: UserDefaults
+    @PerceptionIgnored private let center: NotificationCenter
+    @PerceptionIgnored private var chats: Set<ObjectIdentifier> = []
     /// Turned on by hand: heard with the silent switch on, too.
-    @ObservationIgnored private var asked = false
+    @PerceptionIgnored private var asked = false
     /// Held by a call, which gives it back.
-    @ObservationIgnored private var interrupted = false
+    @PerceptionIgnored private var interrupted = false
     /// Pages over the chat with a sound of their own.
-    @ObservationIgnored private var hushes = 0
-    @ObservationIgnored private var player: AVAudioPlayer?
-    @ObservationIgnored private var starting: Task<Void, Never>?
-    @ObservationIgnored private var ticker: Task<Void, Never>?
-    @ObservationIgnored private var watching = false
-    @ObservationIgnored nonisolated(unsafe) private var observers: [NSObjectProtocol] = []
+    @PerceptionIgnored private var hushes = 0
+    @PerceptionIgnored private var player: AVAudioPlayer?
+    @PerceptionIgnored private var starting: Task<Void, Never>?
+    @PerceptionIgnored private var ticker: Task<Void, Never>?
+    @PerceptionIgnored private var watching = false
+    @PerceptionIgnored nonisolated(unsafe) private var observers: [NSObjectProtocol] = []
 
     var isPlaying: Bool { player?.isPlaying == true }
 
@@ -173,7 +174,7 @@ final class ChristmasMusic {
     private func watch() {
         guard !chats.isEmpty, !watching else { return }
         watching = true
-        withObservationTracking { _ = world.busy() } onChange: { [weak self] in
+        withPerceptionTracking { _ = world.busy() } onChange: { [weak self] in
             Task { @MainActor in
                 self?.watching = false
                 self?.watch()

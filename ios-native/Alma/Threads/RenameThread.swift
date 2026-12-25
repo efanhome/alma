@@ -1,4 +1,5 @@
 import SwiftUI
+import Perception
 
 /// The chat being renamed and the name being typed. Set both at once
 /// (see `begin`) so the field opens already holding the current name.
@@ -19,11 +20,18 @@ struct RenameDraft {
 private struct RenameThreadSheet: ViewModifier {
     @Binding var draft: RenameDraft
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         content.sheet(isPresented: Binding(get: { draft.threadId != nil }, set: { if !$0 { draft.threadId = nil } })) {
-            RenameThreadForm(draft: $draft)
+            WithPerceptionTracking {
+                RenameThreadForm(draft: $draft)
+            }
         }
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
 }
 
 private struct RenameThreadForm: View {
@@ -31,7 +39,8 @@ private struct RenameThreadForm: View {
     @Binding var draft: RenameDraft
     @FocusState private var focused: Bool
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         NavigationStack {
             Form {
                 TextField("Title", text: $draft.text)
@@ -53,6 +62,8 @@ private struct RenameThreadForm: View {
         }
         .presentationDetents([.medium])
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private var trimmed: String { draft.text.trimmingCharacters(in: .whitespaces) }
 

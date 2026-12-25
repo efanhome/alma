@@ -7,6 +7,7 @@
 
 import SwiftUI
 import WebRTC
+import Perception
 
 struct BrowserPIP: View {
     let live: BrowserLiveModel
@@ -14,7 +15,8 @@ struct BrowserPIP: View {
     let onOpen: () -> Void
     let onClose: () -> Void
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         PIPFrame(label: "Browser page", closeLabel: "Hide browser", onOpen: onOpen, onClose: onClose) {
             if live.frame != nil || live.videoTrack != nil {
                 page
@@ -25,6 +27,8 @@ struct BrowserPIP: View {
         .onAppear { live.retain(threadId: threadId) }
         .onDisappear { live.release() }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     /// The page at its own aspect: the video once it draws, the last JPEG
     /// until then. Not interactive — a tap opens the Browser tab.

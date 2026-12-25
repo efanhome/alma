@@ -9,15 +9,16 @@
 // in as it opens. The header's chevron and count answer on the tap.
 
 import SwiftUI
+import Perception
 
-@MainActor @Observable
+@MainActor @Perceptible
 final class SectionFolds {
     /// Sections whose rows are see-through, from the tap that folds them
     /// until the one that unfolds them.
     private var closing: Set<String> = []
     /// Those of them whose rows have left the list. Nothing looks different
     /// then, so nobody is told: telling would build the list once more.
-    @ObservationIgnored private var left: Set<String> = []
+    @PerceptionIgnored private var left: Set<String> = []
     /// Sections whose rows are in the list again, fading in.
     private var opening: Set<String> = []
     private var pending: [String: Task<Void, Never>] = [:]
@@ -85,7 +86,8 @@ struct FoldHeader: View {
     let folded: Bool
     let toggle: () -> Void
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Button(action: toggle) {
             HStack(spacing: 6) {
                 Text(title)
@@ -109,6 +111,9 @@ struct FoldHeader: View {
         .textCase(nil)
         .accessibilityValue(folded ? "Collapsed" : "Expanded")
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 extension View {

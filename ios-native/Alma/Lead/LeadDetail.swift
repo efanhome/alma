@@ -2,12 +2,12 @@
 // it is getting on, what it waits on the person for, answered right here,
 // its pull request and the last thing it said. Its chat is one tap away.
 
-import Observation
+import Perception
 import SwiftUI
 
 /// The open thread, read while its page is on screen, and the answer sent.
 @MainActor
-@Observable
+@Perceptible
 final class LeadDetailModel {
     /// Why the page has nothing to show and goes.
     enum End: Equatable {
@@ -23,8 +23,8 @@ final class LeadDetailModel {
     private(set) var sending: Int?
     /// Why the last answer didn't go.
     private(set) var failure: String?
-    @ObservationIgnored private let nap = PollNap()
-    @ObservationIgnored private var sentAt = Date.distantPast
+    @PerceptionIgnored private let nap = PollNap()
+    @PerceptionIgnored private var sentAt = Date.distantPast
 
     /// Polls `child` as the links are, until cancelled.
     func run(_ model: LeadModel, child: String) async {
@@ -166,7 +166,8 @@ struct LeadDetailPage: View {
     /// the list (`LeadModel.take`).
     private var child: LeadChild? { model.links?.children.first { $0.ref == ref } ?? page.detail?.child }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let child = child
         let ask = child.flatMap(model.ask)
         ScrollView(.vertical) {
@@ -242,7 +243,7 @@ struct LeadDetailPage: View {
             }
         }
         .task(id: ref) { await page.run(model, child: ref) }
-        .onChange(of: page.end) { _, end in
+        .onChangeCompat(of: page.end) { _, end in
             switch end {
             case .unsupported:
                 model.detailUnsupported()
@@ -255,6 +256,8 @@ struct LeadDetailPage: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func send(_ answers: [LeadAskAnswer], option: Int, to ask: LeadAsk) {
         hideKeyboard()
@@ -272,10 +275,12 @@ struct LeadMeta: View {
     let child: LeadChild
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 30)) { tl in
-            Text(words(tl.date))
-                .font(.caption)
-                .lineLimit(1)
+        TimelineView(.periodic(from: .now, by: 30)) {tl in
+            WithPerceptionTracking {
+                Text(words(tl.date))
+                    .font(.caption)
+                    .lineLimit(1)
+            }
         }
     }
 
@@ -296,7 +301,8 @@ private struct LeadPRRow: View {
     let failed: Bool
     let open: () -> Void
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Button {
             Haptics.selection()
             open()
@@ -326,6 +332,9 @@ private struct LeadPRRow: View {
         .buttonStyle(.pressable)
         .accessibilityIdentifier("leadPR")
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 // MARK: - The ask
@@ -348,7 +357,8 @@ struct LeadAskCard: View {
         _draft = State(initialValue: LeadAskDraft(ask))
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(alignment: .leading, spacing: 12) {
             if !ask.title.isEmpty {
                 HStack(spacing: 6) {
@@ -389,6 +399,8 @@ struct LeadAskCard: View {
         .accessibilityIdentifier("leadAsk")
     }
 
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
     private func question(_ i: Int) -> some View {
         let q = ask.questions[i]
         let own = q.options.firstIndex { $0.kind == .text }
@@ -420,7 +432,7 @@ struct LeadAskCard: View {
                 if multi {
                     Image(systemName: picked ? "checkmark.square.fill" : "square")
                         .foregroundStyle(picked ? Theme.Text.primary : Theme.Text.tertiary)
-                        .contentTransition(.symbolEffect(.replace))
+                        .compatSymbolReplaceTransition()
                 } else {
                     Text(verbatim: "\(n)").monospacedDigit().foregroundStyle(Theme.Text.secondary)
                 }

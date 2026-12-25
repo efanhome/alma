@@ -10,10 +10,10 @@
 // Mac's own "no such route" hides them (X: @JonahFu).
 
 import Foundation
-import Observation
+import Perception
 
 @MainActor
-@Observable
+@Perceptible
 final class BoardStore {
     /// Whose boards these are: nil for the computer on screen, else a
     /// paired computer's id (HerdrScope), the one the agents list shows.
@@ -40,13 +40,13 @@ final class BoardStore {
     /// Bumped on every `board_changed`, so an open chat looks its card up again.
     private(set) var revision = 0
 
-    @ObservationIgnored private var openID: String?
-    @ObservationIgnored private var refetch: Task<Void, Never>?
+    @PerceptionIgnored private var openID: String?
+    @PerceptionIgnored private var refetch: Task<Void, Never>?
     /// Bumped as each edit starts; edits still on their way.
-    @ObservationIgnored private var editEpoch = 0
-    @ObservationIgnored private var editsInFlight = 0
+    @PerceptionIgnored private var editEpoch = 0
+    @PerceptionIgnored private var editsInFlight = 0
     /// The pairing whose answers are kept, under `memory`.
-    @ObservationIgnored private var pairing: String?
+    @PerceptionIgnored private var pairing: String?
     private let memory: UserDefaults?
 
     init(memory: UserDefaults? = .standard) {

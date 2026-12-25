@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import Perception
 
 /// A bar's menu. On a phone its rows are made as it opens (LazyMenuButton).
 /// Elsewhere it is SwiftUI's own: a Duo's rail takes only the buttons it
@@ -18,7 +19,8 @@ struct BarMenu: View {
     var alone = false
     let items: () -> [AttachMenuItem]
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         if UIDevice.current.userInterfaceIdiom == .phone, !system {
             LazyMenuButton(label: label, symbol: symbol, identifier: identifier, inHeader: inHeader, alone: alone, tint: UIColor(tint), items: items)
         } else if inHeader {
@@ -27,6 +29,8 @@ struct BarMenu: View {
             menu
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private var menu: some View {
         Menu(label, systemImage: symbol) { MenuRows(items: items()) }
@@ -100,7 +104,8 @@ struct LazyMenuButton: UIViewRepresentable {
 struct MenuRows: View {
     let items: [AttachMenuItem]
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let groups = Self.groups(items)
         ForEach(groups.indices, id: \.self) { i in
             Section {
@@ -110,6 +115,8 @@ struct MenuRows: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     static func groups(_ items: [AttachMenuItem]) -> [[AttachMenuItem]] {
         items.reduce(into: []) { groups, item in

@@ -2,6 +2,7 @@
 // screen otherwise. One button flips between the two.
 
 import PhotosUI
+import Perception
 import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
@@ -136,9 +137,13 @@ struct AgentPaneView: View {
             .alert("Couldn't start the agent",
                    isPresented: Binding(get: { agentsHere?.startFailures[paneID] != nil },
                                         set: { if !$0 { agentsHere?.startFailures[paneID] = nil } })) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(agentsHere?.startFailures[paneID] ?? "")
+                WithPerceptionTracking {
+                    Button("OK", role: .cancel) {}
+                }
+            }message: {
+                WithPerceptionTracking {
+                    Text(agentsHere?.startFailures[paneID] ?? "")
+                }
             }
             #if DEBUG
             .task {
@@ -147,7 +152,7 @@ struct AgentPaneView: View {
                 leadMode.wrappedValue = true
             }
             #endif
-            .onChange(of: paneHere, initial: true) { _, h in
+            .onChangeCompat(of: paneHere, initial: true) { _, h in
                 if let h { lastPane = h.pane; lastHere = h }
                 // Open on screen, a finished agent has been read.
                 agentsHere?.markRead(paneID)
@@ -253,12 +258,12 @@ struct AgentPaneView: View {
                 app.visibleAgentPane = listedID
                 AgentNotifications.remove(panes: [paneID])
             }
-            .onChange(of: paneID) { old, new in
+            .onChangeCompat(of: paneID) { old, new in
                 // The iPad's detail column can keep this view for another pane.
                 if app.visibleAgentPane == HerdrScope.scoped(old, computer) { app.visibleAgentPane = HerdrScope.scoped(new, computer) }
                 AgentNotifications.remove(panes: [new])
             }
-            .onChange(of: scenePhase) { _, phase in
+            .onChangeCompat(of: scenePhase) { _, phase in
                 // Back from the background on this pane: what arrived
                 // meanwhile is about what's on screen.
                 if phase == .active { AgentNotifications.remove(panes: [paneID]) }
@@ -266,12 +271,14 @@ struct AgentPaneView: View {
             .onDisappear {
                 if app.visibleAgentPane == listedID { app.visibleAgentPane = nil }
             }
-            .fullScreenCover(item: $lightbox.item) { item in
-                // Annotate an image and the marked-up copy, with the notes,
-                // goes into the message field to send with what's typed.
-                ImageLightboxView(item: item, dismiss: { lightbox.item = nil }, drafts: true) { result in
-                    lightbox.draft = .init(result: result)
-                    lightbox.item = nil
+            .fullScreenCover(item: $lightbox.item) {item in
+                WithPerceptionTracking {
+                    // Annotate an image and the marked-up copy, with the notes,
+                    // goes into the message field to send with what's typed.
+                    ImageLightboxView(item: item, dismiss: { lightbox.item = nil }, drafts: true) { result in
+                        lightbox.draft = .init(result: result)
+                        lightbox.item = nil
+                    }
                 }
             }
             #if DEBUG
@@ -296,26 +303,36 @@ struct AgentPaneView: View {
                 }
             }
             #endif
-            .sheet(item: $dock) { dock in
-                AgentDockSheet(model: dock, title: pane.cwd.map { ($0 as NSString).lastPathComponent } ?? String(localized: "Files"), tab: dockTab)
-                    .environment(\.herdrComputer, computer)
-                    // Only a pane with a chat has a composer to take it.
-                    .environment(\.herdrFileQuote, pane.opensInChat ? { q in
-                        self.dock = nil
-                        withAnimation(Motion.snappy) { mode = .chat }
-                        fileQuote = q
-                    } : nil)
+            .sheet(item: $dock) {dock in
+                WithPerceptionTracking {
+                    AgentDockSheet(model: dock, title: pane.cwd.map { ($0 as NSString).lastPathComponent } ?? String(localized: "Files"), tab: dockTab)
+                        .environment(\.herdrComputer, computer)
+                        // Only a pane with a chat has a composer to take it.
+                        .environment(\.herdrFileQuote, pane.opensInChat ? { q in
+                            self.dock = nil
+                            withAnimation(Motion.snappy) { mode = .chat }
+                            fileQuote = q
+                        } : nil)
+                }
             }
             .alert("Couldn't open the link on the computer", isPresented: Binding(get: { linkError != nil }, set: { if !$0 { linkError = nil } })) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(linkError ?? "")
+                WithPerceptionTracking {
+                    Button("OK", role: .cancel) {}
+                }
+            }message: {
+                WithPerceptionTracking {
+                    Text(linkError ?? "")
+                }
             }
             .alert(String(localized: "lead.failed", defaultValue: "Couldn't change the lead"),
                    isPresented: Binding(get: { leadError != nil }, set: { if !$0 { leadError = nil } })) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(leadError ?? "")
+                WithPerceptionTracking {
+                    Button("OK", role: .cancel) {}
+                }
+            }message: {
+                WithPerceptionTracking {
+                    Text(leadError ?? "")
+                }
             }
             .computerCover(item: $desktop) { desktop in
                 ComputerSheet(live: desktop, link: desktopLink) { self.desktop = nil }
@@ -323,7 +340,7 @@ struct AgentPaneView: View {
         } else if agentsHere?.connected == false || agentsHere == nil {
             ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            ContentUnavailableView("Pane closed", systemImage: "rectangle.slash", description: Text("This pane is no longer open on your computer."))
+            CompatContentUnavailableView("Pane closed", systemImage: "rectangle.slash", description: Text("This pane is no longer open on your computer."))
         }
     }
 }
@@ -420,7 +437,7 @@ extension AgentPaneView {
                 Text(current == .chat ? "Show Screen" : "Show Chat")
             } icon: {
                 Image(systemName: current == .chat ? "terminal" : "bubble.left.and.text.bubble.right")
-                    .contentTransition(.symbolEffect(.replace))
+                    .compatSymbolReplaceTransition()
             }
         }
         .accessibilityLabel(current == .chat ? "Show screen" : "Show chat")
@@ -525,15 +542,17 @@ extension AgentPaneView {
         .tint(Theme.Text.primary)
         .accessibilityIdentifier("agentApps")
         .popover(isPresented: $appsShown, arrowEdge: rail ? .trailing : .top) {
-            AgentAppsMenu(computer: computerTitle, apps: shownApps(pane)) { picked in
-                pendingApp = picked
-                appsShown = false
-            } close: {
-                appsShown = false
+            WithPerceptionTracking {
+                AgentAppsMenu(computer: computerTitle, apps: shownApps(pane)) { picked in
+                    pendingApp = picked
+                    appsShown = false
+                } close: {
+                    appsShown = false
+                }
+                .compatPresentationCompactPopover()
             }
-            .presentationCompactAdaptation(.popover)
         }
-        .onChange(of: appsShown) { _, shown in
+        .onChangeCompat(of: appsShown) { _, shown in
             guard !shown, let picked = pendingApp else { return }
             pendingApp = nil
             Task { @MainActor in
@@ -794,7 +813,8 @@ struct HorizontalFixed: Layout {
 private struct RailTitleStrip: ViewModifier {
     let on: Bool
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         // One tree either way: the chat keeps its state as the bar moves.
         if #available(iOS 26.0, *) {
             content
@@ -804,8 +824,11 @@ private struct RailTitleStrip: ViewModifier {
             content
         }
     }
-}
 
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
+}
 
 /// "Restart" and "Restart & Continue": quit the agent and open the same
 /// session again, the second sending “Continue” (in the app language) once it's back.
@@ -813,7 +836,8 @@ private struct RestartMenuItems: View {
     let agents: AgentsModel
     let pane: HerdrPane
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let busy = agents.restarts[pane.id]?.running == true
         Group {
             GlassMenuButton(title: Text("Restart \(pane.agentName)"), subtitle: Text("Quit and open the same session"),
@@ -829,6 +853,9 @@ private struct RestartMenuItems: View {
         }
         .disabled(busy)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// A SwiftUI label in a UIKit button whose tap opens a UIMenu. The button is
@@ -874,7 +901,7 @@ struct CapsuleMenuButton<Label: View>: UIViewRepresentable {
             host = SizingHost(rootView: label)
             super.init(frame: .zero)
             host.view.backgroundColor = .clear
-            host.safeAreaRegions = []
+            if #available(iOS 16.4, *) { host.safeAreaRegions = [] }
             host.sizingOptions = [.intrinsicContentSize, .preferredContentSize]
             host.view.isUserInteractionEnabled = false
             host.view.translatesAutoresizingMaskIntoConstraints = false
@@ -893,12 +920,20 @@ struct CapsuleMenuButton<Label: View>: UIViewRepresentable {
             preferredSizeWatch = host.observe(\.preferredContentSize, options: [.new]) { [weak self] _, _ in
                 MainActor.assumeIsolated { self?.checkNaturalSize() }
             }
-            registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (button: Button, _: UITraitCollection) in
+            if #available(iOS 17.0, *) {
+                registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (button: Button, _: UITraitCollection) in
                 button.checkNaturalSize()
+            }
             }
         }
 
         required init?(coder: NSCoder) { fatalError() }
+override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+    super.traitCollectionDidChange(previousTraitCollection)
+    if #unavailable(iOS 17.0) {
+        checkNaturalSize()
+    }
+}
 
         override func didMoveToWindow() {
             super.didMoveToWindow()
@@ -993,7 +1028,8 @@ struct AgentStatusDot: View {
     /// Visual effects off (or Reduce Motion): the colour alone.
     @PlainEffects private var reduceMotion
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Circle()
             .fill(status.color)
             .frame(width: 7, height: 7)
@@ -1005,6 +1041,9 @@ struct AgentStatusDot: View {
             }
             .animation(Motion.snappy, value: status)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 extension AgentStatus {
@@ -1026,7 +1065,8 @@ private struct SessionMissText: View {
     let pane: HerdrPane
     let miss: AgentChatModel.SessionMiss?
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(spacing: 10) {
             if let miss, let thread = miss.thread, !miss.rivals.isEmpty {
                 Text("Another \(pane.agentName) tab in this folder, \(miss.rivals.joined(separator: ", ")), could have started the same session (\(String(thread.prefix(8)))), so Alma won't guess which pane it belongs to.")
@@ -1051,6 +1091,9 @@ private struct SessionMissText: View {
             .textSelection(.enabled)
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 // MARK: - Chat
@@ -1552,7 +1595,7 @@ private struct AgentChatView: View {
             // A new chat's first message shows the moment it's sent, before
             // the agent has written a transcript.
             case .unavailable(let code) where model.items.isEmpty && model.sending.isEmpty:
-                ContentUnavailableView {
+                CompatContentUnavailableView {
                     Label("No conversation yet", systemImage: "bubble.left.and.text.bubble.right")
                 } description: {
                     switch code {
@@ -1572,7 +1615,7 @@ private struct AgentChatView: View {
                 }
                 .dismissesKeyboard()
             case .failed(let message) where model.items.isEmpty && model.sending.isEmpty:
-                ContentUnavailableView("Couldn't load the chat", systemImage: "wifi.exclamationmark", description: Text(message))
+                CompatContentUnavailableView("Couldn't load the chat", systemImage: "wifi.exclamationmark", description: Text(message))
                     .dismissesKeyboard()
             // Read, and nothing in it: a page with no rows says so. With
             // turns known or the agent at work, its rows are on their way.
@@ -1580,7 +1623,7 @@ private struct AgentChatView: View {
                 if turnWorking || model.turns?.isEmpty == false {
                     ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity).dismissesKeyboard()
                 } else {
-                    ContentUnavailableView {
+                    CompatContentUnavailableView {
                         Label("No conversation yet", systemImage: "bubble.left.and.text.bubble.right")
                     } description: {
                         Text("Send \(pane.agentName) a message to start.")
@@ -1634,14 +1677,18 @@ private struct AgentChatView: View {
             guard !Task.isCancelled, !turnWorking, !HerdrChatItem.busy(model.items) else { return }
             await model.makeRecap(backend)
         }
-        .sheet(item: $goalSheet) { request in
-            GoalSheet(agents: agents, pane: pane, draft: request.draft) { command in
-                goalCommand = ComposerCommand(text: command)
-                agents.ongoingChanged(pane: pane.id)
+        .sheet(item: $goalSheet) {request in
+            WithPerceptionTracking {
+                GoalSheet(agents: agents, pane: pane, draft: request.draft) { command in
+                    goalCommand = ComposerCommand(text: command)
+                    agents.ongoingChanged(pane: pane.id)
+                }
             }
         }
         .sheet(isPresented: $scheduleShown) {
-            AgentScheduledSendSheet(agents: agents, pane: pane, current: pane.scheduledSend)
+            WithPerceptionTracking {
+                AgentScheduledSendSheet(agents: agents, pane: pane, current: pane.scheduledSend)
+            }
         }
         #if DEBUG
         // ALMA_DEV_HERDR_SCHEDSEND=<pane>:sheet: the strip's sheet opens.
@@ -1653,7 +1700,9 @@ private struct AgentChatView: View {
         #endif
         .alert(Text(scheduleFailure ?? ""), isPresented: Binding(get: { scheduleFailure != nil }, set: { if !$0 { scheduleFailure = nil } })) {}
         .alert("Couldn't stop the agent", isPresented: Binding(get: { stopFailure != nil }, set: { if !$0 { stopFailure = nil } })) {} message: {
-            Text(stopFailure ?? "")
+            WithPerceptionTracking {
+                Text(stopFailure ?? "")
+            }
         }
         .leadLinks(lead, context: LeadContext.herdr(pane: pane.id, scope: computer), allowsLeadMode: true, sheetShown: $leadShown)
         .legion(legion, context: legionContext, sheetShown: $legionShown)
@@ -1794,8 +1843,8 @@ private struct AgentChatView: View {
                 .animation(Lead.enter, value: lead.showsStrip)
                 .animation(Lead.enter, value: legion.shows)
                 .animation(Lead.enter, value: pane.scheduledSend)
-                .onChange(of: subagents.isEmpty) { _, empty in if empty { subagentsShown = false } }
-                .onChange(of: showsWorking) { _, now in if !now { bubblesOpened = false } }
+                .onChangeCompat(of: subagents.isEmpty) { _, empty in if empty { subagentsShown = false } }
+                .onChangeCompat(of: showsWorking) { _, now in if !now { bubblesOpened = false } }
                 .pageSheet(item: $openSubagent) { AgentSubagentSheet(paneID: pane.id, tool: $0) }
                 .pageSheet(isPresented: Binding { bubbles != nil } set: { if !$0 { bubbles = nil } }) {
                     BubbleWrapSheet(agentName: pane.agentName, status: pane.agentStatus, working: showsWorking,
@@ -1846,7 +1895,7 @@ private struct AgentChatView: View {
         // ignoring the safe area inside the band) the composer's lowest
         // points were dead. The band's fade, the safe area the transcript
         // scrolls to and the cards above the composer follow it down.
-        .safeAreaPadding(.bottom, bandSink > 0 ? max(0, BottomLine.homeInset - bandSink) : 0)
+        .compatSafeAreaPadding(.bottom, bandSink > 0 ? max(0, BottomLine.homeInset - bandSink) : 0)
         .ignoresSafeArea(.container, edges: bandSink > 0 ? .bottom : [])
         .animation(Motion.snappy, value: bandSink)
         .modifier(KeyboardDocked(docked: $keyboardDocked))
@@ -1862,16 +1911,16 @@ private struct AgentChatView: View {
             .accessibilityElement(children: .ignore)
             .accessibilityHidden(true)
         }
-        .onChange(of: findRequest) { openFind() }
+        .onChangeCompat(of: findRequest) { openFind() }
         // Quote from Files: over the composer, as a passage quoted from a
         // message; a reference is the composer's to take.
-        .onChange(of: fileQuote?.token, initial: true) {
+        .onChangeCompat(of: fileQuote?.token, initial: true) {
             guard let q = fileQuote, q.kind == .quote else { return }
             withAnimation(Motion.snappy) { HerdrQuote.add(q.agentQuote(paneID: pane.id), to: &quotes) }
             composerFocus += 1
             fileQuote = nil
         }
-        .onChange(of: findKey) { old, new in refind(queryChanged: old.query != new.query || old.open != new.open) }
+        .onChangeCompat(of: findKey) { old, new in refind(queryChanged: old.query != new.query || old.open != new.open) }
         .task(id: app.connectionGeneration) {
             let backend = agents.backend
             await model.run(backend)
@@ -1887,57 +1936,61 @@ private struct AgentChatView: View {
             app.requestedPush = true
             app.requestedThreadId = AgentRoute.pane(HerdrScope.scoped(id, computer))
         }) {
-            AgentSwarmSheet(model: swarm, tab: SwarmTab(rawValue: ProcessInfo.processInfo.environment["ALMA_DEV_SWARM_TAB"] ?? "") ?? .overview) { id in
-                swarmPane = id
-                swarmShown = false
+            WithPerceptionTracking {
+                AgentSwarmSheet(model: swarm, tab: SwarmTab(rawValue: ProcessInfo.processInfo.environment["ALMA_DEV_SWARM_TAB"] ?? "") ?? .overview) { id in
+                    swarmPane = id
+                    swarmShown = false
+                }
+                .presentationDetents([.large])
+                .swarmFormSizing()
             }
-            .presentationDetents([.large])
-            .swarmFormSizing()
         }
-        .sheet(item: $rewinding) { request in
-            if let backend = Optional(agents.backend) {
-                AgentRewindSheet(backend: backend, paneID: pane.id, messageID: request.messageID) { mode, done, messageID in
-                    // Claude Code's way: the message is back, to send again or
-                    // change; a quote it opened with back over the composer,
-                    // as it was sent.
-                    var text = mode == .code ? nil : done.text
-                    if let said = text, let split = HerdrQuote.splitAll(said),
-                       let at = model.items.firstIndex(where: { $0.id == messageID }) {
-                        quotes = HerdrQuote.agentQuotes(split.quotes, in: model.items[..<at], paneID: pane.id)
-                        text = split.rest
+        .sheet(item: $rewinding) {request in
+            WithPerceptionTracking {
+                if let backend = Optional(agents.backend) {
+                    AgentRewindSheet(backend: backend, paneID: pane.id, messageID: request.messageID) { mode, done, messageID in
+                        // Claude Code's way: the message is back, to send again or
+                        // change; a quote it opened with back over the composer,
+                        // as it was sent.
+                        var text = mode == .code ? nil : done.text
+                        if let said = text, let split = HerdrQuote.splitAll(said),
+                           let at = model.items.firstIndex(where: { $0.id == messageID }) {
+                            quotes = HerdrQuote.agentQuotes(split.quotes, in: model.items[..<at], paneID: pane.id)
+                            text = split.rest
+                        }
+                        rewound = RewoundPrompt(text: text, notice: HerdrRewind.notice(mode, files: done.files))
+                        // The chat goes on in a cut session; the stream says so,
+                        // and the chat starts over from it.
+                        if mode != .code { model.nudge() }
                     }
-                    rewound = RewoundPrompt(text: text, notice: HerdrRewind.notice(mode, files: done.files))
-                    // The chat goes on in a cut session; the stream says so,
-                    // and the chat starts over from it.
-                    if mode != .code { model.nudge() }
                 }
             }
         }
         .task(id: pane.agentStatus) { await readSuggestion() }
         .task(id: "\(app.connectionGeneration)|\(pane.id)|replies|\(lastTurnKey ?? "")|\(turnWorking)") { await readReplies() }
         let withTodoSync = wired
-            .onChange(of: model.generation) { _, _ in resetTodoState() }
-            .onChange(of: plan?.signature) { _, sig in syncTodoState(sig: sig) }
+            .onChangeCompat(of: model.generation) { _, _ in resetTodoState() }
+            .onChangeCompat(of: plan?.signature) { _, sig in syncTodoState(sig: sig) }
         return withTodoSync
         .task(id: FailureKey(status: pane.agentStatus, last: model.items.last?.id, sending: model.sending.count)) { await readFailure() }
-        .onChange(of: pane.agentStatus) { answered = nil; stopping = false }
+        .onChangeCompat(of: pane.agentStatus) { answered = nil; stopping = false }
         .task(id: asking) { await readAsk() }
         .task(id: "\(pane.id)|\(pane.agent ?? "")|\(pane.agentStatus)") { await watchScreenAsk() }
         .task(id: answered) { await watchAnswered() }
         .task(id: "\(pane.agentStatus == .blocked)|\(subagents.suffix(8).compactMap(\.tool?.id))") { await watchSubagentCalls() }
         .task(id: "\(app.connectionGeneration)|\(pane.id)|\(pane.sessionID ?? "")|\(pane.agentStatus)") { await readStatusLine() }
-        .onChange(of: pane.agentStatus, initial: true) { model.setWorking(pane.agentStatus == .working) }
-        .onChange(of: pane.agentStatus) { model.nudge() }
-        .onChange(of: pane.sessionID) {
+        .onChangeCompat(of: pane.agentStatus, initial: true) { model.setWorking(pane.agentStatus == .working) }
+        .onChangeCompat(of: pane.agentStatus) { model.nudge() }
+        .onChangeCompat(of: pane.sessionID) {
             model.syncSession(pane.sessionID)
             model.nudge()
         }
-        .onChange(of: sentCount) { model.nudge() }
-        .onChange(of: restart?.started, initial: true) {
+        .onChangeCompat(of: sentCount) { model.nudge() }
+        .onChangeCompat(of: restart?.started, initial: true) {
             agents.anchorRestart(pane.id, after: model.items.last?.id)
         }
         // The new process writes to the same session; read it promptly.
-        .onChange(of: restart?.phase) { model.nudge() }
+        .onChangeCompat(of: restart?.phase) { model.nudge() }
         .onAppear { [model] in lightbox?.gallery = { model.items.flatMap { $0.imageURLs + $0.sentImageURLs(pane: model.paneID) } } }
         #if DEBUG
         .task {
@@ -2530,7 +2583,7 @@ private struct AgentChatView: View {
         .sendRippleHost(ripple)
         .touchRippleHost(touchRipples)
         .devRippleTimer { ripple = SendRipple(id: ripple.id &+ 1, origin: CGPoint(x: composerFrame.midX, y: composerFrame.minY)) }
-        .onChange(of: model.sending.map(\.id)) { old, new in
+        .onChangeCompat(of: model.sending.map(\.id)) { old, new in
             turnOpeners.formIntersection(new)
             if !turnWorking { turnOpeners.formUnion(Set(new).subtracting(old)) }
         }
@@ -2568,7 +2621,7 @@ private struct AgentChatView: View {
         }
         #endif
         let live = page
-            .onChange(of: model.appendCount) { oldCount, newCount in
+            .onChangeCompat(of: model.appendCount) { oldCount, newCount in
                 #if DEBUG
                 DevPerf.appends += 1
                 #endif
@@ -2577,39 +2630,39 @@ private struct AgentChatView: View {
                 }
                 settleLongRun()
             }
-            .onChange(of: following) { _, now in
+            .onChangeCompat(of: following) { _, now in
                 if now { unseenBelow = 0 }
             }
-            .onChange(of: pane.id) { _, _ in
+            .onChangeCompat(of: pane.id) { _, _ in
                 unseenBelow = 0
                 cancelRailJump()
                 railReading.reset()
             }
             .onDisappear { cancelRailJump() }
-            .onChange(of: following, initial: true) { _, now in model.readerAtEnd = now }
+            .onChangeCompat(of: following, initial: true) { _, now in model.readerAtEnd = now }
             // The history started over.
-            .onChange(of: model.olderCount) { old, now in
+            .onChangeCompat(of: model.olderCount) { old, now in
                 if now < old { settledLive = 0 }
             }
-            .onChange(of: citeJump) { _, jump in
+            .onChangeCompat(of: citeJump) { _, jump in
                 guard let jump else { return }
                 self.jump(jump)
             }
-            .onChange(of: findReveal) { revealFind() }
-            .onChange(of: currentFindKey) { _, key in
+            .onChangeCompat(of: findReveal) { revealFind() }
+            .onChangeCompat(of: currentFindKey) { _, key in
                 // Another match, not more letters typed on the same one.
                 guard key != nil else { return }
                 findPop += 1
                 findPopAt = Date()
             }
         return live
-            .onChange(of: atBottom) { railReading.sync(marks, atEnd: atBottom, firstLoadedId: firstLoadedUserId) }
-            .onChange(of: marksKey, initial: true) { railReading.sync(marks, atEnd: atBottom, firstLoadedId: firstLoadedUserId) }
+            .onChangeCompat(of: atBottom) { railReading.sync(marks, atEnd: atBottom, firstLoadedId: firstLoadedUserId) }
+            .onChangeCompat(of: marksKey, initial: true) { railReading.sync(marks, atEnd: atBottom, firstLoadedId: firstLoadedUserId) }
             .turnRail(marks, reading: railReading, hidden: finding, grip: railGrip, hold: { railHeld = $0 }) { railJump($0) }
             // A message sent is a message the reader wants to see land,
             // wherever they were reading.
-            .onChange(of: sentCount) { followToEnd() }
-            .onChange(of: endTaps) { followToEnd() }
+            .onChangeCompat(of: sentCount) { followToEnd() }
+            .onChangeCompat(of: endTaps) { followToEnd() }
             .overlay(alignment: .bottomTrailing) {
                 // Beside the ↓ while a phone's keyboard is up, the button that
                 // puts the keyboard away, as Alma's own chats have: an empty
@@ -2691,7 +2744,6 @@ private struct AgentChatView: View {
         .accessibilityLabel(count > 0 ? String(localized: "Jump to \(count) new") : (working ? String(localized: "Follow live reply") : String(localized: "Scroll to bottom")))
         .accessibilityIdentifier("agent-end-arrow")
     }
-
 
     /// Lands the message picked on the rail at the top of the reading area.
     /// One from before the pages read is loaded first in large pages and
@@ -2963,7 +3015,8 @@ private struct WorkingBar: View {
         return turnStart
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HStack(spacing: 10) {
             AlmaBusy()
                 .contentShape(Rectangle().inset(by: -8))
@@ -3025,11 +3078,13 @@ private struct WorkingBar: View {
         }
     }
 
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// Whether the games hint is due, off the conversation's own state: the
 /// whole chat was made again for it.
-@MainActor @Observable
+@MainActor @Perceptible
 final class GamesHintDue {
     var due = false
 
@@ -3049,7 +3104,11 @@ final class GamesHintDue {
 /// What `content` reads makes this again, not the view it stands in.
 struct Watching<Content: View>: View {
     @ViewBuilder let content: () -> Content
-    var body: some View { content() }
+    @ViewBuilder
+    var _observedBody: some View { content() }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 extension HorizontalAlignment {
@@ -3109,141 +3168,145 @@ private struct AgentSnoozeRecoveryBar: View {
     }
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 15)) { ctx in
-            let now = ctx.date
-            let sr = pane.scheduledResume.flatMap { $0.sendAt > now ? $0 : nil }
-            let ul = pane.usageLimit
-            let isManual = sr?.isManualWakeOnly == true
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(alignment: .top, spacing: 8) {
-                    Image(systemName: sr != nil ? "clock" : "exclamationmark.triangle")
-                        .font(.subheadline)
-                        .foregroundStyle(Theme.Text.secondary)
-                        .padding(.top, 2)
-                    VStack(alignment: .leading, spacing: 2) {
-                        if let ul {
-                            Text(ul.title(now: now))
-                                .font(.subheadline.weight(.medium))
-                                .foregroundStyle(Theme.Text.primary)
-                            Text(ul.message)
-                                .font(.caption)
-                                .foregroundStyle(Theme.Text.secondary)
-                                .lineLimit(2)
+        TimelineView(.periodic(from: .now, by: 15)) {ctx in
+            WithPerceptionTracking {
+                let now = ctx.date
+                let sr = pane.scheduledResume.flatMap { $0.sendAt > now ? $0 : nil }
+                let ul = pane.usageLimit
+                let isManual = sr?.isManualWakeOnly == true
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(alignment: .top, spacing: 8) {
+                        Image(systemName: sr != nil ? "clock" : "exclamationmark.triangle")
+                            .font(.subheadline)
+                            .foregroundStyle(Theme.Text.secondary)
+                            .padding(.top, 2)
+                        VStack(alignment: .leading, spacing: 2) {
+                            if let ul {
+                                Text(ul.title(now: now))
+                                    .font(.subheadline.weight(.medium))
+                                    .foregroundStyle(Theme.Text.primary)
+                                Text(ul.message)
+                                    .font(.caption)
+                                    .foregroundStyle(Theme.Text.secondary)
+                                    .lineLimit(2)
+                            }
+                            if let sr {
+                                Text(HerdrSnoozeFormat.subtitleWithTarget(until: sr.sendAt, autoResume: !isManual, now: now))
+                                    .font(.caption)
+                                    .monospacedDigit()
+                                    .foregroundStyle(Theme.Text.secondary)
+                            }
                         }
-                        if let sr {
-                            Text(HerdrSnoozeFormat.subtitleWithTarget(until: sr.sendAt, autoResume: !isManual, now: now))
-                                .font(.caption)
-                                .monospacedDigit()
-                                .foregroundStyle(Theme.Text.secondary)
-                        }
+                        Spacer(minLength: 0)
                     }
-                    Spacer(minLength: 0)
-                }
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        if let sr {
-                            Button {
-                                guard !busy else { return }
-                                busy = true
-                                Haptics.selection()
-                                Task {
-                                    defer { busy = false }
-                                    try? await agents.resumeNow(pane, text: sr.text.isEmpty ? nil : sr.text, sendPrompt: !isManual)
-                                }
-                            } label: {
-                                Label(isManual ? String(localized: "Wake Now") : String(localized: "Resume Now"), systemImage: "arrow.clockwise")
-                                    .font(.caption.weight(.medium))
-                            }
-                            .buttonStyle(.bordered)
-                            .controlSize(.small)
-                            .disabled(busy)
-
-                            Button {
-                                guard !busy else { return }
-                                busy = true
-                                Haptics.selection()
-                                Task {
-                                    defer { busy = false }
-                                    try? await agents.cancelScheduledResume(pane)
-                                }
-                            } label: {
-                                Label(String(localized: "Cancel Snooze"), systemImage: "xmark")
-                                    .font(.caption.weight(.medium))
-                            }
-                            .buttonStyle(.bordered)
-                            .controlSize(.small)
-                            .disabled(busy)
-                        } else if let ul {
-                            let fallbackSecs: TimeInterval = switch ul.windowKind {
-                            case "monthly": 6 * 3600
-                            case "weekly": 2 * 3600
-                            case "daily": 30 * 60
-                            default: 15 * 60
-                            }
-                            let target = ul.resetAt.flatMap { $0 > now ? $0.addingTimeInterval(30) : nil } ?? now.addingTimeInterval(fallbackSecs)
-                            Button {
-                                guard !busy else { return }
-                                busy = true
-                                Haptics.selection()
-                                Task {
-                                    defer { busy = false }
-                                    try? await agents.scheduleResume(pane, sendAt: target, text: String(localized: "Continue"), reason: "usage_limit")
-                                }
-                            } label: {
-                                Label(String(localized: "Resume at \(HerdrSnoozeFormat.target(target, now: now))"), systemImage: "clock")
-                                    .font(.caption.weight(.medium))
-                            }
-                            .buttonStyle(.bordered)
-                            .controlSize(.small)
-                            .disabled(busy)
-
-                            Button {
-                                guard !busy else { return }
-                                busy = true
-                                Haptics.selection()
-                                Task {
-                                    defer { busy = false }
-                                    try? await agents.resumeNow(pane, text: String(localized: "Continue"), sendPrompt: true)
-                                }
-                            } label: {
-                                Label(String(localized: "Resume Now"), systemImage: "arrow.clockwise")
-                                    .font(.caption.weight(.medium))
-                            }
-                            .buttonStyle(.bordered)
-                            .controlSize(.small)
-                            .disabled(busy)
-                        }
-                        if ul != nil && canSwitchModel {
-                            Button {
-                                guard !busy else { return }
-                                Haptics.selection()
-                                pickingModel = true
-                                if launch == nil, let kind = AgentPickerState.switchKind(pane.agent) {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            if let sr {
+                                Button {
+                                    guard !busy else { return }
+                                    busy = true
+                                    Haptics.selection()
                                     Task {
-                                        if let got = await agents.launchOptions(kind, cwd: pane.cwd) { launch = got }
+                                        defer { busy = false }
+                                        try? await agents.resumeNow(pane, text: sr.text.isEmpty ? nil : sr.text, sendPrompt: !isManual)
                                     }
+                                } label: {
+                                    Label(isManual ? String(localized: "Wake Now") : String(localized: "Resume Now"), systemImage: "arrow.clockwise")
+                                        .font(.caption.weight(.medium))
                                 }
-                            } label: {
-                                Label(String(localized: "Switch Model"), systemImage: "sparkles")
-                                    .font(.caption.weight(.medium))
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
+                                .disabled(busy)
+
+                                Button {
+                                    guard !busy else { return }
+                                    busy = true
+                                    Haptics.selection()
+                                    Task {
+                                        defer { busy = false }
+                                        try? await agents.cancelScheduledResume(pane)
+                                    }
+                                } label: {
+                                    Label(String(localized: "Cancel Snooze"), systemImage: "xmark")
+                                        .font(.caption.weight(.medium))
+                                }
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
+                                .disabled(busy)
+                            } else if let ul {
+                                let fallbackSecs: TimeInterval = switch ul.windowKind {
+                                case "monthly": 6 * 3600
+                                case "weekly": 2 * 3600
+                                case "daily": 30 * 60
+                                default: 15 * 60
+                                }
+                                let target = ul.resetAt.flatMap { $0 > now ? $0.addingTimeInterval(30) : nil } ?? now.addingTimeInterval(fallbackSecs)
+                                Button {
+                                    guard !busy else { return }
+                                    busy = true
+                                    Haptics.selection()
+                                    Task {
+                                        defer { busy = false }
+                                        try? await agents.scheduleResume(pane, sendAt: target, text: String(localized: "Continue"), reason: "usage_limit")
+                                    }
+                                } label: {
+                                    Label(String(localized: "Resume at \(HerdrSnoozeFormat.target(target, now: now))"), systemImage: "clock")
+                                        .font(.caption.weight(.medium))
+                                }
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
+                                .disabled(busy)
+
+                                Button {
+                                    guard !busy else { return }
+                                    busy = true
+                                    Haptics.selection()
+                                    Task {
+                                        defer { busy = false }
+                                        try? await agents.resumeNow(pane, text: String(localized: "Continue"), sendPrompt: true)
+                                    }
+                                } label: {
+                                    Label(String(localized: "Resume Now"), systemImage: "arrow.clockwise")
+                                        .font(.caption.weight(.medium))
+                                }
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
+                                .disabled(busy)
                             }
-                            .buttonStyle(.bordered)
-                            .controlSize(.small)
-                            .disabled(busy)
+                            if ul != nil && canSwitchModel {
+                                Button {
+                                    guard !busy else { return }
+                                    Haptics.selection()
+                                    pickingModel = true
+                                    if launch == nil, let kind = AgentPickerState.switchKind(pane.agent) {
+                                        Task {
+                                            if let got = await agents.launchOptions(kind, cwd: pane.cwd) { launch = got }
+                                        }
+                                    }
+                                } label: {
+                                    Label(String(localized: "Switch Model"), systemImage: "sparkles")
+                                        .font(.caption.weight(.medium))
+                                }
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
+                                .disabled(busy)
+                            }
                         }
                     }
                 }
-            }
-            .padding(12)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.Text.secondary.opacity(0.18), lineWidth: 0.5))
-            .padding(.horizontal, Theme.Spacing.gutter)
-            .sheet(isPresented: $pickingModel) {
-                AgentModelSheet(state: switchPickerState, onModel: switchModelAndContinue)
-            }
-            .task(id: (pane.agent ?? "") + "\u{0}" + (pane.cwd ?? "")) {
-                if let kind = AgentPickerState.switchKind(pane.agent), let got = await agents.launchOptions(kind, cwd: pane.cwd) {
-                    launch = got
+                .padding(12)
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.Text.secondary.opacity(0.18), lineWidth: 0.5))
+                .padding(.horizontal, Theme.Spacing.gutter)
+                .sheet(isPresented: $pickingModel) {
+                    WithPerceptionTracking {
+                        AgentModelSheet(state: switchPickerState, onModel: switchModelAndContinue)
+                    }
+                }
+                .task(id: (pane.agent ?? "") + "\u{0}" + (pane.cwd ?? "")) {
+                    if let kind = AgentPickerState.switchKind(pane.agent), let got = await agents.launchOptions(kind, cwd: pane.cwd) {
+                        launch = got
+                    }
                 }
             }
         }
@@ -3273,13 +3336,16 @@ private struct RestartBar: View {
         }
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         if case .failed(let message) = restart.phase {
             failed(message)
         } else {
             progress
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private var progress: some View {
         HStack(spacing: 10) {
@@ -3379,15 +3445,17 @@ struct AlmaBusy: View {
     @PlainEffects private var plain
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 8, paused: plain)) { context in
-            let frame = plain ? 0 : Int(context.date.timeIntervalSinceReferenceDate * 8) % 32
-            Image("AlmaBusy")
-                .resizable()
-                .interpolation(.high)
-                .frame(width: side * 8, height: side * 4)
-                .offset(x: -CGFloat(frame % 8) * side, y: -CGFloat(frame / 8) * side)
-                .frame(width: side, height: side, alignment: .topLeading)
-                .clipped()
+        TimelineView(.animation(minimumInterval: 1.0 / 8, paused: plain)) {context in
+            WithPerceptionTracking {
+                let frame = plain ? 0 : Int(context.date.timeIntervalSinceReferenceDate * 8) % 32
+                Image("AlmaBusy")
+                    .resizable()
+                    .interpolation(.high)
+                    .frame(width: side * 8, height: side * 4)
+                    .offset(x: -CGFloat(frame % 8) * side, y: -CGFloat(frame / 8) * side)
+                    .frame(width: side, height: side, alignment: .topLeading)
+                    .clipped()
+            }
         }
         .accessibilityHidden(true)
     }
@@ -3402,7 +3470,8 @@ private struct PromptTabs: View {
     let current: Int
     let go: (Int) -> Void
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 4) {
                 ForEach(Array(tabs.enumerated()), id: \.offset) { i, tab in
@@ -3428,9 +3497,12 @@ private struct PromptTabs: View {
             }
         }
         .scrollIndicators(.hidden)
-        .scrollBounceBehavior(.basedOnSize)
+        .compatScrollBounceBehavior()
         .animation(Motion.snappy, value: current)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 private struct PromptContextView: View {
@@ -3438,7 +3510,8 @@ private struct PromptContextView: View {
     /// The whole command, on the screen, when it doesn't fit.
     var showAll: () -> Void
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(alignment: .leading, spacing: 6) {
             if context.raw == nil || !context.title.isEmpty {
                 Text(context.title.isEmpty ? String(localized: "Command") : context.title)
@@ -3461,7 +3534,7 @@ private struct PromptContextView: View {
                         .padding(.horizontal, 10)
                         .padding(.vertical, 8)
                 }
-                .scrollBounceBehavior(.basedOnSize)
+                .compatScrollBounceBehavior()
                 .frame(maxHeight: PromptCommandView.lineHeight(.caption1) * 12 + 16)
                 .background(Theme.Text.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
@@ -3473,6 +3546,9 @@ private struct PromptContextView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// Where a prompt card may reach, on screen: from the composer's top
@@ -3574,7 +3650,8 @@ struct PromptCommandView: View {
     /// came in a frame after the card, and the card jumped.
     private var folds: Bool { expanded || (fullHeight > 0 ? fullHeight > shownHeight + 1 : lines > Self.collapsed) }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(alignment: .leading, spacing: 6) {
             box
             if folds {
@@ -3590,6 +3667,8 @@ struct PromptCommandView: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private var box: some View {
         let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -3802,7 +3881,7 @@ private struct AgentPromptBanner: View {
                         }
                     }
                 }
-                .scrollBounceBehavior(.basedOnSize)
+                .compatScrollBounceBehavior()
                 .layoutValue(key: PromptCardScrolls.self, value: 1)
                 .transition(.opacity)
             }
@@ -3824,7 +3903,7 @@ private struct AgentPromptBanner: View {
                                         let checked = pendingChecks[option.number] ?? serverChecked
                                         Image(systemName: checked ? "checkmark.square.fill" : "square")
                                             .foregroundStyle(checked ? Theme.Text.primary : Theme.Text.tertiary)
-                                            .contentTransition(.symbolEffect(.replace))
+                                            .compatSymbolReplaceTransition()
                                     }
                                     if editing == option.number {
                                         TextField(option.label.hasPrefix("Type something") ? String(localized: "Type something") : option.label, text: $draft)
@@ -3880,7 +3959,7 @@ private struct AgentPromptBanner: View {
                         }
                     }
                 }
-                .scrollBounceBehavior(.basedOnSize)
+                .compatScrollBounceBehavior()
                 .layoutValue(key: PromptCardScrolls.self, value: 2)
                 if editing == nil, let label = prompt.submit.flatMap({ prompt.cursor != nil ? $0.label : nil }) ?? (prompt.submitsByEnter ? String(localized: "Submit") : nil) {
                     submitButton(label, in: prompt, ready: prompt.options.contains { o in
@@ -3898,24 +3977,26 @@ private struct AgentPromptBanner: View {
         .simultaneousGesture(DragGesture(minimumDistance: 12).onEnded { if editing != nil, $0.translation.height > 20 { stopEditing() } })
         // The keyboard gone any other way (a tap on the conversation, the
         // keyboard's own dismiss key): the choices come back.
-        .onChange(of: draftFocused) { _, focused in if !focused, editing != nil { stopEditing() } }
+        .onChangeCompat(of: draftFocused) { _, focused in if !focused, editing != nil { stopEditing() } }
         // Words kept for a row belong to its question.
-        .onChange(of: prompt?.question) { draftFor = nil }
+        .onChangeCompat(of: prompt?.question) { draftFor = nil }
         .floatingChrome(RoundedRectangle(cornerRadius: 24, style: .continuous), interactive: false)
         .padding(.horizontal, Theme.Spacing.gutter)
-        .sensoryFeedback(trigger: prompt?.question) { _, new in new == nil ? nil : .warning }
+        .compatSensoryWarningFeedback(trigger: prompt?.question) { _, new in new != nil }
         // Coming in with its question already read, it never changes from nil.
         .onAppear { if prompt != nil { Haptics.notify(.warning) } }
         .sheet(isPresented: $showScreen) {
-            NavigationStack {
-                ScrollView(.vertical) {
-                    TerminalText(raw: screen).padding()
+            WithPerceptionTracking {
+                NavigationStack {
+                    ScrollView(.vertical) {
+                        TerminalText(raw: screen).padding()
+                    }
+                    .compatDefaultScrollAnchorBottom()
+                    .navigationTitle("Screen")
+                    .navigationBarTitleDisplayMode(.inline)
                 }
-                .defaultScrollAnchor(.bottom)
-                .navigationTitle("Screen")
-                .navigationBarTitleDisplayMode(.inline)
+                .presentationDetents([.medium, .large])
             }
-            .presentationDetents([.medium, .large])
         }
         .task(id: pane.agentStatus) {
             chosen = nil
@@ -4870,9 +4951,11 @@ private struct AgentComposer: View, Equatable {
         .animation(Motion.snappy, value: notice)
         .photosPicker(isPresented: $choosingPhotos, selection: $picks, maxSelectionCount: 6, matching: .any(of: [.images, .videos]))
         .sheet(isPresented: $scheduling) {
-            AgentScheduledSendSheet(agents: agents, pane: pane, current: pane.scheduledSend,
-                                    draft: text.trimmingCharacters(in: .whitespacesAndNewlines)) {
-                text = ""
+            WithPerceptionTracking {
+                AgentScheduledSendSheet(agents: agents, pane: pane, current: pane.scheduledSend,
+                                        draft: text.trimmingCharacters(in: .whitespacesAndNewlines)) {
+                    text = ""
+                }
             }
         }
         .fileImporter(isPresented: $choosingFiles, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
@@ -4881,16 +4964,18 @@ private struct AgentComposer: View, Equatable {
         }
         // A photo taken here goes up as JPEG, as from the Alma chat's composer (Discord: closedai777).
         .fullScreenCover(isPresented: $takingPhoto) {
-            CameraPicker { ui in
-                guard let ui else { return }
-                Task {
-                    guard let picture = await AgentPicture.taken(ui) else { return }
-                    await upload(picture.thumbnail, picture.data, picture.mimeType)
+            WithPerceptionTracking {
+                CameraPicker { ui in
+                    guard let ui else { return }
+                    Task {
+                        guard let picture = await AgentPicture.taken(ui) else { return }
+                        await upload(picture.thumbnail, picture.data, picture.mimeType)
+                    }
                 }
+                .ignoresSafeArea()
             }
-            .ignoresSafeArea()
         }
-        .onChange(of: lightbox?.draft?.id, initial: true) {
+        .onChangeCompat(of: lightbox?.draft?.id, initial: true) {
             guard let lightbox, let result = lightbox.draft?.result else { return }
             lightbox.draft = nil
             let words = ImageEditInstruction.draft(marks: result.marks, note: result.note)
@@ -4922,7 +5007,7 @@ private struct AgentComposer: View, Equatable {
             }
             #endif
         }
-        .onChange(of: fileReference.wrappedValue?.token, initial: true) {
+        .onChangeCompat(of: fileReference.wrappedValue?.token, initial: true) {
             guard let r = fileReference.wrappedValue, r.kind == .reference else { return }
             fileReference.wrappedValue = nil
             if !attachments.contains(where: { $0.path == r.place }) {
@@ -4931,7 +5016,7 @@ private struct AgentComposer: View, Equatable {
             notice = String(localized: "Added to the message as a reference")
             draftFocus += 1
         }
-        .onChange(of: fileReference.wrappedValue?.token, initial: true) {
+        .onChangeCompat(of: fileReference.wrappedValue?.token, initial: true) {
             guard let r = fileReference.wrappedValue, r.kind == .mention else { return }
             fileReference.wrappedValue = nil
             // The composer may be new (the sheet switched to the chat):
@@ -4945,7 +5030,7 @@ private struct AgentComposer: View, Equatable {
             text = AgentFileQuote.mentioning(r.path, after: text)
             draftFocus += 1
         }
-        .onChange(of: editing.wrappedValue?.id) { _, id in
+        .onChangeCompat(of: editing.wrappedValue?.id) { _, id in
             guard id != nil, let edit = editing.wrappedValue else { return }
             // The draft steps aside for the message; an edit taken over by
             // another keeps the draft from before the first.
@@ -4958,7 +5043,7 @@ private struct AgentComposer: View, Equatable {
             withAnimation(Motion.snappy) { quotes.wrappedValue = edit.quotes }
             draftFocus += 1
         }
-        .onChange(of: resendFailure) { _, failure in
+        .onChangeCompat(of: resendFailure) { _, failure in
             guard let failure else { return }
             notice = nil
             error = failure.message
@@ -4968,7 +5053,7 @@ private struct AgentComposer: View, Equatable {
             text = typed.isEmpty ? words : words + "\n" + typed
             draftFocus += 1
         }
-        .onChange(of: rewound) { _, done in
+        .onChangeCompat(of: rewound) { _, done in
             guard let done else { return }
             error = nil
             notice = done.notice
@@ -4976,22 +5061,22 @@ private struct AgentComposer: View, Equatable {
             text = words
             draftFocus += 1
         }
-        .onChange(of: pane.agentStatus) { _, status in
+        .onChangeCompat(of: pane.agentStatus) { _, status in
             guard status != .blocked, let said = blockedError else { return }
             if error == said { error = nil }
             blockedError = nil
         }
-        .onChange(of: command) { _, command in
+        .onChangeCompat(of: command) { _, command in
             if let command { pick(command.text) }
         }
-        .onChange(of: restoredPrompt) { _, prompt in
+        .onChangeCompat(of: restoredPrompt) { _, prompt in
             guard let prompt else { return }
             // In front of anything typed meanwhile: it was written first.
             let typed = text.trimmingCharacters(in: .whitespacesAndNewlines)
             text = typed.isEmpty ? prompt.text : prompt.text + "\n" + typed
             draftFocus += 1
         }
-        .onChange(of: text) { old, now in
+        .onChangeCompat(of: text) { old, now in
             // A keyboard that still held the words (Doubao's voice input,
             // pinyin) commits them back after the send: drop them again.
             if let sent = justSent {
@@ -5020,7 +5105,7 @@ private struct AgentComposer: View, Equatable {
             }
             AgentComposerDrafts.flush()
         }
-        .onChange(of: picks) { _, items in
+        .onChangeCompat(of: picks) { _, items in
             guard !items.isEmpty else { return }
             picks = []
             for item in items { Task { await attach(item) } }
@@ -5041,7 +5126,7 @@ private struct AgentComposer: View, Equatable {
             .padding(.horizontal, Theme.Spacing.gutter)
             .padding(.vertical, 4)
         }
-        .scrollClipDisabled()
+        .compatScrollClipDisabled()
         .disabled(sending)
         .onDisappear { calls.chipLane(nil) }
     }
@@ -5994,7 +6079,8 @@ struct SlashCommandList: View {
     var sigil = "/"
     let pick: (AgentCommand) -> Void
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         if !commands.isEmpty {
             ScrollView {
                 VStack(spacing: 0) {
@@ -6020,7 +6106,7 @@ struct SlashCommandList: View {
                 }
                 .padding(.vertical, 4)
             }
-            .scrollBounceBehavior(.basedOnSize)
+            .compatScrollBounceBehavior()
             // Scrolling the list keeps the keyboard up: putting it away
             // closes the list.
             .scrollDismissesKeyboard(.never)
@@ -6029,13 +6115,17 @@ struct SlashCommandList: View {
             .floatingChrome(RoundedRectangle(cornerRadius: 22, style: .continuous), interactive: false)
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// A file change waiting for approval: the file, then what changes in it.
 private struct EditPreview: View {
     let tool: HerdrToolCall
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let path = tool.string("file_path") ?? ""
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 5) {
@@ -6062,11 +6152,14 @@ private struct EditPreview: View {
                     EditDiff(old: tool.string("old_string") ?? "", new: tool.string("new_string") ?? "")
                 }
             }
-            .scrollBounceBehavior(.basedOnSize)
+            .compatScrollBounceBehavior()
             .frame(maxHeight: 170)
             .fixedSize(horizontal: false, vertical: true)
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 private extension View {
@@ -6177,7 +6270,8 @@ struct AgentAppsMenu: View {
     let open: (AgentApp) -> Void
     let close: () -> Void
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 12) {
                 Text(computer)
@@ -6222,6 +6316,9 @@ struct AgentAppsMenu: View {
         .padding(.bottom, 8)
         .frame(width: 248)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// The agent chat's message rail.

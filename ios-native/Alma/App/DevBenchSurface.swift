@@ -1,6 +1,7 @@
 #if DEBUG
 import QuartzCore
 import SwiftUI
+import Perception
 
 /// ALMA_DEV_SCREEN=bench: a chat measured on its own, for a phone nobody
 /// has to touch. ALMA_DEV_BENCH is what it runs, in order, by commas:
@@ -22,7 +23,8 @@ struct DevBenchSurface: View {
     @State private var run = 0
     @State private var started = false
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         NavigationStack {
             if let model { ChatView(model: model).id(run) }
         }
@@ -34,6 +36,8 @@ struct DevBenchSurface: View {
             UIApplication.shared.isIdleTimerDisabled = false
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func play() async {
         let env = ProcessInfo.processInfo.environment

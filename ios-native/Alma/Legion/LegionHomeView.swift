@@ -4,6 +4,7 @@
 // operation from a task typed here. Building squads stays on the Mac.
 
 import SwiftUI
+import Perception
 
 /// A squad as the list shows it.
 struct LegionSquadRow: Identifiable, Equatable, Sendable {
@@ -93,28 +94,34 @@ struct LegionHomeView: View {
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await load() }
         .task(id: "\(app.connectionGeneration)|\(app.legionTick)") { await load() }
-        .sheet(item: $deploying) { s in
-            LegionDeploySheet(squad: s) { lead, op in open(lead: lead, op: op) }
-                .presentationDetents([.medium, .large])
+        .sheet(item: $deploying) {s in
+            WithPerceptionTracking {
+                LegionDeploySheet(squad: s) { lead, op in open(lead: lead, op: op) }
+                    .presentationDetents([.medium, .large])
+            }
         }
         .alert(String(localized: "lead.cantOpen", defaultValue: "Couldn't open it"),
                isPresented: Binding(get: { openError != nil }, set: { if !$0 { openError = nil } })) {
-            Button(String(localized: "OK"), role: .cancel) { openError = nil }
-        } message: {
-            Text(openError ?? "")
+            WithPerceptionTracking {
+                Button(String(localized: "OK"), role: .cancel) { openError = nil }
+            }
+        }message: {
+            WithPerceptionTracking {
+                Text(openError ?? "")
+            }
         }
     }
 
     @ViewBuilder private var emptyState: some View {
         if loaded, ops.isEmpty, squads.isEmpty {
             if let loadError {
-                ContentUnavailableView {
+                CompatContentUnavailableView {
                     Label(String(localized: "legion.home.loadFailed", defaultValue: "Couldn't load the legion"), systemImage: "exclamationmark.triangle")
                 } description: { Text(loadError) } actions: {
                     Button(String(localized: "Retry")) { Task { await load() } }.buttonStyle(.bordered)
                 }
             } else {
-                ContentUnavailableView(String(localized: "legion.home.empty", defaultValue: "No squads yet"), systemImage: "person.2",
+                CompatContentUnavailableView(String(localized: "legion.home.empty", defaultValue: "No squads yet"), systemImage: "person.2",
                                        description: Text(String(localized: "legion.home.emptyHint", defaultValue: "Build a squad in Legion on your computer; it shows up here.")))
             }
         } else if !loaded {
@@ -198,7 +205,8 @@ struct LegionDeploySheet: View {
     @State private var error: String?
     @FocusState private var focused: Bool
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         NavigationStack {
             Form {
                 Section {
@@ -223,6 +231,8 @@ struct LegionDeploySheet: View {
             .onAppear { focused = true }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func go() {
         guard let b = app.backend(on: nil) else { return }

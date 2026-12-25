@@ -11,13 +11,15 @@
 import SwiftUI
 import UIKit
 import WebRTC
+import Perception
 
 struct ScreenLiveView: View {
     let live: ScreenLiveModel
     /// Leaves the computer: the full page's close.
     let onClose: () -> Void
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         ScreenFullView(live: live, onClose: onClose)
             .background(Color.black.ignoresSafeArea())
             .onAppear {
@@ -26,6 +28,8 @@ struct ScreenLiveView: View {
                 #endif
             }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     #if DEBUG
     private func devHooks() {
@@ -66,7 +70,6 @@ struct ScreenLiveView: View {
     #endif
 }
 
-
 // MARK: - Lock screen
 
 /// Shown while the Mac sits behind its lock screen: its login password
@@ -87,7 +90,8 @@ struct ScreenUnlockCard: View {
         return nil
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 10) {
                 Image(systemName: "lock.fill")
@@ -149,10 +153,12 @@ struct ScreenUnlockCard: View {
         .padding(.horizontal, Theme.Spacing.gutter)
         .padding(.bottom, 12)
         .animation(Motion.snappy, value: live.unlockState)
-        .onChange(of: live.unlockState) { _, state in
+        .onChangeCompat(of: live.unlockState) { _, state in
             if case .failed = state { password = "" }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func submit() {
         guard !password.isEmpty, !unlocking else { return }
@@ -168,7 +174,8 @@ struct ScreenUnlockCard: View {
 /// lock screen takes keys, so there it says to type the password instead.
 struct ScreenUnlockAtComputerCard: View {
     var hint: String = ScreenLiveModel.unlockAtComputerText
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: "lock.fill")
                 .font(.subheadline.weight(.semibold))
@@ -193,13 +200,17 @@ struct ScreenUnlockAtComputerCard: View {
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("screen.unlockAtComputer")
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// Lock the computer from the phone (as ⌃⌘Q does at the desk).
 struct ScreenLockButton: View {
     let live: ScreenLiveModel
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Button {
             Haptics.impact(.medium)
             live.lockComputer()
@@ -213,6 +224,9 @@ struct ScreenLockButton: View {
         .buttonStyle(.plain)
         .accessibilityLabel("Lock computer")
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 // MARK: - Display picker
@@ -222,7 +236,8 @@ struct ScreenDisplayMenu: View {
     let live: ScreenLiveModel
     var side: CGFloat = 28
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Menu {
             Picker("Display", selection: Binding(
                 get: { live.displayId ?? live.displays.first(where: \.primary)?.id ?? -1 },
@@ -249,6 +264,9 @@ struct ScreenDisplayMenu: View {
         }
         .accessibilityLabel("Display")
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 // MARK: - Workspaces
@@ -260,7 +278,8 @@ struct ScreenWorkspaceMenu: View {
     var side: CGFloat = 28
     var floating = false
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let current = live.workspaces.first(where: \.active)
         Menu {
             Picker("Workspace", selection: Binding(
@@ -299,6 +318,9 @@ struct ScreenWorkspaceMenu: View {
         .accessibilityLabel("Workspace")
         .accessibilityValue(Text(verbatim: current?.name ?? ""))
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 // MARK: - Keyboard bar
@@ -313,7 +335,8 @@ private struct RemoteBrowserPage: View {
     let tab: Int
     @State private var live: BrowserLiveModel?
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Group {
             if let live {
                 BrowserLiveView(live: live, path: "/ws/chrome?ack=1&tab=\(tab)", chrome: true)
@@ -323,6 +346,9 @@ private struct RemoteBrowserPage: View {
         }
         .onAppear { if live == nil { live = BrowserLiveModel(app: app) } }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// The computer, as the chats list, herdr and an agent pane open it: its
@@ -334,13 +360,16 @@ struct ComputerSheet: View {
     var link: URL? = nil
     let done: () -> Void
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         if live.chromeTab != nil || live.openingLink != nil {
             browserPage
         } else {
             ScreenLiveView(live: live, onClose: done)
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private var browserPage: some View {
         NavigationStack {
@@ -397,22 +426,25 @@ extension View {
     /// and lay out again.
     func computerCover(item: Binding<ScreenLiveModel?>,
                        @ViewBuilder content: @escaping (ScreenLiveModel) -> some View) -> some View {
-        fullScreenCover(item: item) { m in
-            content(m)
-                .environment(\.pageSheetFillsScreen, true)
-                .presentationBackground(.clear)
+        fullScreenCover(item: item) {m in
+            WithPerceptionTracking {
+                content(m)
+                    .environment(\.pageSheetFillsScreen, true)
+                    .compatPresentationBackground(.clear)
+            }
         }
     }
 
     func computerCover(isPresented: Binding<Bool>, @ViewBuilder content: @escaping () -> some View) -> some View {
         fullScreenCover(isPresented: isPresented) {
-            content()
-                .environment(\.pageSheetFillsScreen, true)
-                .presentationBackground(.clear)
+            WithPerceptionTracking {
+                content()
+                    .environment(\.pageSheetFillsScreen, true)
+                    .compatPresentationBackground(.clear)
+            }
         }
     }
 }
-
 
 /// A row of keys the software keyboard lacks, then the keyboard button:
 /// the phone's keyboard types straight into whatever has focus on the
@@ -476,7 +508,8 @@ struct ScreenKeyboardBar: View {
         ("⌘ Z", nil, "cmd+z"),
     ]
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Group {
             if floating {
                 // The full-screen page: Yosei's one row of glass.
@@ -488,7 +521,7 @@ struct ScreenKeyboardBar: View {
             }
         }
         .environment(\.screenKeyFill, keyFill)
-        .onChange(of: live.dictation.isActive) { _, active in
+        .onChangeCompat(of: live.dictation.isActive) { _, active in
             if active {
                 live.keyboardShown = false
                 live.localInputShown = false
@@ -497,6 +530,8 @@ struct ScreenKeyboardBar: View {
         .onAppear { live.claimKeyboard(owner) }
         .onDisappear { live.releaseKeyboard(owner) }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     /// The keyboard's way onto the computer, unseen: it only has to hold
     /// the keyboard up.
@@ -549,7 +584,7 @@ struct ScreenKeyboardBar: View {
                     .padding(.bottom, 2)
                     .background { HorizontalScrollLock() }
                 }
-                .scrollBounceBehavior(.basedOnSize, axes: .vertical)
+                .compatScrollBounceBehavior(axes: .vertical)
                 Button {
                     Haptics.selection()
                     moreShown.toggle()
@@ -560,7 +595,7 @@ struct ScreenKeyboardBar: View {
                         .frame(width: 34, height: 30)
                         .background(moreShown ? Theme.accent : keyFill,
                                     in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                        .contentTransition(.symbolEffect(.replace))
+                        .compatSymbolReplaceTransition()
                 }
                 .buttonStyle(.pressable)
                 .accessibilityLabel(moreShown ? "Fewer Keys" : "More Keys")
@@ -633,7 +668,7 @@ struct ScreenKeyboardBar: View {
                         .truncationMode(.head)
                 } else {
                     Image(systemName: up ? "keyboard.chevron.compact.down" : (live.focusSecure ? "lock" : "keyboard"))
-                        .contentTransition(.symbolEffect(.replace))
+                        .compatSymbolReplaceTransition()
                     Text(up ? (live.focusSecure ? "Typing a password" : "Typing on the computer") : "Keyboard")
                         .lineLimit(1)
                 }
@@ -662,7 +697,8 @@ extension EnvironmentValues {
 private struct ScreenBarSurface: ViewModifier {
     let floating: Bool
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         if floating {
             content
                 .floatingChrome(RoundedRectangle(cornerRadius: 22, style: .continuous),
@@ -673,6 +709,10 @@ private struct ScreenBarSurface: ViewModifier {
                 .overlay(alignment: .top) { Divider().overlay(Theme.Surface.separator) }
         }
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
 }
 
 /// The keyboard's way onto the computer: each character goes over as it
@@ -1016,143 +1056,145 @@ struct ScreenStage: View {
             // Dragging brings that part up.
             // Laying it out in the shorter room shrank the 1× picture and
             // moved it, a zoom along with it.
-            GeometryReader { room in
-                let side = clearOfSides ? Self.side(room.safeAreaInsets) : 0
-                // What the picture is laid out in: the room less a side
-                // bar's width off both sides, so it stays in the middle.
-                let inner = CGSize(width: max(0, room.size.width - 2 * side), height: room.size.height)
-                let top = room.frame(in: .global).minY
-                let open = Self.rested(Self.open(inner, maxY: room.frame(in: .global).maxY, underTop: underTop),
-                                       top: top, restBottom: restBottom)
-                let keptSteady = Self.rested(followsRoom ? inner : steady, top: top, restBottom: restBottom)
-                let g = Self.layout(aspect, room: open, steady: keptSteady, scale: zoom.scale,
-                                    mode: live.scaleMode, displaySize: live.displaySize)
-                let fit = g.fit
-                let viewport = g.viewport
-                let modeSig = Self.modeSignature(mode: live.scaleMode, laid: g.room, aspect: aspect,
-                                                 displaySize: live.displaySize, resetNonce: live.zoomResetNonce)
-                stageCanvas(fit: fit, viewport: viewport)
-                .overlay(alignment: .top) { ScreenFrozenBadge(frozen: live.frozen != nil && !live.unlockAtComputer).padding(.top, 10) }
-                .overlay(alignment: .topLeading) {
-                    ScreenMinimap(live: live, zoom: zoom, fit: fit, viewport: viewport)
-                        .padding(.leading, 12)
-                        .padding(.top, max(12, room.safeAreaInsets.top - g.lift + 8))
-                }
-                // A view, not a colour: a colour background runs into the
-                // safe area its box touches. Fitted sideways with the keys
-                // bar, the box (749.9 of a 750 room) met both sides' edges
-                // and the picture's element grew to the screen's 874.
-                .background { Color.black }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Computer screen")
-                .accessibilityIdentifier("screen.stage")
-                #if DEBUG
-                .accessibilityValue(stageDebugValue(roomSize: room.size, laid: g.room, fit: fit, viewport: viewport))
-                #endif
-                .frame(width: g.room.width, height: g.room.height)
-                .offset(y: -g.lift)
-                .frame(width: room.size.width, height: room.size.height, alignment: .top)
-                .clipped()
-                #if DEBUG
-                // The room the picture fills, from the room's top, for a UI
-                // test to measure the picture against (ScreenTopBandUITests):
-                // behind the picture, which stays the one hit there. Not the
-                // Screen tab's under the full page: its room isn't shown.
-                .background(alignment: .topLeading) {
-                    if tellsCanvas {
-                        Color.black.opacity(0.01)
-                            .frame(width: inner.width, height: open.height)
-                            .offset(x: side)
-                            .accessibilityElement()
-                            .accessibilityLabel(Text(verbatim: "room"))
-                            .accessibilityIdentifier("screen.room")
-                            .allowsHitTesting(false)
-                    }
-                }
-                #endif
-                // One touch view over the whole room, the box at `origin` in
-                // it, so finger and picture agree. The black beside or below
-                // the picture takes a pinch, and a trackpad's moves (its own,
-                // not where the finger is), as the picture does, up to the
-                // screen's edges (`clearOfSides`). With one window shown
-                // that black is most of the screen sideways: a pinch landing
-                // on it, or on it and the picture, did nothing (Discord: Been).
-                .overlay(alignment: .topLeading) {
-                    stageTouchOverlay(roomSize: room.size, fit: fit, viewport: viewport, top: g.top, covered: g.covered, side: side)
-                }
-                .onChange(of: inner, initial: true) { [open, side, top] _, size in
-                    let turned = steady != .zero && size.width != steady.width
-                    if turned { live.screenResized() }
-                    if followsRoom || steady.width != size.width || size.height > steady.height { steady = size }
-                    canvas = Self.rested(followsRoom ? size : steady, top: top, restBottom: restBottom)
-                    tellCanvas()
-                    let shown = CGSize(width: size.width, height: min(size.height, open.height))
-                    let kept = Self.rested(followsRoom ? size : steady, top: top, restBottom: restBottom)
-                    let l = Self.layout(aspect, room: shown, steady: kept, scale: zoom.scale,
+            GeometryReader {room in
+                WithPerceptionTracking {
+                    let side = clearOfSides ? Self.side(room.safeAreaInsets) : 0
+                    // What the picture is laid out in: the room less a side
+                    // bar's width off both sides, so it stays in the middle.
+                    let inner = CGSize(width: max(0, room.size.width - 2 * side), height: room.size.height)
+                    let top = room.frame(in: .global).minY
+                    let open = Self.rested(Self.open(inner, maxY: room.frame(in: .global).maxY, underTop: underTop),
+                                           top: top, restBottom: restBottom)
+                    let keptSteady = Self.rested(followsRoom ? inner : steady, top: top, restBottom: restBottom)
+                    let g = Self.layout(aspect, room: open, steady: keptSteady, scale: zoom.scale,
                                         mode: live.scaleMode, displaySize: live.displaySize)
-                    Log.view.info("screen stage: room \(VideoLog.text(size))\(side > 0 ? " sides \(Int(side))" : "") steady \(VideoLog.text(steady)) picture \(VideoLog.text(CGSize(width: Self.whole(l.fit.width * zoom.scale, displayScale), height: Self.whole(l.fit.height * zoom.scale, displayScale)))) top \(String(format: "%.1f", l.top)) lift \(String(format: "%.1f", l.lift)) covered \(String(format: "%.1f", l.covered)) zoom \(String(format: "%.2f", zoom.scale)) mode \(live.scaleMode.rawValue)\(followsRoom ? " follows" : "")\(shown.height < size.height ? " open \(Int(shown.height))" : "")")
-                    // The room changed shape (the phone turned): reset zoom and
-                    // re-center for the current display mode.
-                    if turned {
-                        let base = Self.layout(aspect, room: shown, steady: kept, scale: 1,
+                    let fit = g.fit
+                    let viewport = g.viewport
+                    let modeSig = Self.modeSignature(mode: live.scaleMode, laid: g.room, aspect: aspect,
+                                                     displaySize: live.displaySize, resetNonce: live.zoomResetNonce)
+                    stageCanvas(fit: fit, viewport: viewport)
+                    .overlay(alignment: .top) { ScreenFrozenBadge(frozen: live.frozen != nil && !live.unlockAtComputer).padding(.top, 10) }
+                    .overlay(alignment: .topLeading) {
+                        ScreenMinimap(live: live, zoom: zoom, fit: fit, viewport: viewport)
+                            .padding(.leading, 12)
+                            .padding(.top, max(12, room.safeAreaInsets.top - g.lift + 8))
+                    }
+                    // A view, not a colour: a colour background runs into the
+                    // safe area its box touches. Fitted sideways with the keys
+                    // bar, the box (749.9 of a 750 room) met both sides' edges
+                    // and the picture's element grew to the screen's 874.
+                    .background { Color.black }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Computer screen")
+                    .accessibilityIdentifier("screen.stage")
+                    #if DEBUG
+                    .accessibilityValue(stageDebugValue(roomSize: room.size, laid: g.room, fit: fit, viewport: viewport))
+                    #endif
+                    .frame(width: g.room.width, height: g.room.height)
+                    .offset(y: -g.lift)
+                    .frame(width: room.size.width, height: room.size.height, alignment: .top)
+                    .clipped()
+                    #if DEBUG
+                    // The room the picture fills, from the room's top, for a UI
+                    // test to measure the picture against (ScreenTopBandUITests):
+                    // behind the picture, which stays the one hit there. Not the
+                    // Screen tab's under the full page: its room isn't shown.
+                    .background(alignment: .topLeading) {
+                        if tellsCanvas {
+                            Color.black.opacity(0.01)
+                                .frame(width: inner.width, height: open.height)
+                                .offset(x: side)
+                                .accessibilityElement()
+                                .accessibilityLabel(Text(verbatim: "room"))
+                                .accessibilityIdentifier("screen.room")
+                                .allowsHitTesting(false)
+                        }
+                    }
+                    #endif
+                    // One touch view over the whole room, the box at `origin` in
+                    // it, so finger and picture agree. The black beside or below
+                    // the picture takes a pinch, and a trackpad's moves (its own,
+                    // not where the finger is), as the picture does, up to the
+                    // screen's edges (`clearOfSides`). With one window shown
+                    // that black is most of the screen sideways: a pinch landing
+                    // on it, or on it and the picture, did nothing (Discord: Been).
+                    .overlay(alignment: .topLeading) {
+                        stageTouchOverlay(roomSize: room.size, fit: fit, viewport: viewport, top: g.top, covered: g.covered, side: side)
+                    }
+                    .onChangeCompat(of: inner, initial: true) { [open, side, top] _, size in
+                        let turned = steady != .zero && size.width != steady.width
+                        if turned { live.screenResized() }
+                        if followsRoom || steady.width != size.width || size.height > steady.height { steady = size }
+                        canvas = Self.rested(followsRoom ? size : steady, top: top, restBottom: restBottom)
+                        tellCanvas()
+                        let shown = CGSize(width: size.width, height: min(size.height, open.height))
+                        let kept = Self.rested(followsRoom ? size : steady, top: top, restBottom: restBottom)
+                        let l = Self.layout(aspect, room: shown, steady: kept, scale: zoom.scale,
+                                            mode: live.scaleMode, displaySize: live.displaySize)
+                        Log.view.info("screen stage: room \(VideoLog.text(size))\(side > 0 ? " sides \(Int(side))" : "") steady \(VideoLog.text(steady)) picture \(VideoLog.text(CGSize(width: Self.whole(l.fit.width * zoom.scale, displayScale), height: Self.whole(l.fit.height * zoom.scale, displayScale)))) top \(String(format: "%.1f", l.top)) lift \(String(format: "%.1f", l.lift)) covered \(String(format: "%.1f", l.covered)) zoom \(String(format: "%.2f", zoom.scale)) mode \(live.scaleMode.rawValue)\(followsRoom ? " follows" : "")\(shown.height < size.height ? " open \(Int(shown.height))" : "")")
+                        // The room changed shape (the phone turned): reset zoom and
+                        // re-center for the current display mode.
+                        if turned {
+                            let base = Self.layout(aspect, room: shown, steady: kept, scale: 1,
+                                                   mode: live.scaleMode, displaySize: live.displaySize)
+                            zoom = ScreenScaleMode.defaultZoom(fit: base.fit, viewport: base.viewport)
+                            return
+                        }
+                        // The keyboard went down: what it covered must be
+                        // picture again, not black.
+                        let now = Self.layout(aspect, room: shown, steady: kept, scale: zoom.scale,
+                                              mode: live.scaleMode, displaySize: live.displaySize)
+                        let floorX = now.viewport.width - now.fit.width * zoom.scale
+                        let floorY = now.viewport.height - now.covered - now.fit.height * zoom.scale
+                        if zoom.offset.width < floorX { zoom.offset.width = min(0, floorX) }
+                        if zoom.offset.height < floorY { zoom.offset.height = min(0, floorY) }
+                    }
+                    .onChangeCompat(of: modeSig, initial: true) { _, sig in
+                        let first = layoutSignature.isEmpty
+                        guard sig != layoutSignature else { return }
+                        layoutSignature = sig
+                        if first, live.scaleMode == .fit { return }
+                        if first, zoom.scale != 1 { return }
+                        let base = Self.layout(aspect, room: open, steady: keptSteady, scale: 1,
                                                mode: live.scaleMode, displaySize: live.displaySize)
                         zoom = ScreenScaleMode.defaultZoom(fit: base.fit, viewport: base.viewport)
-                        return
                     }
-                    // The keyboard went down: what it covered must be
-                    // picture again, not black.
-                    let now = Self.layout(aspect, room: shown, steady: kept, scale: zoom.scale,
-                                          mode: live.scaleMode, displaySize: live.displaySize)
-                    let floorX = now.viewport.width - now.fit.width * zoom.scale
-                    let floorY = now.viewport.height - now.covered - now.fit.height * zoom.scale
-                    if zoom.offset.width < floorX { zoom.offset.width = min(0, floorX) }
-                    if zoom.offset.height < floorY { zoom.offset.height = min(0, floorY) }
-                }
-                .onChange(of: modeSig, initial: true) { _, sig in
-                    let first = layoutSignature.isEmpty
-                    guard sig != layoutSignature else { return }
-                    layoutSignature = sig
-                    if first, live.scaleMode == .fit { return }
-                    if first, zoom.scale != 1 { return }
-                    let base = Self.layout(aspect, room: open, steady: keptSteady, scale: 1,
-                                           mode: live.scaleMode, displaySize: live.displaySize)
-                    zoom = ScreenScaleMode.defaultZoom(fit: base.fit, viewport: base.viewport)
-                }
-                // The keyboard over the picture's bottom: one end of the
-                // computer's screen above it, its bottom unless the click
-                // that brought the keyboard was up top, and the keys bar's
-                // button flips between them, as Yosei's (2026-12-07): kept
-                // where it was, the keyboard hid a chat's field at the
-                // bottom of the Mac's screen.
-                .onChange(of: g.covered, initial: true) { _, covered in
-                    if tellsCanvas {
-                        live.keyboardCovers = covered > 0.5
-                        let picture = g.fit.height * zoom.scale
-                        live.keyboardSeen = picture > 0 ? min((g.viewport.height - covered) / picture, 1) : 1
+                    // The keyboard over the picture's bottom: one end of the
+                    // computer's screen above it, its bottom unless the click
+                    // that brought the keyboard was up top, and the keys bar's
+                    // button flips between them, as Yosei's (2026-12-07): kept
+                    // where it was, the keyboard hid a chat's field at the
+                    // bottom of the Mac's screen.
+                    .onChangeCompat(of: g.covered, initial: true) { _, covered in
+                        if tellsCanvas {
+                            live.keyboardCovers = covered > 0.5
+                            let picture = g.fit.height * zoom.scale
+                            live.keyboardSeen = picture > 0 ? min((g.viewport.height - covered) / picture, 1) : 1
+                        }
+                        placeUnderKeyboard(g, covered: covered)
                     }
-                    placeUnderKeyboard(g, covered: covered)
-                }
-                .onChange(of: live.keyboardShown) { placeUnderKeyboard(g, covered: g.covered) }
-                .onChange(of: live.localInputShown) { placeUnderKeyboard(g, covered: g.covered) }
-                .onChange(of: live.keyboardShowsBottom) { placeUnderKeyboard(g, covered: g.covered) }
-                .onDisappear { if tellsCanvas { live.keyboardCovers = false } }
-                // The keys bar shown or hidden: the room the picture fills
-                // changes shape, and so does the one the Mac is asked for.
-                .onChange(of: restBottom) { [top, inner] _, rest in
-                    canvas = Self.rested(followsRoom ? inner : steady, top: top, restBottom: rest)
-                    tellCanvas()
-                }
-                // How big the picture is shown: the Mac sends no more.
-                .task(id: CGSize(width: fit.width * zoom.scale * displayScale, height: fit.height * zoom.scale * displayScale)) {
-                    live.noteView(CGSize(width: fit.width * zoom.scale * displayScale, height: fit.height * zoom.scale * displayScale))
+                    .onChangeCompat(of: live.keyboardShown) { placeUnderKeyboard(g, covered: g.covered) }
+                    .onChangeCompat(of: live.localInputShown) { placeUnderKeyboard(g, covered: g.covered) }
+                    .onChangeCompat(of: live.keyboardShowsBottom) { placeUnderKeyboard(g, covered: g.covered) }
+                    .onDisappear { if tellsCanvas { live.keyboardCovers = false } }
+                    // The keys bar shown or hidden: the room the picture fills
+                    // changes shape, and so does the one the Mac is asked for.
+                    .onChangeCompat(of: restBottom) { [top, inner] _, rest in
+                        canvas = Self.rested(followsRoom ? inner : steady, top: top, restBottom: rest)
+                        tellCanvas()
+                    }
+                    // How big the picture is shown: the Mac sends no more.
+                    .task(id: CGSize(width: fit.width * zoom.scale * displayScale, height: fit.height * zoom.scale * displayScale)) {
+                        live.noteView(CGSize(width: fit.width * zoom.scale * displayScale, height: fit.height * zoom.scale * displayScale))
+                    }
                 }
             }
             .transaction { if $0.animation != Self.morph { $0.animation = nil } }
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { Self.logKeyboard("shows", $0, live) }
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { Self.logKeyboard("hides", $0, live) }
-            .onChange(of: live.rtcActive) { _, on in Log.view.info("screen video: link \(on ? "active" : "inactive")") }
-            .onChange(of: drewTrack) { _, now in Log.view.info("screen video: \(now == nil ? "still picture shown" : "video shown over the still")") }
-            .onChange(of: tellsCanvas) { tellCanvas() }
+            .onChangeCompat(of: live.rtcActive) { _, on in Log.view.info("screen video: link \(on ? "active" : "inactive")") }
+            .onChangeCompat(of: drewTrack) { _, now in Log.view.info("screen video: \(now == nil ? "still picture shown" : "video shown over the still")") }
+            .onChangeCompat(of: tellsCanvas) { tellCanvas() }
             // Back on screen (the page moved to the other display as a Duo
             // opened out): its room was taken away when it went, and a room
             // that hadn't changed since was never told again, so the Mac
@@ -1383,7 +1425,8 @@ struct ScreenFrozenBadge: View {
     let frozen: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Group {
             if frozen {
                 HStack(spacing: 6) {
@@ -1400,6 +1443,9 @@ struct ScreenFrozenBadge: View {
         .animation(.timingCurve(0.23, 1, 0.32, 1, duration: frozen ? 0.2 : 0.15), value: frozen)
         .allowsHitTesting(false)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 // MARK: - Button style
@@ -1416,7 +1462,8 @@ struct ScreenPasteButton: View {
 
     @State private var hasText = UIPasteboard.general.hasStrings
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Button {
             Haptics.impact(.light)
             live.pastePhoneClipboard()
@@ -1444,6 +1491,9 @@ struct ScreenPasteButton: View {
         }
         .accessibilityLabel("Paste this device's clipboard on the computer")
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 struct ScreenMicButton: View {
@@ -1451,7 +1501,8 @@ struct ScreenMicButton: View {
     /// On the full-screen page's dark chrome.
     var prominent = false
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Button {
             Haptics.impact(.light)
             #if DEBUG
@@ -1470,6 +1521,9 @@ struct ScreenMicButton: View {
         .disabled(!live.bound || live.dictation.isActive)
         .accessibilityLabel("Dictate")
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// A key on the bar: a tap sends it; held, a key that repeats on a Mac
@@ -1484,7 +1538,8 @@ struct ScreenBarKey<Label: View, Style: ButtonStyle>: View {
 
     @State private var repeater = ScreenKeyRepeater()
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Button {
             guard repeater.takeTap() else { return }
             Haptics.selection()
@@ -1497,6 +1552,9 @@ struct ScreenBarKey<Label: View, Style: ButtonStyle>: View {
         })
         .onDisappear { repeater.stop() }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 struct ScreenGlyphStyle: ButtonStyle {

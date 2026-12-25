@@ -1,5 +1,6 @@
 import PhotosUI
 import SwiftUI
+import Perception
 import UniformTypeIdentifiers
 
 /// A step the computer took making a worktree, as its worktree_progress
@@ -31,7 +32,7 @@ struct WorktreeStep: Equatable, Sendable {
 /// to make the worktree, start the agent, and send the prompt until the first
 /// message is sent; bare terminals start creating immediately (desktop:
 /// hds_worktree.go, Android: AgentPendingTab.kt).
-@MainActor @Observable
+@MainActor @Perceptible
 final class WorktreeCreation: Identifiable {
     struct LogLine: Identifiable, Equatable {
         let index: Int
@@ -147,7 +148,7 @@ final class WorktreeCreation: Identifiable {
 }
 
 /// The worktrees awaiting creation or being made, by their pages' ids.
-@MainActor @Observable
+@MainActor @Perceptible
 final class WorktreeCreations {
     static let shared = WorktreeCreations()
 
@@ -354,7 +355,8 @@ struct WorktreeCreatingView: View {
     private var sink: CGFloat { BottomLine.sink(sizeClass, rail: rail, keyboard: keyboardDocked) }
     private var creations: WorktreeCreations { .shared }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let c = creations.items[id]
         ZStack {
             Theme.Surface.background.ignoresSafeArea()
@@ -407,6 +409,8 @@ struct WorktreeCreatingView: View {
         .onDisappear { if let c { creations.left(c) } }
     }
 
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
     private func headerSubtitle(_ c: WorktreeCreation) -> String {
         let branch = c.base.isEmpty ? String(localized: "worktree") : c.base
         if let agent = c.agentName, !agent.isEmpty { return "\(agent) · \(branch)" }
@@ -437,60 +441,62 @@ struct WorktreeCreatingView: View {
     private func lazyContent(_ c: WorktreeCreation) -> some View {
         Group {
             if c.pendingPrompt != nil {
-                ScrollViewReader { proxy in
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 18) {
-                            HStack {
-                                Spacer(minLength: 48)
-                                VStack(alignment: .trailing, spacing: 6) {
-                                    ForEach(Array(c.pendingImages.enumerated()), id: \.offset) { _, img in
-                                        Image(uiImage: img)
-                                            .resizable()
-                                            .scaledToFit()
-                                            .frame(maxWidth: 220, maxHeight: 220)
-                                            .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.bubble, style: .continuous))
-                                    }
-                                    ForEach(Array(c.pendingFileNames.enumerated()), id: \.offset) { _, name in
-                                        HStack(spacing: 5) {
-                                            Image(systemName: "doc")
-                                                .font(.caption)
-                                                .foregroundStyle(Theme.Text.secondary)
-                                            Text(name)
-                                                .font(.footnote)
-                                                .foregroundStyle(Theme.Text.primary)
-                                                .lineLimit(1)
-                                                .truncationMode(.middle)
+                ScrollViewReader {proxy in
+                    WithPerceptionTracking {
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 18) {
+                                HStack {
+                                    Spacer(minLength: 48)
+                                    VStack(alignment: .trailing, spacing: 6) {
+                                        ForEach(Array(c.pendingImages.enumerated()), id: \.offset) { _, img in
+                                            Image(uiImage: img)
+                                                .resizable()
+                                                .scaledToFit()
+                                                .frame(maxWidth: 220, maxHeight: 220)
+                                                .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.bubble, style: .continuous))
                                         }
-                                        .padding(.horizontal, 10)
-                                        .padding(.vertical, 6)
-                                        .background(Theme.Text.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                        ForEach(Array(c.pendingFileNames.enumerated()), id: \.offset) { _, name in
+                                            HStack(spacing: 5) {
+                                                Image(systemName: "doc")
+                                                    .font(.caption)
+                                                    .foregroundStyle(Theme.Text.secondary)
+                                                Text(name)
+                                                    .font(.footnote)
+                                                    .foregroundStyle(Theme.Text.primary)
+                                                    .lineLimit(1)
+                                                    .truncationMode(.middle)
+                                            }
+                                            .padding(.horizontal, 10)
+                                            .padding(.vertical, 6)
+                                            .background(Theme.Text.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                        }
+                                        if !c.pendingText.isEmpty {
+                                            Text(c.pendingText)
+                                                .font(.message)
+                                                .foregroundStyle(Theme.Bubble.userText)
+                                                .padding(.horizontal, 14)
+                                                .padding(.vertical, 10)
+                                                .background(Theme.Bubble.user, in: RoundedRectangle(cornerRadius: Theme.Radius.bubble, style: .continuous))
+                                        }
                                     }
-                                    if !c.pendingText.isEmpty {
-                                        Text(c.pendingText)
-                                            .font(.message)
-                                            .foregroundStyle(Theme.Bubble.userText)
-                                            .padding(.horizontal, 14)
-                                            .padding(.vertical, 10)
-                                            .background(Theme.Bubble.user, in: RoundedRectangle(cornerRadius: Theme.Radius.bubble, style: .continuous))
-                                    }
+                                    .opacity(0.6)
                                 }
-                                .opacity(0.6)
-                            }
-                            .transition(.move(edge: .bottom).combined(with: .opacity))
-
-                            inlineCard(c)
-                                .id("wt-card")
                                 .transition(.move(edge: .bottom).combined(with: .opacity))
+
+                                inlineCard(c)
+                                    .id("wt-card")
+                                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                            }
+                            .padding(.horizontal, Theme.Spacing.gutter)
+                            .padding(.vertical, 16)
                         }
-                        .padding(.horizontal, Theme.Spacing.gutter)
-                        .padding(.vertical, 16)
-                    }
-                    .scrollDismissesKeyboard(.interactively)
-                    .onChange(of: c.steps.count) { _, _ in
-                        withAnimation(Motion.snappy) { proxy.scrollTo("wt-card", anchor: .bottom) }
-                    }
-                    .onChange(of: c.error) { _, _ in
-                        withAnimation(Motion.snappy) { proxy.scrollTo("wt-card", anchor: .bottom) }
+                        .scrollDismissesKeyboard(.interactively)
+                        .onChangeCompat(of: c.steps.count) { _, _ in
+                            withAnimation(Motion.snappy) { proxy.scrollTo("wt-card", anchor: .bottom) }
+                        }
+                        .onChangeCompat(of: c.error) { _, _ in
+                            withAnimation(Motion.snappy) { proxy.scrollTo("wt-card", anchor: .bottom) }
+                        }
                     }
                 }
             } else {
@@ -513,7 +519,7 @@ struct WorktreeCreatingView: View {
             composerBar(c)
         }
         // As the running chat's band sinks (AgentPaneView).
-        .safeAreaPadding(.bottom, sink > 0 ? max(0, BottomLine.homeInset - sink) : 0)
+        .compatSafeAreaPadding(.bottom, sink > 0 ? max(0, BottomLine.homeInset - sink) : 0)
         .ignoresSafeArea(.container, edges: sink > 0 ? .bottom : [])
         .animation(Motion.snappy, value: sink)
         .modifier(KeyboardDocked(docked: $keyboardDocked))
@@ -690,7 +696,7 @@ struct WorktreeCreatingView: View {
 
     @ViewBuilder
     private func composerBar(_ c: WorktreeCreation) -> some View {
-        @Bindable var bindable = c
+        @CompatBindable var bindable = c
         let canSend = c.canSend
         let placeholder = c.agentName.map { String(localized: "Message \($0)") } ?? String(localized: "Message")
         let submit = {
@@ -830,14 +836,14 @@ struct WorktreeCreatingView: View {
         .padding(.top, 8)
         .padding(.bottom, 8)
         .animation(Motion.snappy, value: HideKeyboardButton.shows)
-        .onChange(of: c.draft) { _, now in
+        .onChangeCompat(of: c.draft) { _, now in
             if slashClosed, AgentCommand.slashQuery(now) == nil,
                AgentCommand.mentionSigil(c.agent?.rawValue).flatMap({ AgentCommand.mentionQuery(now, sigil: $0) }) == nil {
                 slashClosed = false
             }
         }
         .photosPicker(isPresented: $choosingPhotos, selection: $picks, maxSelectionCount: max(1, WorktreeCreation.maxAttachments - c.attachments.count), matching: .any(of: [.images, .videos]))
-        .onChange(of: picks) { _, items in
+        .onChangeCompat(of: picks) { _, items in
             guard !items.isEmpty else { return }
             picks = []
             let room = max(0, WorktreeCreation.maxAttachments - c.attachments.count)
@@ -853,14 +859,16 @@ struct WorktreeCreatingView: View {
             }
         }
         .fullScreenCover(isPresented: $takingPhoto) {
-            CameraPicker { ui in
-                guard let ui else { return }
-                Task {
-                    guard let picture = await AgentPicture.taken(ui) else { return }
-                    await creations.upload(c, thumbnail: picture.thumbnail, data: picture.data, mimeType: picture.mimeType)
+            WithPerceptionTracking {
+                CameraPicker { ui in
+                    guard let ui else { return }
+                    Task {
+                        guard let picture = await AgentPicture.taken(ui) else { return }
+                        await creations.upload(c, thumbnail: picture.thumbnail, data: picture.data, mimeType: picture.mimeType)
+                    }
                 }
+                .ignoresSafeArea()
             }
-            .ignoresSafeArea()
         }
     }
 
@@ -919,12 +927,14 @@ private struct ElapsedLabel: View {
     let since: Date
 
     var body: some View {
-        TimelineView(.periodic(from: since, by: 1)) { tl in
-            let sec = Int(tl.date.timeIntervalSince(since))
-            if sec >= 1 {
-                Text(sec < 60 ? "\(sec)s" : String(format: "%dm %02ds", sec / 60, sec % 60))
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(Theme.Text.secondary.opacity(0.75))
+        TimelineView(.periodic(from: since, by: 1)) {tl in
+            WithPerceptionTracking {
+                let sec = Int(tl.date.timeIntervalSince(since))
+                if sec >= 1 {
+                    Text(sec < 60 ? "\(sec)s" : String(format: "%dm %02ds", sec / 60, sec % 60))
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(Theme.Text.secondary.opacity(0.75))
+                }
             }
         }
     }
@@ -938,7 +948,8 @@ private struct StepLog: View {
     let failed: Bool
     private static let rowHeight: CGFloat = 20
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let shown = Array(lines.suffix(maxRows))
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(shown.enumerated()), id: \.element.id) { idx, line in
@@ -978,6 +989,9 @@ private struct StepLog: View {
         }
         .frame(maxWidth: .infinity, minHeight: reserveHeight ? Self.rowHeight * CGFloat(maxRows) : nil, alignment: .topLeading)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// The steps on a hairline: a check on each done one with how long it
@@ -991,7 +1005,8 @@ private struct StepTimeline: View {
     private static let mark: CGFloat = 12
     static let textInset: CGFloat = mark + 10
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(lines.enumerated()), id: \.element.id) { idx, line in
                 let last = idx == lines.count - 1
@@ -1048,6 +1063,8 @@ private struct StepTimeline: View {
         .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
     /// How long a step took: tenths of a second under a minute, then
     /// minutes and seconds.
     static func duration(_ t: TimeInterval) -> String {
@@ -1063,7 +1080,8 @@ private struct StepTimeline: View {
 private struct SweepBar: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         ZStack {
             Theme.Text.primary.opacity(0.08)
             if reduceMotion {
@@ -1074,4 +1092,7 @@ private struct SweepBar: View {
         }
         .clipShape(Capsule())
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

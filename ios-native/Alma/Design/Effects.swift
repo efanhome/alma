@@ -1,3 +1,4 @@
+import Perception
 import SwiftUI
 
 /// Settings → Appearance → Visual effects. Off (or under the system's
@@ -61,7 +62,7 @@ struct StillWater: DynamicProperty {
 /// opening a chat writes its read mark first, and a read right after a
 /// write is slow, about a third of the chat page's first body (PM-390).
 /// Settings writes through here, so every reader still updates at once.
-@MainActor @Observable
+@MainActor @Perceptible
 final class EffectsPrefs {
     static let shared = EffectsPrefs()
 
@@ -72,7 +73,7 @@ final class EffectsPrefs {
         didSet { if chatWater != oldValue { defaults.set(chatWater, forKey: ChatWater.key) } }
     }
 
-    @ObservationIgnored private let defaults: UserDefaults
+    @PerceptionIgnored private let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults

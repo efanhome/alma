@@ -2,6 +2,7 @@ import Foundation
 import MarkdownUI
 import os
 import SwiftUI
+import Perception
 
 /// Inline code that is wholly an address one would type into a browser
 /// opens as a link, its look still code's: an agent writes the LAN address
@@ -151,9 +152,14 @@ struct CodeLinkLook: TextStyle {
 struct SelectableUnlessLinked: ViewModifier {
     let linked: Bool
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         if linked { content } else { content.textSelection(.enabled) }
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
 }
 
 /// A link to the computer's own loopback (localhost:3000) means nothing on
@@ -161,7 +167,8 @@ struct SelectableUnlessLinked: ViewModifier {
 struct LoopbackOpensOnComputer: ViewModifier {
     @Environment(\.openOnComputer) private var openOnComputer
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         if let openOnComputer {
             content.environment(\.openURL, OpenURLAction { url in
                 if ThreadLink.id(url) != nil || ComposeLink.parse(url) != nil { return ThreadLink.open(url) } // the root's action, which this one hides
@@ -174,6 +181,10 @@ struct LoopbackOpensOnComputer: ViewModifier {
             content
         }
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
 }
 
 /// A tapped `alma://thread/<id>` link in a message (a run Alma started, a

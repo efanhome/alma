@@ -1,6 +1,7 @@
 #if DEBUG
 import SwiftUI
 import UIKit
+import Perception
 
 /// Annotate & Edit with no pairing (ALMA_DEV_SCREEN=annotate): a drawn
 /// test card with fine print in it, the thing one zooms in to mark, for
@@ -31,8 +32,12 @@ struct DevAnnotateSurface: View {
         }
     }()
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         ImageAnnotateView(image: Self.card, onCancel: {}, onApply: { _ in sent = true })
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 #endif

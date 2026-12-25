@@ -1,5 +1,6 @@
 #if DEBUG
 import SwiftUI
+import Perception
 
 /// The Bots & Rooms list with no pairing (ALMA_DEV_SCREEN=bots): the
 /// default bot and one of the user's own, to swipe, long-press and delete.
@@ -16,7 +17,8 @@ struct DevBotsSurface: View {
          ]],
     ] as [JSONValue]).compactMap(BotProfile.init)
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         NavigationStack {
             if let id = ProcessInfo.processInfo.environment["ALMA_DEV_BOT"],
                let bot = Self.seed.first(where: { $0.id == id }) {
@@ -27,5 +29,8 @@ struct DevBotsSurface: View {
         }
         .onAppear { app.bots.devSeed(Self.seed) }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 #endif

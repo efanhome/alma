@@ -1,4 +1,5 @@
 import SwiftUI
+import Perception
 
 /// How each card of the chat list orders its chats (X: @iamforu_). Pinned:
 /// favorites first, then the newest. Recent: the newest first, favorites
@@ -70,7 +71,8 @@ struct ChatSortPicker: View {
         })
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Picker(selection: selection) {
             ForEach(options, id: \.self) { s in
                 Label(s.label, systemImage: s.symbol).tag(s)
@@ -80,4 +82,7 @@ struct ChatSortPicker: View {
         }
         .pickerStyle(.menu)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

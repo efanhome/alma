@@ -4,6 +4,7 @@
 
 import SwiftUI
 import UIKit
+import Perception
 
 struct BoardAttachmentsSection: View {
     let card: BoardCard
@@ -17,9 +18,11 @@ struct BoardAttachmentsSection: View {
             Section("Files") {
                 if !images.isEmpty {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 84, maximum: 140), spacing: 8)], spacing: 8) {
-                        ForEach(images) { a in
-                            BoardThumb(path: BoardAPI.attachmentPath(card: card.id, a.id, thumb: 512), name: a.name) { image in
-                                open(a, image)
+                        WithPerceptionTracking {
+                            ForEach(images) { a in
+                                BoardThumb(path: BoardAPI.attachmentPath(card: card.id, a.id, thumb: 512), name: a.name) { image in
+                                    open(a, image)
+                                }
                             }
                         }
                     }
@@ -52,7 +55,8 @@ private struct BoardThumb: View {
     @State private var image: UIImage?
     @State private var failed = false
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Button {
             if let image { open(image) }
         } label: {
@@ -79,4 +83,7 @@ private struct BoardThumb: View {
             failed = image == nil
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

@@ -1,4 +1,5 @@
 import SwiftUI
+import Perception
 
 /// The scrollbar under the computer's pointer, as the computer reads it
 /// (`scroll_info`): where it stands and how much of the content shows.
@@ -114,26 +115,28 @@ struct ScreenScrollStrip: View {
 
     var body: some View {
         let info = live.scrollInfo
-        GeometryReader { g in
-            let track = max(g.size.height - 2 * (Self.inset + Self.thumbInset), 0)
-            ZStack(alignment: .top) {
-                if let info {
-                    mirrored(info, geometry: ScrollThumbGeometry(track: track, visible: info.visible))
-                        .transition(.opacity)
-                } else {
-                    rail.transition(.opacity)
+        GeometryReader {g in
+            WithPerceptionTracking {
+                let track = max(g.size.height - 2 * (Self.inset + Self.thumbInset), 0)
+                ZStack(alignment: .top) {
+                    if let info {
+                        mirrored(info, geometry: ScrollThumbGeometry(track: track, visible: info.visible))
+                            .transition(.opacity)
+                    } else {
+                        rail.transition(.opacity)
+                    }
                 }
+                .frame(width: Self.width, height: g.size.height)
+                .contentShape(Rectangle())
+                .gesture(gesture(track: track))
             }
-            .frame(width: Self.width, height: g.size.height)
-            .contentShape(Rectangle())
-            .gesture(gesture(track: track))
         }
         .frame(width: Self.width)
         .frame(maxHeight: .infinity)
         .animation(Self.easeOut, value: active)
         .animation(Self.easeOut, value: info == nil)
         .animation(Self.easeOut, value: flashed)
-        .onChange(of: info?.value) { old, new in
+        .onChangeCompat(of: info?.value) { old, new in
             guard old != nil, new != nil, old != new, held == nil else { return }
             flash()
         }

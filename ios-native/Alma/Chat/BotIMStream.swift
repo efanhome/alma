@@ -4,6 +4,7 @@
 // no reasoning fold, no tool cards, no step lists, no activity rows.
 
 import SwiftUI
+import Perception
 
 /// Which messenger look a bot thread draws in.
 enum BotIMKind: Equatable, Sendable {
@@ -299,18 +300,22 @@ struct BotIMRow: View {
         .padding(.horizontal, Theme.Spacing.gutter)
         .frame(maxWidth: .infinity)
         .background {
-            GeometryReader { proxy in
-                let width = proxy.size.width
-                Color.clear
-                    .onAppear { column = width }
-                    .onChange(of: width) { _, w in column = w }
+            GeometryReader {proxy in
+                WithPerceptionTracking {
+                    let width = proxy.size.width
+                    Color.clear
+                        .onAppear { column = width }
+                        .onChangeCompat(of: width) { _, w in column = w }
+                }
             }
         }
         .sheet(isPresented: $selecting) {
-            let text = message.imText
-            SelectTextSheet(text: text, onQuote: actionable ? { (s: QuotedSelection) -> Void in
-                thread?.beginQuote(message, text: s.text, shown: SelectableText.styled(text).string, at: s.range)
-            } : nil)
+            WithPerceptionTracking {
+                let text = message.imText
+                SelectTextSheet(text: text, onQuote: actionable ? { (s: QuotedSelection) -> Void in
+                    thread?.beginQuote(message, text: s.text, shown: SelectableText.styled(text).string, at: s.range)
+                } : nil)
+            }
         }
     }
 
@@ -455,7 +460,8 @@ private struct BotIMQuote: View {
     let name: String?
     @Environment(ThreadModel.self) private var thread: ThreadModel?
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let listed = thread?.isListed(reply.messageId) ?? false
         let ink = Theme.accent
         Button {
@@ -488,6 +494,9 @@ private struct BotIMQuote: View {
         .accessibilityLabel("Reply to \(name ?? String(localized: "your message")): \(reply.excerpt)")
         .accessibilityHint(listed ? "Shows the original message" : "")
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// A bot is answering: three dots in a bubble on the left, as a messenger
@@ -495,7 +504,8 @@ private struct BotIMQuote: View {
 struct BotIMTypingBubble: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HStack(spacing: 4) {
             ForEach(0..<3, id: \.self) { i in
                 // Each a beat behind the one before it.
@@ -511,4 +521,7 @@ struct BotIMTypingBubble: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Thinking")
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

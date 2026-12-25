@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import Perception
 
 /// Chocolate Chips: pick the hard dark chips out of a cookie, gently, or
 /// the chip snaps; melt what you saved over hot water and pour it into a
@@ -11,9 +12,13 @@ struct CookieChips: View {
     @Binding var score: String
     @Environment(\.colorScheme) private var scheme
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         GamePage(game: .cookie, score: $score, dark: scheme == .dark)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Theme.Text.primary.opacity(0.04))
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

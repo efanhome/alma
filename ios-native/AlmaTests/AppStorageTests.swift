@@ -1,5 +1,6 @@
 import SwiftUI
 import XCTest
+import Perception
 @testable import Alma
 
 /// A view hears of its own keys only (postmortem 468).
@@ -18,11 +19,15 @@ final class AppStorageTests: XCTestCase {
         @Alma.AppStorage("test.468.flag") private var flag = false
         @Alma.AppStorage("test.468.pace") private var pace: Pace = .slow
         @Alma.AppStorage("test.468.note") private var note: String?
-        var body: some View {
+        @ViewBuilder
+        var _observedBody: some View {
             seen.bodies += 1
             (seen.flag, seen.pace, seen.note, seen.turn) = (flag, pace, note, $flag)
             return Text(verbatim: "\(flag) \(pace.rawValue) \(note ?? "-")")
         }
+
+        var body: some View { WithPerceptionTracking { _observedBody } }
+
     }
 
     private let keys = ["flag", "pace", "note", "other", "count"].map { "test.468.\($0)" }
@@ -124,11 +129,15 @@ final class AppStorageTests: XCTestCase {
     private struct Reader: View {
         let name: String, shown: Shown
         let read: @MainActor () -> String
-        var body: some View {
+        @ViewBuilder
+        var _observedBody: some View {
             shown.bodies[name, default: 0] += 1
             shown.text[name] = read()
             return Text(verbatim: shown.text[name] ?? "")
         }
+
+        var body: some View { WithPerceptionTracking { _observedBody } }
+
     }
 
     /// The pen used to come and go because any write built the whole list

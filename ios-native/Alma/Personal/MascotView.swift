@@ -5,6 +5,7 @@
 
 import SwiftUI
 import WebKit
+import Perception
 
 enum MascotMood: String {
     case idle, listen, think, speak, happy
@@ -311,7 +312,8 @@ struct MascotBadge: View {
     /// Throttles streaming `MascotCue.feeling` keyword scans to ~1 Hz.
     @State private var lastFeelingScanAt: TimeInterval = 0
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         // In a soft gray disc, like a contact's photo: gray so her white
         // line art never runs into a white page, flat (no shadow), and a
         // touch smaller than the disc so her hair has room. Her face says
@@ -333,7 +335,7 @@ struct MascotBadge: View {
                 show(.shy, for: 2.2)
                 onPat?()
             })
-        .onChange(of: target) { _, now in mood = now }
+        .onChangeCompat(of: target) { _, now in mood = now }
         .onAppear { mood = target }
         .task(id: model?.streamTick) {
             guard let model, model.isGenerating, lastPartIsText else { talking = false; return }
@@ -367,7 +369,7 @@ struct MascotBadge: View {
             try? await Task.sleep(for: .seconds(75))
             if !Task.isCancelled { lazing = true }
         }
-        .onChange(of: model?.isGenerating ?? false) { was, now in
+        .onChangeCompat(of: model?.isGenerating ?? false) { was, now in
             if now {
                 linger = nil
                 lastFeelingScanAt = 0
@@ -383,15 +385,18 @@ struct MascotBadge: View {
             guard let f = MascotCue.feeling(in: String(replyText.suffix(240))) ?? (vitals.vitals?.face == nil ? .happy : nil) else { return }
             if MascotMood.lingering.contains(f) { linger = f } else { show(f, for: 2.4) }
         }
-        .onChange(of: model?.composerFocused ?? false) { _, now in if now { linger = nil } }
+        .onChangeCompat(of: model?.composerFocused ?? false) { _, now in if now { linger = nil } }
         .task(id: app.connectionGeneration) { await vitals.watch(app.api) }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     /// Only where there is a pat to give: elsewhere a tap goes through.
     private struct PatGesture: ViewModifier {
         let enabled: Bool
         let pat: () -> Void
-        func body(content: Content) -> some View {
+        @ViewBuilder
+        func _observedBody(content: Content) -> some View {
             if enabled {
                 content
                     .contentShape(Circle())
@@ -401,6 +406,10 @@ struct MascotBadge: View {
                 content
             }
         }
+
+        func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+        
+
     }
 
     private func show(_ feeling: MascotMood, for seconds: Double) {

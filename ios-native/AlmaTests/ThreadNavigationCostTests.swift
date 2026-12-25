@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import XCTest
+import Perception
 @testable import Alma
 
 /// What opening a page costs with a long chat list under it: every push
@@ -150,7 +151,11 @@ extension ThreadNavigationCostTests {
         app.devSeedThreads((0..<2000).map { thread($0, workspaces: 30) }, workspaces: [], labels: [])
         let window = UIWindow(windowScene: scene)
         let root = ThreadsView()
-            .sheet(isPresented: Binding(get: { app.settingsOpen }, set: { app.settingsOpen = $0 })) { SettingsView() }
+            .sheet(isPresented: Binding(get: { app.settingsOpen }, set: { app.settingsOpen = $0 })) {
+            WithPerceptionTracking {
+                SettingsView()
+            }
+        }
             .environment(app)
         window.rootViewController = UIHostingController(rootView: root)
         window.makeKeyAndVisible()

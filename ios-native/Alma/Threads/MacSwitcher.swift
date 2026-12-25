@@ -4,13 +4,15 @@
 // in where "Add a Device" goes.
 
 import SwiftUI
+import Perception
 
 struct MacSwitcherItems: View {
     @AppEnvironment private var app
     @AppStorage("agents.computer") private var agentsComputer = ""
     let onAdd: () -> Void
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         // One checkable item per computer rather than an inline Picker: a
         // menu draws a Toggle's second Text as its subtitle, a Picker row's
         // not, and that line says whether the computer is online, so one
@@ -41,6 +43,8 @@ struct MacSwitcherItems: View {
         Button(action: onAdd) { Label("Add a Device", systemImage: "plus") }
     }
 
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
     private func pick(_ id: String) {
         // Picking one computer narrows herdr's list to it, as its own menu
         // does: a Mac picked up top that left every Mac's agents listed
@@ -69,11 +73,18 @@ extension AppModel {
 struct AddMacSheet: ViewModifier {
     @Binding var shown: Bool
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         content.sheet(isPresented: $shown) {
-            PairingView(onDone: { shown = false })
+            WithPerceptionTracking {
+                PairingView(onDone: { shown = false })
+            }
         }
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
 }
 
 extension View {

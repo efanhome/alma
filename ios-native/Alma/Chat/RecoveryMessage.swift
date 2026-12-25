@@ -1,4 +1,5 @@
 import SwiftUI
+import Perception
 
 /// Startup recovery resumes an interrupted turn with a role:user message
 /// the user never wrote: an envelope for the model, with the last tool
@@ -43,7 +44,8 @@ extension ChatMessage {
 struct RecoveryRow: View {
     @State private var open = false
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(spacing: 8) {
             HStack(spacing: 10) {
                 seam
@@ -88,6 +90,8 @@ struct RecoveryRow: View {
         }
         .padding(.horizontal, Theme.Spacing.gutter)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private var seam: some View {
         Rectangle()

@@ -7,6 +7,7 @@
 // (GET /api/herdr/sent, server-go/internal/herdr/sent.go).
 
 import SwiftUI
+import Perception
 
 enum HerdrSent {
     /// One file an `alma send` gave the user; a widget's is a page to
@@ -201,7 +202,8 @@ struct AgentSentFiles: View {
     let tools: [HerdrToolCall]
     @Environment(\.herdrPaneID) private var paneID
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         var seen = Set<String>()
         let files = tools.flatMap(HerdrSent.sends).filter { seen.insert($0.path).inserted }
         if let paneID, !files.isEmpty {
@@ -220,6 +222,9 @@ struct AgentSentFiles: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// A page the agent sent with `alma send widget`, brought over from the Mac
@@ -241,7 +246,8 @@ struct AgentSentWidget: View {
 
     private var route: String { HerdrSent.url(pane: paneID, path: path) }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Group {
             if asFile {
                 SentFileCard(name: HerdrSent.name(path), route: route)
@@ -267,6 +273,8 @@ struct AgentSentWidget: View {
         }
         .task(id: route) { await load() }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func load() async {
         if let page = Self.pages[route] { html = page }
@@ -352,23 +360,34 @@ struct SentFileCard: View {
         .disabled(loading)
         .accessibilityLabel(Text(name))
         .accessibilityHint(Text("Open file"))
-        .sheet(item: $preview) { source in
-            NavigationStack {
-                FilePreviewView(ws: source, path: source.name)
-                    .toolbar {
-                        ToolbarItem(placement: .topBarLeading) {
-                            Button("Done") { preview = nil }.fontWeight(.semibold)
+        .sheet(item: $preview) {source in
+            WithPerceptionTracking {
+                NavigationStack {
+                    FilePreviewView(ws: source, path: source.name)
+                        .toolbar {
+                            ToolbarItem(placement: .topBarLeading) {
+                                Button("Done") { preview = nil }.fontWeight(.semibold)
+                            }
                         }
-                    }
+                }
+                .tint(Theme.accent)
+                .presentationDragIndicator(.visible)
             }
-            .tint(Theme.accent)
-            .presentationDragIndicator(.visible)
         }
-        .sheet(item: $shared) { ActivitySheet(urls: $0.urls) }
+        .sheet(item: $shared) { _pw0 in
+        WithPerceptionTracking {
+                ActivitySheet(urls: _pw0.urls)
+            
+        }
+    }
         .alert("Couldn't open", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(failure ?? "")
+            WithPerceptionTracking {
+                Button("OK", role: .cancel) {}
+            }
+        }message: {
+            WithPerceptionTracking {
+                Text(failure ?? "")
+            }
         }
     }
 

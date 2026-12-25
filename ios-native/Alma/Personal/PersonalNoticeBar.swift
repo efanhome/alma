@@ -6,6 +6,7 @@
 // one-line status.
 
 import SwiftUI
+import Perception
 
 struct PersonalNoticeBar: View {
     @AppEnvironment private var app
@@ -26,7 +27,8 @@ struct PersonalNoticeBar: View {
         return runLinkRe.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text), withTemplate: "")
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(alignment: .leading, spacing: 8) {
             if let action = notice.action {
                 details(action)
@@ -45,6 +47,8 @@ struct PersonalNoticeBar: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func details(_ action: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {

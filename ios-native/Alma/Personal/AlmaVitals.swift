@@ -3,7 +3,7 @@
 // `alma emotion set-base`. Her face shows it when nothing else is going on.
 
 import Foundation
-import Observation
+import Perception
 
 struct AlmaVitals: Equatable, Sendable {
     var fatigue: Int
@@ -65,7 +65,7 @@ struct AlmaVitals: Equatable, Sendable {
 }
 
 /// One poll of the Mac shared by every face on screen.
-@MainActor @Observable
+@MainActor @Perceptible
 final class AlmaVitalsModel {
     static let shared = AlmaVitalsModel()
     private(set) var vitals: AlmaVitals?

@@ -3,8 +3,9 @@
 // ones as a short list, and everything behind one pill.
 
 import SwiftUI
+import Perception
 
-@MainActor @Observable
+@MainActor @Perceptible
 final class MemoriesModel {
     var items: [Memory] = []
     var total = 0
@@ -121,7 +122,11 @@ struct MemoryView: View {
         .task(id: app.connectionGeneration) { await model.load(app.api) }
         .navigationTitle("About You")
         .navigationBarTitleDisplayMode(.inline)
-        .navigationDestination(isPresented: $showAll) { MemoryListView(model: model) }
+        .navigationDestination(isPresented: $showAll) {
+            WithPerceptionTracking {
+                MemoryListView(model: model)
+            }
+        }
     }
 
     @ViewBuilder
@@ -152,7 +157,8 @@ struct MemoryView: View {
 private struct MemoryPanel: View {
     let memory: Memory
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let look = MemoryLook.of(memory)
         let (lead, rest) = MemoryLook.split(memory.content)
         VStack(alignment: .leading, spacing: 8) {
@@ -170,12 +176,16 @@ private struct MemoryPanel: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .personalGlass(RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 private struct KeptPanel: View {
     let memories: [Memory]
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 7) {
                 PersonalDot(symbol: "pin.fill", tint: Theme.Personal.red)
@@ -203,6 +213,9 @@ private struct KeptPanel: View {
         .padding(14)
         .personalGlass(RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// Every memory, newest first, searchable; swipe one away to forget it.
@@ -217,7 +230,8 @@ struct MemoryListView: View {
         return model.items.filter { $0.content.localizedCaseInsensitiveContains(q) || $0.tags.contains { $0.localizedCaseInsensitiveContains(q) } }
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         List {
             ForEach(shown) { m in
                 VStack(alignment: .leading, spacing: 4) {
@@ -250,6 +264,9 @@ struct MemoryListView: View {
         .navigationTitle("Memories")
         .navigationBarTitleDisplayMode(.inline)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 enum MemoryLook {

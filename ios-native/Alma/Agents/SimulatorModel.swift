@@ -7,7 +7,7 @@
 // simulator's screen.
 
 import Foundation
-import Observation
+import Perception
 import SwiftUI
 import WebRTC
 
@@ -49,7 +49,7 @@ enum SimulatorAPI {
     }
 }
 
-@MainActor @Observable
+@MainActor @Perceptible
 final class SimulatorLiveModel {
     private unowned let app: AppModel
     let device: SimulatorDevice
@@ -69,19 +69,19 @@ final class SimulatorLiveModel {
     var rtcActive: Bool { rtcState == "connected" && videoTrack != nil && videoReady }
     var hasPicture: Bool { frame != nil || rtcActive }
 
-    @ObservationIgnored private var rtc: BrowserRTC?
-    @ObservationIgnored private var rtcAttempts = 0
-    @ObservationIgnored private var videoWatchdog: Task<Void, Never>?
-    @ObservationIgnored private var socket: (any BackendSocket)?
-    @ObservationIgnored private var socketLoop: Task<Void, Never>?
-    @ObservationIgnored private var decoding = false
-    @ObservationIgnored private var pendingFrame: String?
-    @ObservationIgnored private var framesThisSecond = 0
-    @ObservationIgnored private var fpsTimer: Task<Void, Never>?
-    @ObservationIgnored private var lastMoveAt: TimeInterval = 0
-    @ObservationIgnored private var redial: UUID?
-    @ObservationIgnored private var backoff: Task<Void, Never>?
-    @ObservationIgnored private var redialedAt: Date = .distantPast
+    @PerceptionIgnored private var rtc: BrowserRTC?
+    @PerceptionIgnored private var rtcAttempts = 0
+    @PerceptionIgnored private var videoWatchdog: Task<Void, Never>?
+    @PerceptionIgnored private var socket: (any BackendSocket)?
+    @PerceptionIgnored private var socketLoop: Task<Void, Never>?
+    @PerceptionIgnored private var decoding = false
+    @PerceptionIgnored private var pendingFrame: String?
+    @PerceptionIgnored private var framesThisSecond = 0
+    @PerceptionIgnored private var fpsTimer: Task<Void, Never>?
+    @PerceptionIgnored private var lastMoveAt: TimeInterval = 0
+    @PerceptionIgnored private var redial: UUID?
+    @PerceptionIgnored private var backoff: Task<Void, Never>?
+    @PerceptionIgnored private var redialedAt: Date = .distantPast
 
     init(app: AppModel, device: SimulatorDevice) {
         self.app = app
@@ -165,7 +165,7 @@ final class SimulatorLiveModel {
         start()
     }
 
-    @ObservationIgnored private var rtcStats: Int?
+    @PerceptionIgnored private var rtcStats: Int?
 
     private func handle(_ json: JSONValue) {
         switch json["type"]?.string {

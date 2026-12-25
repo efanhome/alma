@@ -2,6 +2,7 @@
 // bottom search fade.
 
 import SwiftUI
+import Perception
 
 /// Alma, Bots and Rooms on top of the chat list. They sit on the page as
 /// the chats under them do: the same left and right edges, the same title
@@ -31,12 +32,16 @@ private struct TopHubHighlight: View {
     let opacity: Double
     @Environment(\.topHubHighlightOutset) private var outset
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         RoundedRectangle(cornerRadius: TopHubStyle.highlightRadius, style: .continuous)
             .fill(OrientationLock.isDuo ? Theme.Surface.composer : Theme.Palette.pillHover)
             .opacity(opacity)
             .padding(.horizontal, -outset)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 private struct TopHubHighlightOutsetKey: EnvironmentKey {
@@ -82,68 +87,70 @@ struct LayoutTabBar: View {
         let tabs = items
         let count = max(1, tabs.count)
         let currentIdx = activeIndex
-        GeometryReader { geo in
-            let segW = max(1, geo.size.width) / CGFloat(count)
-            let maxX = max(0, geo.size.width - segW)
-            let restingX = CGFloat(currentIdx) * segW
-            let barX = min(max(dragX ?? restingX, 0), maxX)
-            let highlightedIdx = hoveredIndex ?? currentIdx
+        GeometryReader {geo in
+            WithPerceptionTracking {
+                let segW = max(1, geo.size.width) / CGFloat(count)
+                let maxX = max(0, geo.size.width - segW)
+                let restingX = CGFloat(currentIdx) * segW
+                let barX = min(max(dragX ?? restingX, 0), maxX)
+                let highlightedIdx = hoveredIndex ?? currentIdx
 
-            ZStack(alignment: .bottomLeading) {
-                HStack(spacing: 0) {
-                    ForEach(Array(tabs.enumerated()), id: \.element) { idx, tab in
-                        let selected = tab == selection
-                        let highlighted = idx == highlightedIdx
-                        Button {
-                            guard !selected else { return }
-                            selection = tab
-                        } label: {
-                            Text(tab.label)
-                                .font(.subheadline.weight(highlighted ? .semibold : .regular))
-                                .foregroundStyle(highlighted ? Theme.Text.primary : Theme.Text.secondary)
-                                .lineLimit(1)
-                                .animation(.easeOut(duration: 0.15), value: highlighted)
-                                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                .padding(.bottom, 6)
-                                .contentShape(Rectangle())
+                ZStack(alignment: .bottomLeading) {
+                    HStack(spacing: 0) {
+                        ForEach(Array(tabs.enumerated()), id: \.element) { idx, tab in
+                            let selected = tab == selection
+                            let highlighted = idx == highlightedIdx
+                            Button {
+                                guard !selected else { return }
+                                selection = tab
+                            } label: {
+                                Text(tab.label)
+                                    .font(.subheadline.weight(highlighted ? .semibold : .regular))
+                                    .foregroundStyle(highlighted ? Theme.Text.primary : Theme.Text.secondary)
+                                    .lineLimit(1)
+                                    .animation(.easeOut(duration: 0.15), value: highlighted)
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                    .padding(.bottom, 6)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(Text(tab.label))
+                            .accessibilityAddTraits(selected ? .isSelected : [])
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(Text(tab.label))
-                        .accessibilityAddTraits(selected ? .isSelected : [])
                     }
+
+                    Capsule()
+                        .fill(Theme.Text.primary)
+                        .frame(width: Self.barSize.width, height: Self.barSize.height)
+                        .offset(x: barX + (segW - Self.barSize.width) / 2, y: -1)
+                        .animation(dragX == nil ? Motion.snappy : nil, value: currentIdx)
+                        .allowsHitTesting(false)
                 }
-
-                Capsule()
-                    .fill(Theme.Text.primary)
-                    .frame(width: Self.barSize.width, height: Self.barSize.height)
-                    .offset(x: barX + (segW - Self.barSize.width) / 2, y: -1)
-                    .animation(dragX == nil ? Motion.snappy : nil, value: currentIdx)
-                    .allowsHitTesting(false)
+                .contentShape(Rectangle())
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 8, coordinateSpace: .local)
+                        .onChanged { value in
+                            let clampedX = min(max(value.location.x - segW / 2, 0), maxX)
+                            dragX = clampedX
+                            let idx = min(max(Int(value.location.x / segW), 0), count - 1)
+                            if hoveredIndex != idx {
+                                hoveredIndex = idx
+                                Haptics.selection()
+                            }
+                        }
+                        .onEnded { value in
+                            let idx = min(max(Int(value.location.x / segW), 0), count - 1)
+                            let target = tabs[idx]
+                            withAnimation(Motion.snappy) {
+                                dragX = nil
+                                hoveredIndex = nil
+                            }
+                            if target != selection {
+                                selection = target
+                            }
+                        }
+                )
             }
-            .contentShape(Rectangle())
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 8, coordinateSpace: .local)
-                    .onChanged { value in
-                        let clampedX = min(max(value.location.x - segW / 2, 0), maxX)
-                        dragX = clampedX
-                        let idx = min(max(Int(value.location.x / segW), 0), count - 1)
-                        if hoveredIndex != idx {
-                            hoveredIndex = idx
-                            Haptics.selection()
-                        }
-                    }
-                    .onEnded { value in
-                        let idx = min(max(Int(value.location.x / segW), 0), count - 1)
-                        let target = tabs[idx]
-                        withAnimation(Motion.snappy) {
-                            dragX = nil
-                            hoveredIndex = nil
-                        }
-                        if target != selection {
-                            selection = target
-                        }
-                    }
-            )
         }
         .frame(height: 36)
         .accessibilityElement(children: .contain)
@@ -164,7 +171,8 @@ struct BotsSidebarHeader: View {
     var newRoom: (() -> Void)? = nil
     var manage: (() -> Void)? = nil
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HStack(spacing: 6) {
             Button(action: toggle) {
                 HStack(spacing: 5) {
@@ -224,6 +232,9 @@ struct BotsSidebarHeader: View {
         .padding(.top, 8)
         .padding(.bottom, open == true ? 2 : 0)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// A header's action (`+`, Manage): the word or glyph alone.
@@ -243,7 +254,8 @@ struct BotsSidebarCardRow<Label: View>: View {
     let action: () -> Void
     @ViewBuilder let label: () -> Label
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Button(action: action) {
             HStack(spacing: 10) { label() }
                 .padding(.vertical, 6)
@@ -253,6 +265,9 @@ struct BotsSidebarCardRow<Label: View>: View {
         .buttonStyle(BotsSidebarRowStyle(picked: picked))
         .accessibilityAddTraits(picked ? .isSelected : [])
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 private struct BotsSidebarRowStyle: ButtonStyle {
@@ -267,39 +282,52 @@ private struct BotsSidebarRowStyle: ButtonStyle {
 
 /// A room's #, in the column the bots' faces stand in.
 struct RoomHashBadge: View {
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Image(systemName: "number")
             .font(.system(size: 15, weight: .medium))
             .foregroundStyle(Theme.Text.tertiary)
             .frame(width: TopHubStyle.iconColumn, height: TopHubStyle.iconColumn)
             .accessibilityHidden(true)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// "main", quiet beside the name.
 struct BotsSidebarTag: View {
     let text: LocalizedStringKey
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Text(text)
             .font(.caption)
             .foregroundStyle(Theme.Text.tertiary)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// Quiet teal pulse for an active bot, room, or working chat — unmistakably
 /// alive, never mistaken for a stray grey punctuation dot.
 struct BotActivityDot: View {
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         BreathingDot(color: Theme.Personal.teal, size: 6.5, breathing: true)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// A room's members, the first three faces side by side, then +n.
 struct BotsSidebarFaces: View {
     let members: [BotRoomMember]
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let shown = members.prefix(3)
         HStack(spacing: 4) {
             ForEach(shown) { m in
@@ -313,6 +341,9 @@ struct BotsSidebarFaces: View {
         }
         .accessibilityHidden(true)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// Smooth eased fade placed behind the floating bottom search capsule so
@@ -321,7 +352,8 @@ struct BotsSidebarFaces: View {
 struct ListSearchBottomFade: View {
     let color: Color
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(spacing: 0) {
             LinearGradient(
                 stops: [
@@ -342,4 +374,7 @@ struct ListSearchBottomFade: View {
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

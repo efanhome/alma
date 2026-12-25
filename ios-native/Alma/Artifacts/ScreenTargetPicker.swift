@@ -7,6 +7,7 @@
 
 import SwiftUI
 import UIKit
+import Perception
 
 // MARK: - Target pill
 
@@ -20,7 +21,8 @@ struct ScreenTargetButton: View {
     var compact = false
     let action: () -> Void
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Button {
             Haptics.selection()
             Log.view.info("screen: Control pressed (\(floating ? "full screen" : "page"))")
@@ -62,6 +64,8 @@ struct ScreenTargetButton: View {
         .accessibilityHint("Choose the whole desktop or one window")
     }
 
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
     private var label: String {
         live.targetWindowName?.app ?? String(localized: "Desktop")
     }
@@ -100,21 +104,23 @@ struct ScreenTargetPanel: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        GeometryReader { geo in
-            let height = min(max(geo.size.height * 0.62, 320), geo.size.height - 24)
-            ZStack(alignment: .bottom) {
-                if shown {
-                    Color.black.opacity(0.4)
-                        .ignoresSafeArea()
-                        .contentShape(Rectangle())
-                        .onTapGesture { live.closeTargetPicker() }
-                        .accessibilityHidden(true)
-                        .transition(.opacity)
-                    ScreenTargetPicker(live: live, height: height)
-                        .transition(reduceMotion ? .opacity : .move(edge: .bottom))
+        GeometryReader {geo in
+            WithPerceptionTracking {
+                let height = min(max(geo.size.height * 0.62, 320), geo.size.height - 24)
+                ZStack(alignment: .bottom) {
+                    if shown {
+                        Color.black.opacity(0.4)
+                            .ignoresSafeArea()
+                            .contentShape(Rectangle())
+                            .onTapGesture { live.closeTargetPicker() }
+                            .accessibilityHidden(true)
+                            .transition(.opacity)
+                        ScreenTargetPicker(live: live, height: height)
+                            .transition(reduceMotion ? .opacity : .move(edge: .bottom))
+                    }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         }
         .allowsHitTesting(shown)
         // In from the bottom with a strong ease-out; out faster.
@@ -140,7 +146,8 @@ struct ScreenTargetPicker: View {
     @AppStorage(ScreenLiveModel.fitPhoneKey) private var fitPhone = ScreenLiveModel.fitPhoneDefault
     /// The panel pulled down by its top, this far.
     @State private var pull: CGFloat = 0
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(spacing: 0) {
             header
             ScrollView {
@@ -174,6 +181,8 @@ struct ScreenTargetPicker: View {
         .accessibilityAction(.escape) { close() }
         .accessibilityIdentifier(wall ? "screen.windowWall" : "screen.control.picker")
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     /// The grabber, the title and Done; pulled down, the panel follows the
     /// finger and goes past a point (or flicked).
@@ -270,30 +279,32 @@ struct ScreenTargetPicker: View {
 
     private var screens: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 240), spacing: 10)], spacing: 10) {
-            ForEach(screenEntries) { e in
-                Button {
-                    pick { live.chooseDesktop(display: e.id) }
-                } label: {
-                    ScreenDisplayCard(name: e.name, size: e.size, builtIn: e.builtIn, selected: e.selected)
+            WithPerceptionTracking {
+                ForEach(screenEntries) { e in
+                    Button {
+                        pick { live.chooseDesktop(display: e.id) }
+                    } label: {
+                        ScreenDisplayCard(name: e.name, size: e.size, builtIn: e.builtIn, selected: e.selected)
+                    }
+                    .buttonStyle(PressableStyle(scale: 0.97, dim: 0.9))
+                    .accessibilityAddTraits(e.selected ? .isSelected : [])
                 }
-                .buttonStyle(PressableStyle(scale: 0.97, dim: 0.9))
-                .accessibilityAddTraits(e.selected ? .isSelected : [])
-            }
-            if live.phoneDisplayOffered {
-                Button {
-                    pick { live.chooseFitPhone() }
-                } label: {
-                    ScreenDisplayCard(
-                        name: String(localized: "Fit to phone screen"),
-                        size: live.phoneDisplayShown ? live.displaySize : .zero,
-                        builtIn: false,
-                        selected: onFitPhone,
-                        symbol: "rectangle.inset.filled",
-                        fallbackSubtitle: String(localized: "Virtual display")
-                    )
+                if live.phoneDisplayOffered {
+                    Button {
+                        pick { live.chooseFitPhone() }
+                    } label: {
+                        ScreenDisplayCard(
+                            name: String(localized: "Fit to phone screen"),
+                            size: live.phoneDisplayShown ? live.displaySize : .zero,
+                            builtIn: false,
+                            selected: onFitPhone,
+                            symbol: "rectangle.inset.filled",
+                            fallbackSubtitle: String(localized: "Virtual display")
+                        )
+                    }
+                    .buttonStyle(PressableStyle(scale: 0.97, dim: 0.9))
+                    .accessibilityAddTraits(onFitPhone ? .isSelected : [])
                 }
-                .buttonStyle(PressableStyle(scale: 0.97, dim: 0.9))
-                .accessibilityAddTraits(onFitPhone ? .isSelected : [])
             }
         }
     }
@@ -307,12 +318,14 @@ struct ScreenTargetPicker: View {
     @ViewBuilder private var windows: some View {
         if live.windowChoices.isEmpty, live.windowsLoading {
             LazyVGrid(columns: columns, spacing: 18) {
-                ForEach(0..<4, id: \.self) { _ in ScreenWindowSkeleton() }
+                WithPerceptionTracking {
+                    ForEach(0..<4, id: \.self) { _ in ScreenWindowSkeleton() }
+                }
             }
             .transition(.opacity)
             .accessibilityLabel("Loading windows")
         } else if live.windowChoices.isEmpty, let error = live.windowsError {
-            ContentUnavailableView {
+            CompatContentUnavailableView {
                 Label("Couldn't List Windows", systemImage: "macwindow.badge.plus")
             } description: {
                 Text(error)
@@ -321,7 +334,7 @@ struct ScreenTargetPicker: View {
             }
             .frame(maxWidth: .infinity, minHeight: 200)
         } else if live.windowChoices.isEmpty {
-            ContentUnavailableView {
+            CompatContentUnavailableView {
                 Label("No Windows", systemImage: "macwindow")
             } description: {
                 Text("Open an app on the computer, then pull to refresh.")
@@ -329,39 +342,41 @@ struct ScreenTargetPicker: View {
             .frame(maxWidth: .infinity, minHeight: 200)
         } else {
             LazyVGrid(columns: columns, spacing: 18) {
-                let front = ScreenWindowOrb.front(live.windowChoices)?.id
-                ForEach(live.windowChoices) { w in
-                    let selected = wall ? front == w.id : live.windowTarget == w.id
-                    // The x where that computer has it: a Mac's at the top
-                    // left, Windows' at the top right (the tick goes across).
-                    let closeLeading = live.windowCloseKind == "mac"
-                    Button {
-                        if wall {
-                            pick { live.bringForward(window: w.id) }
-                        } else {
-                            pick { live.choose(window: w) }
-                        }
-                    } label: {
-                        ScreenWindowCard(window: w, selected: selected,
-                                         badgeLeading: live.windowCloseKind != nil && !closeLeading)
-                    }
-                    .buttonStyle(PressableStyle(scale: 0.97, dim: 0.9))
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(w.title.isEmpty ? w.app : "\(w.app), \(w.title)")
-                    .accessibilityHint(wall ? "Brings this window to the front" : "Controls this window only")
-                    .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
-                    .accessibilityActions {
-                        if live.windowCloseKind != nil {
-                            Button("Close Window") { live.close(window: w.id) }
-                        }
-                    }
-                    .overlay(alignment: closeLeading ? .topLeading : .topTrailing) {
-                        if live.windowCloseKind != nil {
-                            ScreenWindowCloseButton(mac: closeLeading) {
-                                Haptics.selection()
-                                live.close(window: w.id)
+                WithPerceptionTracking {
+                    let front = ScreenWindowOrb.front(live.windowChoices)?.id
+                    ForEach(live.windowChoices) { w in
+                        let selected = wall ? front == w.id : live.windowTarget == w.id
+                        // The x where that computer has it: a Mac's at the top
+                        // left, Windows' at the top right (the tick goes across).
+                        let closeLeading = live.windowCloseKind == "mac"
+                        Button {
+                            if wall {
+                                pick { live.bringForward(window: w.id) }
+                            } else {
+                                pick { live.choose(window: w) }
                             }
-                            .transition(.opacity)
+                        } label: {
+                            ScreenWindowCard(window: w, selected: selected,
+                                             badgeLeading: live.windowCloseKind != nil && !closeLeading)
+                        }
+                        .buttonStyle(PressableStyle(scale: 0.97, dim: 0.9))
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(w.title.isEmpty ? w.app : "\(w.app), \(w.title)")
+                        .accessibilityHint(wall ? "Brings this window to the front" : "Controls this window only")
+                        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+                        .accessibilityActions {
+                            if live.windowCloseKind != nil {
+                                Button("Close Window") { live.close(window: w.id) }
+                            }
+                        }
+                        .overlay(alignment: closeLeading ? .topLeading : .topTrailing) {
+                            if live.windowCloseKind != nil {
+                                ScreenWindowCloseButton(mac: closeLeading) {
+                                    Haptics.selection()
+                                    live.close(window: w.id)
+                                }
+                                .transition(.opacity)
+                            }
                         }
                     }
                 }
@@ -390,7 +405,8 @@ private struct ScreenDisplayCard: View {
     var symbol: String? = nil
     var fallbackSubtitle: String? = nil
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HStack(spacing: 12) {
             Image(systemName: symbol ?? (builtIn ? "laptopcomputer" : "display"))
                 .font(.title3.weight(.regular))
@@ -425,6 +441,9 @@ private struct ScreenDisplayCard: View {
         .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .animation(Motion.snappy, value: selected)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// One window: its snapshot on a quiet plate, then the app and the title.
@@ -436,7 +455,8 @@ private struct ScreenWindowCard: View {
 
     private static let plate = RoundedRectangle(cornerRadius: 12, style: .continuous)
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(alignment: .leading, spacing: 9) {
             Self.plate
                 .fill(Theme.Surface.card)
@@ -472,6 +492,8 @@ private struct ScreenWindowCard: View {
         .contentShape(Rectangle())
         .animation(Motion.snappy, value: selected)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private var subtitle: String {
         if !window.title.isEmpty { return window.title }
@@ -524,7 +546,8 @@ private struct ScreenWindowCloseButton: View {
     let mac: Bool
     let action: () -> Void
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Button(action: action) {
             Image(systemName: "xmark")
                 .font(.system(size: mac ? 8 : 9, weight: .heavy))
@@ -539,11 +562,15 @@ private struct ScreenWindowCloseButton: View {
         .buttonStyle(PressableStyle(scale: 0.9, dim: 0.8))
         .accessibilityLabel("Close Window")
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// The selected card's tick: a small accent disc, cut out from what it sits on.
 private struct ScreenCheckBadge: View {
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Image(systemName: "checkmark")
             .font(.system(size: 10, weight: .heavy))
             .foregroundStyle(Theme.Palette.primaryForeground)
@@ -552,6 +579,9 @@ private struct ScreenCheckBadge: View {
             .overlay(Circle().strokeBorder(Theme.Surface.background, lineWidth: 2).padding(-2))
             .accessibilityHidden(true)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// A window card's shape with nothing in it yet, breathing softly while
@@ -559,7 +589,8 @@ private struct ScreenCheckBadge: View {
 private struct ScreenWindowSkeleton: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(alignment: .leading, spacing: 9) {
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .fill(Theme.Surface.card)
@@ -578,4 +609,7 @@ private struct ScreenWindowSkeleton: View {
         .breathing(!reduceMotion, low: 0.5, period: 0.9)
         .accessibilityHidden(true)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

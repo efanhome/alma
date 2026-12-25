@@ -1,4 +1,5 @@
 import SwiftUI
+import Perception
 
 // A folded iPhone Duo's outer display stands the system's status in a
 // column down its right edge, and the picture keeps everything left of it.
@@ -35,7 +36,8 @@ struct ScreenRail<More: View>: View {
     /// is shorter than that (12 apps run past a folded Duo's screen).
     @State private var listHeight: CGFloat = 0
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(spacing: ScreenRailMetrics.gap) {
             // Leaving is one tap at the rail's head. Under More it took the
             // session sheet and its Disconnect, and with the rail stood
@@ -57,7 +59,7 @@ struct ScreenRail<More: View>: View {
                         withAnimation(Motion.snappy) { live.mouseMode.toggle() }
                     } label: {
                         Image(systemName: live.mouseMode ? "cursorarrow" : "hand.point.up.left")
-                            .contentTransition(.symbolEffect(.replace))
+                            .compatSymbolReplaceTransition()
                     }
                     .buttonStyle(ScreenRailStyle())
                     .accessibilityLabel(live.mouseMode ? "Mouse mode" : "Touch mode")
@@ -68,7 +70,7 @@ struct ScreenRail<More: View>: View {
                     onKeyboard()
                 } label: {
                     Image(systemName: keysUp ? "keyboard.chevron.compact.down" : "keyboard")
-                        .contentTransition(.symbolEffect(.replace))
+                        .compatSymbolReplaceTransition()
                 }
                 .buttonStyle(ScreenRailStyle())
                 .disabled(!live.bound)
@@ -120,6 +122,8 @@ struct ScreenRail<More: View>: View {
         .accessibilityIdentifier("screen.rail")
     }
 
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
     private var appList: [ScreenWindowChoice] {
         ScreenLaptopDeck.apps(live.windowChoices, count: 12)
     }
@@ -150,7 +154,7 @@ struct ScreenRail<More: View>: View {
                     }
                     .frame(maxHeight: listHeight > 0 ? listHeight : nil)
                     .scrollIndicators(.hidden)
-                    .scrollBounceBehavior(.basedOnSize)
+                    .compatScrollBounceBehavior()
                     .transition(.opacity.combined(with: .scale(scale: 0.9)))
                     if live.windowOrbSupported {
                         Button {

@@ -3,7 +3,7 @@
 // switching Macs swaps it with everything else that belongs to a Mac.
 
 import Foundation
-import Observation
+import Perception
 import UIKit
 import UserNotifications
 
@@ -47,7 +47,7 @@ struct AgentError: LocalizedError {
 }
 
 @MainActor
-@Observable
+@Perceptible
 final class AgentsModel {
     /// nil until the Mac answers; false when its Alma has no herdr support.
     private(set) var available: Bool?
@@ -147,7 +147,7 @@ final class AgentsModel {
     /// Archived page is open; nil until then.
     private(set) var archive: HerdrArchive?
     /// The Archived page is on screen: a change on the Mac reads it again.
-    @ObservationIgnored var archiveShown = 0
+    @PerceptionIgnored var archiveShown = 0
     /// When the Mac puts idle chats to sleep (HerdrSleepSetting.swift);
     /// nil until Settings reads it, or from an Alma that doesn't sleep them.
     var sleepSetting: HerdrSleepSetting?
@@ -161,19 +161,19 @@ final class AgentsModel {
     /// forth between recent panes (or Duo fold/unfold) is instant without
     /// leaking memory across dozens of long agent transcripts.
     static let maxCachedChats = 6
-    @ObservationIgnored private var chats: [String: AgentChatModel] = [:]
-    @ObservationIgnored private var chatMRU: [String] = []
-    @ObservationIgnored nonisolated(unsafe) private var memoryObserver: NSObjectProtocol?
+    @PerceptionIgnored private var chats: [String: AgentChatModel] = [:]
+    @PerceptionIgnored private var chatMRU: [String] = []
+    @PerceptionIgnored nonisolated(unsafe) private var memoryObserver: NSObjectProtocol?
     /// Monotonic linearizability sequence counters per ancillary endpoint so
     /// slower stale GETs cannot overwrite newer answers or resurrect optimistic edits.
-    @ObservationIgnored private var prsSeq = 0
-    @ObservationIgnored private var ongoingSeq = 0
-    @ObservationIgnored private var swarmsSeq = 0
-    @ObservationIgnored private var mutesSeq = 0
-    @ObservationIgnored private var agentsSeq = 0
-    @ObservationIgnored private var pinsSeq = 0
-    @ObservationIgnored private var groupsSeq = 0
-    @ObservationIgnored private var archiveSeq = 0
+    @PerceptionIgnored private var prsSeq = 0
+    @PerceptionIgnored private var ongoingSeq = 0
+    @PerceptionIgnored private var swarmsSeq = 0
+    @PerceptionIgnored private var mutesSeq = 0
+    @PerceptionIgnored private var agentsSeq = 0
+    @PerceptionIgnored private var pinsSeq = 0
+    @PerceptionIgnored private var groupsSeq = 0
+    @PerceptionIgnored private var archiveSeq = 0
 
     func chatModel(for paneID: String) -> AgentChatModel {
         touchChatMRU(paneID)
@@ -225,7 +225,7 @@ final class AgentsModel {
     }
 
     /// The Live Activity this Mac's agents show while they work.
-    @ObservationIgnored var activity: AgentsActivity?
+    @PerceptionIgnored var activity: AgentsActivity?
 
     init(backend: any Backend, cache: AgentCache? = nil) {
         self.backend = backend
@@ -628,7 +628,7 @@ final class AgentsModel {
     /// The snapshot came from the Mac, not the disk cache.
     private(set) var live = false
     /// When the Mac's herdr last sent its snapshot (whole or a delta).
-    @ObservationIgnored private(set) var snapshotAt: Date?
+    @PerceptionIgnored private(set) var snapshotAt: Date?
 
     /// herdr is up, its snapshot is its own, and it doesn't list this chat:
     /// the chat was closed. A herdr with no panes at all counts too —
@@ -1507,7 +1507,7 @@ final class AgentsModel {
         agent.rawValue + "\u{0}" + (cwd.flatMap { $0.hasPrefix("/") ? $0 : nil } ?? "")
     }
 
-    @ObservationIgnored private var launchCache: [String: (at: Date, launch: AgentLaunch)] = [:]
+    @PerceptionIgnored private var launchCache: [String: (at: Date, launch: AgentLaunch)] = [:]
 
     /// herdr's answer to `agent.start` in a pane whose shell isn't at its
     /// prompt yet.
@@ -1523,11 +1523,11 @@ final class AgentsModel {
 
     // MARK: Pull requests
 
-    @ObservationIgnored private var prLoop: Task<Void, Never>?
+    @PerceptionIgnored private var prLoop: Task<Void, Never>?
     /// Bumped to ask again before the minute is up.
-    @ObservationIgnored private var prAsk = 0
+    @PerceptionIgnored private var prAsk = 0
     /// False once the computer's Alma turned GET /api/herdr/prs away.
-    @ObservationIgnored private var prsSupported = true
+    @PerceptionIgnored private var prsSupported = true
 
     /// The PR on a tab's row: its agent's pane's, else any of its panes'.
     func pr(for tab: HerdrTab) -> (pr: HerdrPR, pane: HerdrPane)? { pr(among: snapshot.panes(in: tab)) }
@@ -1579,10 +1579,10 @@ final class AgentsModel {
 
     // MARK: Landed in the default branch
 
-    @ObservationIgnored private var landedLoop: Task<Void, Never>?
-    @ObservationIgnored private var landedAsk = 0
-    @ObservationIgnored private var landedSupported = true
-    @ObservationIgnored private var landedSeq = 0
+    @PerceptionIgnored private var landedLoop: Task<Void, Never>?
+    @PerceptionIgnored private var landedAsk = 0
+    @PerceptionIgnored private var landedSupported = true
+    @PerceptionIgnored private var landedSeq = 0
 
     /// Whether a tab's work is in origin's default branch: its agent's
     /// pane's folder, else any of its panes'.
@@ -1632,10 +1632,10 @@ final class AgentsModel {
 
     // MARK: Workspace logos
 
-    @ObservationIgnored private var iconLoop: Task<Void, Never>?
+    @PerceptionIgnored private var iconLoop: Task<Void, Never>?
     /// The data: URL each logo was decoded from, so an unchanged answer
     /// decodes nothing.
-    @ObservationIgnored private var iconURLs: [String: String] = [:]
+    @PerceptionIgnored private var iconURLs: [String: String] = [:]
 
     /// Every five minutes while connected (a logo rarely changes), and at
     /// once when a workspace or pane opens in a folder not asked about yet.
@@ -1685,8 +1685,8 @@ final class AgentsModel {
 
     // MARK: Goals and loops
 
-    @ObservationIgnored private var ongoingLoop: Task<Void, Never>?
-    @ObservationIgnored private var ongoingAsk = 0
+    @PerceptionIgnored private var ongoingLoop: Task<Void, Never>?
+    @PerceptionIgnored private var ongoingAsk = 0
     /// False once the computer's Alma turned GET /api/herdr/ongoing away:
     /// an older one, so no chip, no sheet, and no asking again.
     private(set) var ongoingSupported = true
@@ -1771,9 +1771,9 @@ final class AgentsModel {
     /// list shows under its coordinator's row, not again beside it
     /// (X: Miaouqb5l).
     private(set) var swarms: [AgentSwarmTeam] = []
-    @ObservationIgnored private var swarmLoop: Task<Void, Never>?
+    @PerceptionIgnored private var swarmLoop: Task<Void, Never>?
     /// False once the computer's Alma turned GET /api/herdr/swarms away.
-    @ObservationIgnored private var swarmsSupported = true
+    @PerceptionIgnored private var swarmsSupported = true
 
     /// Each swarm worker's tab, to its coordinator's tab.
     var swarmUnder: [String: String] { AgentSwarmTeam.under(snapshot, swarms) }
@@ -2314,9 +2314,9 @@ final class AgentsModel {
 /// One agent pane's conversation: a page of history, older pages on demand,
 /// and live items from /ws/herdr/chat.
 @MainActor
-@Observable
+@Perceptible
 final class AgentChatModel {
-    @ObservationIgnored private let greetings = Christmas.GreetingScan()
+    @PerceptionIgnored private let greetings = Christmas.GreetingScan()
     /// Who said Merry Christmas here, while it is Christmas.
     var greeting: Christmas.Greeting {
         Christmas.isOn() ? greetings.find(items, sending: sending, pane: paneID) : Christmas.Greeting()
@@ -2373,7 +2373,7 @@ final class AgentChatModel {
     private(set) var sending: [HerdrChatItem] = []
     /// The last row the chat held when each shown message was sent (by
     /// its id): a fresh page has the message only after that row.
-    @ObservationIgnored private var sentAfter: [String: String] = [:]
+    @PerceptionIgnored private var sentAfter: [String: String] = [:]
     /// Counts sends: what the chat animates on, so a sent message moves in
     /// but its swap for the real one doesn't.
     private(set) var sendSeq = 0
@@ -2386,17 +2386,17 @@ final class AgentChatModel {
     private var mustReplace = true
     /// When the Mac began saying, of a chat with messages on screen, that
     /// it has none (missGrace).
-    @ObservationIgnored private var missSince: Date?
+    @PerceptionIgnored private var missSince: Date?
     /// How long the Mac may say a chat with messages has no conversation
     /// before they go. Its herdr read can miss the pane for a moment, and
     /// the agent's session can be unknown for a moment while herdr looks
     /// again; the chat emptied out each time. An agent that quit for real
     /// still clears it, a little later.
-    @ObservationIgnored var missGrace: TimeInterval = 10
-    @ObservationIgnored var retryBase: Duration = .seconds(1)
-    @ObservationIgnored var retryMax: Duration = .seconds(5)
-    @ObservationIgnored var fastRetryBase: Duration = .milliseconds(250)
-    @ObservationIgnored var settleWindow: Duration = .seconds(2)
+    @PerceptionIgnored var missGrace: TimeInterval = 10
+    @PerceptionIgnored var retryBase: Duration = .seconds(1)
+    @PerceptionIgnored var retryMax: Duration = .seconds(5)
+    @PerceptionIgnored var fastRetryBase: Duration = .milliseconds(250)
+    @PerceptionIgnored var settleWindow: Duration = .seconds(2)
 
     private enum LoadOutcome {
         case loaded
@@ -2427,16 +2427,16 @@ final class AgentChatModel {
     /// starts again from the latest page, the rest a scroll up.
     static let liveMax = 200
     /// The rows after "Load earlier"'s when the chat last started over.
-    @ObservationIgnored private var liveBase = 0
+    @PerceptionIgnored private var liveBase = 0
     /// The reader is at the end of the chat, as the view says: rows far
     /// above can go without moving anything they read.
-    @ObservationIgnored var readerAtEnd = true
+    @PerceptionIgnored var readerAtEnd = true
     private var liveTooLong: Bool { items.count - olderCount - liveBase > Self.liveMax }
     /// The session the items are from, as the Mac said.
     private var session: String?
     /// The session the rows on screen were read from: `session` moves on
     /// first, and its rows come with the page after.
-    @ObservationIgnored private var shownSession: String?
+    @PerceptionIgnored private var shownSession: String?
     /// Bumped when the history starts over, so an older page asked for
     /// before it is dropped.
     private(set) var generation = 0
@@ -2452,8 +2452,8 @@ final class AgentChatModel {
     /// taken from them left the earlier messages out and numbered the rest
     /// from there. Nil until the Mac answers, or from a Mac without the list.
     private(set) var turns: [TurnRailMark]?
-    @ObservationIgnored private var turnsKey: String?
-    @ObservationIgnored private var turnsLoading = false
+    @PerceptionIgnored private var turnsKey: String?
+    @PerceptionIgnored private var turnsLoading = false
 
     func has(_ id: String) -> Bool { index[id] != nil }
 
@@ -2490,10 +2490,10 @@ final class AgentChatModel {
     /// The session's recaps, oldest first, as the Mac last listed them.
     private(set) var recaps: [HerdrRecap] = []
     /// The session they are of.
-    @ObservationIgnored private var recapSession: String?
-    @ObservationIgnored private var recapAsking = false
+    @PerceptionIgnored private var recapSession: String?
+    @PerceptionIgnored private var recapAsking = false
     /// False once the Mac turned /api/herdr/recap away (an older Alma).
-    @ObservationIgnored private(set) var recapSupported = true
+    @PerceptionIgnored private(set) var recapSupported = true
 
     /// Takes in what the Mac answered about recaps, unless the chat has
     /// moved on to another session since.
@@ -2558,7 +2558,7 @@ final class AgentChatModel {
     /// its own loop while the old one's still runs (or the system shows a
     /// second copy for a moment): one loop reads at a time, and the next
     /// takes over when it ends.
-    @ObservationIgnored private var running = false
+    @PerceptionIgnored private var running = false
     var isActive: Bool { running }
 
     private struct DecodedLatest: Sendable {
@@ -2695,7 +2695,7 @@ final class AgentChatModel {
 
     private var nudges = 0
     private var working = false
-    @ObservationIgnored private var activeSocket: (any BackendSocket)?
+    @PerceptionIgnored private var activeSocket: (any BackendSocket)?
 
     /// Something about the pane changed (its session, its status, a message
     /// sent) that may mean a transcript now exists.
@@ -2900,8 +2900,8 @@ final class AgentChatModel {
     /// a reader at its end, and the history must be reloaded.
     private static let silenceLimit: Duration = .seconds(30)
     private static let untickedSilenceLimit: Duration = .seconds(90)
-    @ObservationIgnored private var heard = ContinuousClock.now
-    @ObservationIgnored private var ticks = false
+    @PerceptionIgnored private var heard = ContinuousClock.now
+    @PerceptionIgnored private var ticks = false
 
     private func follow(_ backend: any Backend) async -> Bool {
         var c = URLComponents()

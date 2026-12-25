@@ -13,11 +13,11 @@
 // a failed or dropped peer connection just falls back to it.
 
 import Foundation
-import Observation
+import Perception
 import UIKit
 import WebRTC
 
-@MainActor @Observable
+@MainActor @Perceptible
 final class BrowserLiveModel {
     private unowned let app: AppModel
 
@@ -30,12 +30,12 @@ final class BrowserLiveModel {
     private(set) var frameSize: CGSize = .zero
     /// The page moving under the finger ahead of the computer's frames
     /// (the Remote Browser; see BrowserPageScroll).
-    @ObservationIgnored let pageScroll = BrowserPageScroll()
+    @PerceptionIgnored let pageScroll = BrowserPageScroll()
     /// The Browser tab's picture of the page, set while it is on screen.
-    @ObservationIgnored weak var canvas: BrowserFrameCanvas? {
+    @PerceptionIgnored weak var canvas: BrowserFrameCanvas? {
         didSet { canvas?.show(frame, size: frameSize, edges: frameEdges) }
     }
-    @ObservationIgnored private var frameEdges: (top: UIColor, bottom: UIColor)?
+    @PerceptionIgnored private var frameEdges: (top: UIColor, bottom: UIColor)?
     private(set) var url: String = ""
     private(set) var title: String = ""
     private(set) var loading = false
@@ -70,8 +70,8 @@ final class BrowserLiveModel {
     /// JPEG: frames already on their way were the page before's (the
     /// Mac's encoder kept refining its last picture), and the new surface
     /// took the first of them for the new page (Discord: EC).
-    @ObservationIgnored private var awaitingStill = false
-    @ObservationIgnored private var stillWait: Task<Void, Never>?
+    @PerceptionIgnored private var awaitingStill = false
+    @PerceptionIgnored private var stillWait: Task<Void, Never>?
 
     /// The video surface drew its first frame.
     func videoDrew() {
@@ -91,17 +91,17 @@ final class BrowserLiveModel {
         videoReady = false
     }
 
-    @ObservationIgnored private var rtc: BrowserRTC?
-    @ObservationIgnored private var rtcAttempts = 0
-    @ObservationIgnored private var rtcRetry: Task<Void, Never>?
-    @ObservationIgnored private var socket: (any BackendSocket)?
-    @ObservationIgnored private var socketLoop: Task<Void, Never>?
-    @ObservationIgnored private var connectedFor: String?
+    @PerceptionIgnored private var rtc: BrowserRTC?
+    @PerceptionIgnored private var rtcAttempts = 0
+    @PerceptionIgnored private var rtcRetry: Task<Void, Never>?
+    @PerceptionIgnored private var socket: (any BackendSocket)?
+    @PerceptionIgnored private var socketLoop: Task<Void, Never>?
+    @PerceptionIgnored private var connectedFor: String?
     /// Views showing the page right now; the socket lives while any does.
-    @ObservationIgnored private var holders = 0
-    @ObservationIgnored private var releaseTimer: Task<Void, Never>?
-    @ObservationIgnored private var decoding = false
-    @ObservationIgnored private var pendingFrame: PendingFrame?
+    @PerceptionIgnored private var holders = 0
+    @PerceptionIgnored private var releaseTimer: Task<Void, Never>?
+    @PerceptionIgnored private var decoding = false
+    @PerceptionIgnored private var pendingFrame: PendingFrame?
     private struct PendingFrame {
         let base64: String
         let size: CGSize
@@ -113,8 +113,8 @@ final class BrowserLiveModel {
     /// Bumped whenever the Mac says which page is watched (status): a frame
     /// of the page before, still being decoded, is dropped instead of
     /// landing under the new tab's address (Discord: EC).
-    @ObservationIgnored private var frameEpoch = 0
-    @ObservationIgnored private var scrollRemainder = CGVector(dx: 0, dy: 0)
+    @PerceptionIgnored private var frameEpoch = 0
+    @PerceptionIgnored private var scrollRemainder = CGVector(dx: 0, dy: 0)
 
     init(app: AppModel) {
         self.app = app
@@ -380,7 +380,6 @@ final class BrowserLiveModel {
         if had { sendOnSocket(["type": "rtc_stop"]) }
     }
 
-
     private func enqueue(_ f: PendingFrame) {
         // The newest replaces one waiting: it shows at least the scrolls that one did.
         var f = f
@@ -438,7 +437,7 @@ final class BrowserLiveModel {
     /// Chrome lays the tab out at that size (a phone-shaped page that fills
     /// the screen, not the desktop window's wide strip). Only /ws/chrome
     /// takes it; the Mac's own sidebar browser keeps its size.
-    @ObservationIgnored private var viewSize: CGSize?
+    @PerceptionIgnored private var viewSize: CGSize?
 
     func setViewSize(_ size: CGSize) {
         let s = CGSize(width: size.width.rounded(), height: size.height.rounded())
@@ -509,7 +508,7 @@ final class BrowserLiveModel {
     /// An address to open from elsewhere on the phone (a workspace page from
     /// Files): sent now if the socket is up, else as soon as it connects,
     /// since the Browser tab that opens the socket appears with it.
-    @ObservationIgnored private var pendingAddress: String?
+    @PerceptionIgnored private var pendingAddress: String?
 
     func open(_ address: String) {
         guard socket == nil else { return navigate(address) }

@@ -2,6 +2,7 @@
 // microphone in the agent chat and the screen pages (ScreenDictation.swift).
 
 import SwiftUI
+import Perception
 
 enum DictationEngine: String, CaseIterable, Identifiable {
     case alma
@@ -187,17 +188,21 @@ struct VoiceInputSettings: View {
             accessToken = keys?.accessToken ?? ""
             resourceID = keys.map { $0.resourceID == DoubaoKeys.defaultResource ? "" : $0.resourceID } ?? ""
         }
-        .onChange(of: apiKey) { saveKeys(); testResult = nil }
-        .onChange(of: appID) { saveKeys(); testResult = nil }
-        .onChange(of: accessToken) { saveKeys(); testResult = nil }
-        .onChange(of: resourceID) { saveKeys() }
-        .confirmationDialog("Remove the \(removing?.title ?? "") model?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible, presenting: removing) { m in
-            Button("Remove", role: .destructive) {
-                downloads.remove(m)
-                if selected != .alma, selected.models.contains(m) { raw = DictationEngine.apple.rawValue }
+        .onChangeCompat(of: apiKey) { saveKeys(); testResult = nil }
+        .onChangeCompat(of: appID) { saveKeys(); testResult = nil }
+        .onChangeCompat(of: accessToken) { saveKeys(); testResult = nil }
+        .onChangeCompat(of: resourceID) { saveKeys() }
+        .confirmationDialog("Remove the \(removing?.title ?? "") model?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible, presenting: removing) {m in
+            WithPerceptionTracking {
+                Button("Remove", role: .destructive) {
+                    downloads.remove(m)
+                    if selected != .alma, selected.models.contains(m) { raw = DictationEngine.apple.rawValue }
+                }
             }
-        } message: { m in
-            Text("Frees \(ByteCountFormatter.string(fromByteCount: m.downloadSize, countStyle: .file)). Voice input switches back to Apple until you download it again.")
+        }message: {m in
+            WithPerceptionTracking {
+                Text("Frees \(ByteCountFormatter.string(fromByteCount: m.downloadSize, countStyle: .file)). Voice input switches back to Apple until you download it again.")
+            }
         }
     }
 

@@ -1,4 +1,5 @@
 import SwiftUI
+import Perception
 
 /// A bot's new chat (Discord: stir98): /new in its chat, or New Chat held on
 /// its row, puts a fresh one in the place of the current one, as on the
@@ -86,7 +87,8 @@ struct BotChatsMenu: View {
         return BotNewChat.past(bot, in: app.threads).map { ($0.id, BotNewChat.title($0.title, of: bot)) }
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let past = past
         Button {
             Task {
@@ -104,4 +106,7 @@ struct BotChatsMenu: View {
             } label: { Label("Past Chats", systemImage: "clock.arrow.circlepath") }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

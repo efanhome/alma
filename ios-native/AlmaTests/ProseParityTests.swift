@@ -6,6 +6,7 @@
 import MarkdownUI
 import SwiftUI
 import XCTest
+import Perception
 
 @MainActor
 final class ProseParityTests: XCTestCase {
@@ -53,7 +54,8 @@ final class ProseParityTests: XCTestCase {
         let block: String
         let width: CGFloat
         @Environment(\.dynamicTypeSize) private var typeSize
-        var body: some View {
+        @ViewBuilder
+        var _observedBody: some View {
             Markdown(MarkdownCache.content(block))
                 .markdownTheme(.alma(typeSize))
                 .markdownImageProvider(AlmaImageProvider(fontSize: typeSize.markdownBody))
@@ -61,6 +63,9 @@ final class ProseParityTests: XCTestCase {
                 .frame(width: width, alignment: .leading)
                 .frame(maxHeight: .infinity, alignment: .top)
         }
+
+        var body: some View { WithPerceptionTracking { _observedBody } }
+
     }
 
     private func bitmap(_ view: UIView, _ size: CGSize) -> [UInt8] {

@@ -4,6 +4,7 @@
 
 import SwiftUI
 import UIKit
+import Perception
 
 /// The snow on a composer of corner `radius`: laid over the card, it takes
 /// the card's width and none of its touches.
@@ -14,7 +15,8 @@ struct ChristmasPile: View {
     var chat: AgentChatModel?
     var radius: CGFloat
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         ChristmasWhile(model: model, greeted: chat?.greeting.said == true) { SnowPile(radius: radius) }
             .frame(height: SnowPileView.size.height)
             .padding(.horizontal, -SnowPileView.size.width)
@@ -22,6 +24,9 @@ struct ChristmasPile: View {
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 private struct SnowPile: UIViewRepresentable {

@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import XCTest
+import Perception
 @testable import Alma
 
 /// The composer's buttons stay where they are whatever the draft's length
@@ -24,9 +25,14 @@ final class ComposerStaysPutTests: XCTestCase {
 
     private struct Probe: ViewModifier {
         let set: (CGRect) -> Void
-        func body(content: Content) -> some View {
+        @ViewBuilder
+        func _observedBody(content: Content) -> some View {
             content.onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { set($0) }
         }
+
+        func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+        
+
     }
 
     private static func button(_ set: @escaping (CGRect) -> Void) -> some View {
@@ -47,7 +53,8 @@ final class ComposerStaysPutTests: XCTestCase {
     private struct PillRow: View {
         let text: String
         let frames: Frames
-        var body: some View {
+        @ViewBuilder
+        var _observedBody: some View {
             VStack {
                 Spacer()
                 ComposerBarLayout(card: false, spacing: 6) {
@@ -59,6 +66,9 @@ final class ComposerStaysPutTests: XCTestCase {
                 .padding(.horizontal, 16)
             }
         }
+
+        var body: some View { WithPerceptionTracking { _observedBody } }
+
     }
 
     private func layout<V: View>(_ view: V) throws {
@@ -101,7 +111,8 @@ final class ComposerStaysPutTests: XCTestCase {
         var text = ""
         let model: String
         let frames: Frames
-        var body: some View {
+        @ViewBuilder
+        var _observedBody: some View {
             VStack {
                 Spacer()
                 ComposerBarLayout(card: true) {
@@ -125,6 +136,9 @@ final class ComposerStaysPutTests: XCTestCase {
                 .padding(.horizontal, 16)
             }
         }
+
+        var body: some View { WithPerceptionTracking { _observedBody } }
+
     }
 
     /// The model stays in the card's row at every length of its name. A

@@ -1,5 +1,5 @@
 import Foundation
-import Observation
+import Perception
 
 /// Work over every chat, kept until something it read changes.
 ///
@@ -15,14 +15,14 @@ import Observation
 /// `generation`, which the body reads, so the view still renders the
 /// change. What it read from the view's own state is `key`.
 @MainActor
-@Observable
+@Perceptible
 final class ObservedMemo<Key: Equatable, Value> {
     private var generation = 0
-    @ObservationIgnored private var key: Key?
-    @ObservationIgnored private var value: Value?
-    @ObservationIgnored private var stale = true
+    @PerceptionIgnored private var key: Key?
+    @PerceptionIgnored private var value: Value?
+    @PerceptionIgnored private var stale = true
     /// How many times `compute` ran (tests).
-    @ObservationIgnored private(set) var computed = 0
+    @PerceptionIgnored private(set) var computed = 0
 
     init() {}
 
@@ -32,7 +32,7 @@ final class ObservedMemo<Key: Equatable, Value> {
         stale = false
         computed += 1
         MemoStats.computed += 1
-        let v = withObservationTracking(compute) { [weak self] in
+        let v = withPerceptionTracking(compute) { [weak self] in
             // Called in the model's willSet, before the new value is in:
             // only mark it; the render this bump causes reads the new one.
             if Thread.isMainThread {
@@ -72,15 +72,15 @@ enum MemoStats {
 /// Here a change runs `compute` again on its own, after the change is in,
 /// and the view is told only when the answer differs.
 @MainActor
-@Observable
+@Perceptible
 final class ObservedSelector<Key: Equatable, Value: Equatable> {
     private var generation = 0
-    @ObservationIgnored private var key: Key?
-    @ObservationIgnored private var value: Value?
-    @ObservationIgnored private var compute: (() -> Value)?
-    @ObservationIgnored private var tracking = 0
+    @PerceptionIgnored private var key: Key?
+    @PerceptionIgnored private var value: Value?
+    @PerceptionIgnored private var compute: (() -> Value)?
+    @PerceptionIgnored private var tracking = 0
     /// How many times `compute` ran (tests).
-    @ObservationIgnored private(set) var computed = 0
+    @PerceptionIgnored private(set) var computed = 0
 
     init() {}
 
@@ -98,7 +98,7 @@ final class ObservedSelector<Key: Equatable, Value: Equatable> {
         tracking &+= 1
         let mine = tracking
         computed += 1
-        return withObservationTracking(compute) { [weak self] in
+        return withPerceptionTracking(compute) { [weak self] in
             // Called in the model's willSet, before the new value is in:
             // look again once it is.
             Task { @MainActor in self?.refresh(mine) }

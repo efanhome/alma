@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import Perception
 
 /// A small mark that moves for as long as it is on screen (an agent at work,
 /// a spinner), played by the render server. In a `TimelineView` each frame is
@@ -24,12 +25,15 @@ struct FrameLoop: View {
 
     let clip: Clip
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Rectangle()
             .fill(.foreground)
             .frame(width: clip.side, height: clip.side)
             .mask { Player(clip: clip) }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private struct Player: UIViewRepresentable {
         let clip: Clip

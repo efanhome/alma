@@ -22,7 +22,7 @@ struct BreathingDot: UIViewRepresentable {
     func makeUIView(context: Context) -> DotView { DotView() }
 
     func updateUIView(_ view: DotView, context: Context) {
-        view.backgroundColor = UIColor(Color(color.resolve(in: context.environment)))
+        view.backgroundColor = UIColor(color)
         view.layer.cornerRadius = size / 2
         view.set(breathing: breathing, low: low, high: high, period: period, phase: phase)
     }
@@ -93,7 +93,7 @@ struct PulseRing: UIViewRepresentable {
     func makeUIView(context: Context) -> RingView { RingView() }
 
     func updateUIView(_ view: RingView, context: Context) {
-        view.backgroundColor = UIColor(Color(color.resolve(in: context.environment)))
+        view.backgroundColor = UIColor(color)
         view.set(scale: scale, opacity: opacity, duration: duration)
     }
 

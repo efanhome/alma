@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import Perception
 
 /// Some rows of a source file, one item of its lazy stack.
 ///
@@ -30,7 +31,8 @@ struct SourceBlock: View {
         min(id * size, page.rows.count)..<min((id + 1) * size, page.rows.count)
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let rows = page.rows[Self.range(id, of: page)]
         // VoiceOver goes from row to row, and would lose its place.
         let spacing = voiceOver ? nil : metrics.spacing
@@ -51,6 +53,8 @@ struct SourceBlock: View {
         .onAppear { rest.came(wait, id) }
         .onDisappear { rest.left(id) }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func line(_ numbers: Text, _ code: Text) -> some View {
         HStack(alignment: .top, spacing: SourcePage.gap) {
@@ -102,7 +106,7 @@ struct SourceMetrics: Equatable {
 /// page flicked back has as much to make as one flicked on.
 @MainActor
 final class SourceRest {
-    @Observable
+    @Perceptible
     final class Wait {
         /// How many of the block's first rows are texts of their own.
         fileprivate(set) var rows = 0

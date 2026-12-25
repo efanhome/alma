@@ -3,6 +3,7 @@
 // a brief made from this chat and the note, and the new conversation opens.
 
 import SwiftUI
+import Perception
 
 struct LeadHandOffSheet: View {
     @AppEnvironment private var app
@@ -22,13 +23,14 @@ struct LeadHandOffSheet: View {
     @State private var sendError: String?
     @State private var probedComputers: Set<String> = []
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         NavigationStack {
             Group {
                 if let targets {
                     form(targets)
                 } else if let loadError {
-                    ContentUnavailableView {
+                    CompatContentUnavailableView {
                         Label(String(localized: "lead.handoff.unavailable", defaultValue: "Can't hand off from here"), systemImage: "arrow.triangle.branch")
                     } description: {
                         Text(loadError)
@@ -57,7 +59,7 @@ struct LeadHandOffSheet: View {
         }
         .interactiveDismissDisabled(sending)
         .task { await load() }
-        .onChange(of: computer) { _, next in
+        .onChangeCompat(of: computer) { _, next in
             guard let t = targets else { return }
             agent = t.reconciledAgent(current: agent, for: next)
             if let id = next, t.computers.first(where: { $0.id == id })?.agents == nil, !probedComputers.contains(id) {
@@ -66,6 +68,8 @@ struct LeadHandOffSheet: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func form(_ t: LeadTargets) -> some View {
         Form {
@@ -213,24 +217,32 @@ private struct LeadHandOffHost: ViewModifier {
     @State private var target: LeadLinkRef?
     @State private var openError: String?
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         content
             .sheet(isPresented: $isPresented, onDismiss: {
                 guard let t = target else { return }
                 target = nil
                 if let reason = Lead.open(t.open, context: context?.scope, app: app) { openError = reason }
             }) {
-                if let context {
-                    LeadHandOffSheet(context: context) { target = $0 }
-                        .presentationDetents([.large])
-                        .swarmFormSizing()
-                }
-            }
+                WithPerceptionTracking {
+                    if let context {
+                        LeadHandOffSheet(context: context) { target = $0 }
+                            .presentationDetents([.large])
+                            .swarmFormSizing()
+                    }
+                
+        }
+    }
             .alert(String(localized: "lead.cantOpen", defaultValue: "Couldn't open it"),
                    isPresented: Binding(get: { openError != nil }, set: { if !$0 { openError = nil } })) {
-                Button(String(localized: "OK"), role: .cancel) { openError = nil }
-            } message: {
-                Text(openError ?? "")
+                WithPerceptionTracking {
+                    Button(String(localized: "OK"), role: .cancel) { openError = nil }
+                }
+            }message: {
+                WithPerceptionTracking {
+                    Text(openError ?? "")
+                }
             }
             #if DEBUG
             .task {
@@ -240,4 +252,8 @@ private struct LeadHandOffHost: ViewModifier {
             }
             #endif
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
 }

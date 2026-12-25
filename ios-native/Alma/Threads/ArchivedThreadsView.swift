@@ -4,6 +4,7 @@
 // back (Discord: Shrimp). GTD lists them under its Archived section too.
 
 import SwiftUI
+import Perception
 
 struct ArchivedThreadsView: View {
     @AppEnvironment private var app
@@ -20,10 +21,11 @@ struct ArchivedThreadsView: View {
             .sorted { $0.updatedAt > $1.updatedAt }
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         List {
             if chats.isEmpty {
-                ContentUnavailableView(query.isEmpty ? "No archived chats" : "No results",
+                CompatContentUnavailableView(query.isEmpty ? "No archived chats" : "No results",
                                        systemImage: query.isEmpty ? "archivebox" : "magnifyingglass",
                                        description: query.isEmpty ? nil : Text("Try another search."))
                     .listRowBackground(Color.clear)
@@ -55,6 +57,8 @@ struct ArchivedThreadsView: View {
         .navigationTitle("Archived")
         .navigationBarTitleDisplayMode(.inline)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func unarchive(_ t: ChatThread) {
         Haptics.selection()

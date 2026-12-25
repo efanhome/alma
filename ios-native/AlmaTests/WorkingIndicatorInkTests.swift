@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import XCTest
+import Perception
 @testable import Alma
 
 /// The working matrix looks its ink up once a frame and fades each dot
@@ -10,7 +11,8 @@ final class WorkingIndicatorInkTests: XCTestCase {
     /// The drawing as it was: a colour of its own for each dot.
     private struct PerDot: View {
         let size: CGFloat, t: Double
-        var body: some View {
+        @ViewBuilder
+        var _observedBody: some View {
             Canvas { ctx, box in
                 let ph = t.truncatingRemainder(dividingBy: AgentWorkingIndicator.period) / AgentWorkingIndicator.period
                 let dot = box.width / 6, pitch = box.width * 3 / 8
@@ -24,6 +26,9 @@ final class WorkingIndicatorInkTests: XCTestCase {
             }
             .frame(width: size, height: size)
         }
+
+        var body: some View { WithPerceptionTracking { _observedBody } }
+
     }
 
     private func pixels(_ view: some View, _ scheme: ColorScheme) throws -> [UInt8] {

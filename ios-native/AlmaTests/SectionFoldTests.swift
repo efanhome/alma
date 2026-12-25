@@ -1,4 +1,4 @@
-import Observation
+import Perception
 import SwiftUI
 import XCTest
 @testable import Alma
@@ -21,7 +21,7 @@ final class SectionFoldTests: XCTestCase {
 
         // Nothing looks different once they are gone, so nothing is redrawn.
         nonisolated(unsafe) var told = false
-        withObservationTracking { _ = folds.hidden("a") } onChange: { told = true }
+        withPerceptionTracking { _ = folds.hidden("a") } onChange: { told = true }
         try await Task.sleep(for: .milliseconds(600))
         XCTAssertFalse(told, "the list was told again after the fold")
         XCTAssertFalse(folds.hidden("a"))

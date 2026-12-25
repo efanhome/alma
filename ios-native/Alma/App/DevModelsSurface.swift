@@ -1,5 +1,6 @@
 #if DEBUG
 import SwiftUI
+import Perception
 
 /// The model sheet with no pairing (ALMA_DEV_SCREEN=models): a fixed list
 /// of models, the sheet open over an empty page.
@@ -13,10 +14,12 @@ struct DevModelsSurface: View {
     var body: some View {
         Theme.Personal.page.ignoresSafeArea()
             .sheet(isPresented: $open) {
-                if let page = ProcessInfo.processInfo.environment["ALMA_DEV_MODELS_PAGE"].flatMap(BackgroundModel.init(rawValue:)) {
-                    NavigationStack { BackgroundModelPicker(kind: page) }
-                } else {
-                    ModelPickerView()
+                WithPerceptionTracking {
+                    if let page = ProcessInfo.processInfo.environment["ALMA_DEV_MODELS_PAGE"].flatMap(BackgroundModel.init(rawValue:)) {
+                        NavigationStack { BackgroundModelPicker(kind: page) }
+                    } else {
+                        ModelPickerView()
+                    }
                 }
             }
             .onAppear {

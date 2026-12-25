@@ -3,6 +3,7 @@
 // only while the reader is already at the bottom.
 
 import GameController
+import Perception
 import SwiftUI
 import UIKit
 
@@ -22,7 +23,7 @@ enum BodyStats {
 }
 
 struct ChatView: View {
-    @Bindable var model: ThreadModel
+    @CompatBindable var model: ThreadModel
     @AppEnvironment private var app
     /// Within `bottomSlack` of the end of the conversation.
     @State private var atBottom = true
@@ -577,7 +578,8 @@ struct ChatView: View {
         }
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         BodyStats.chatPage &+= 1
         return chatBody
             .modifier(UnseenBelowModifier(
@@ -588,6 +590,8 @@ struct ChatView: View {
                 unseenBelow: $unseenBelow
             ))
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     @ViewBuilder
     private var chatScrollLayer: some View {
@@ -693,7 +697,7 @@ struct ChatView: View {
                 if model.tail.count == 0 {
                     if !model.loaded {
                         if let err = model.loadError {
-                            ContentUnavailableView {
+                            CompatContentUnavailableView {
                                 Label("Couldn't load", systemImage: "exclamationmark.triangle")
                             } description: {
                                 Text(err)
@@ -754,7 +758,7 @@ struct ChatView: View {
                 listController.landOnAnswer(messageId: last.id, sendKey: rowKey(last.id))
             }
         }
-        .onChange(of: model.jumpRequest) { _, request in
+        .onChangeCompat(of: model.jumpRequest) { _, request in
             guard let request, model.messages.contains(where: { $0.id == request.messageId }) else { return }
             markedRow = nil
             citeMark = nil
@@ -783,11 +787,11 @@ struct ChatView: View {
                 if flashedRow == request.messageId { flashedRow = nil }
             }
         }
-        .onChange(of: model.sendTick) { _, _ in
+        .onChangeCompat(of: model.sendTick) { _, _ in
             ripple = SendRipple(id: ripple.id &+ 1, origin: CGPoint(x: composerFrame.midX, y: composerFrame.minY))
             listController.onSend(holdsExchange: Self.holdsSentExchange(personal: personalChat))
         }
-        .onChange(of: model.turnEndTick) { _, _ in
+        .onChangeCompat(of: model.turnEndTick) { _, _ in
             listController.onTurnEnd()
         }
     }
@@ -832,17 +836,19 @@ struct ChatView: View {
             .readableColumn()
             .animation(Motion.snappy, value: model.branching)
         }
-        .onChange(of: agentInBrowser) { _, now in
+        .onChangeCompat(of: agentInBrowser) { _, now in
             if now, !browserPIPArmed { withAnimation(Motion.snappy) { browserPIPArmed = true } }
         }
         .leadLinks(lead, context: leadContext, allowsLeadMode: true, sheetShown: $leadShown)
         .leadHandOff(context: leadContext, isPresented: $handOffShown)
         .sheet(isPresented: $scheduleShown) {
-            ScheduledSendSheet(current: model.thread?.scheduledSend, schedule: { text, at in
-                await app.setScheduledSend(model.threadId, text: text, at: at)
-            }, cancel: {
-                Task { await app.setScheduledSend(model.threadId, text: nil) }
-            })
+            WithPerceptionTracking {
+                ScheduledSendSheet(current: model.thread?.scheduledSend, schedule: { text, at in
+                    await app.setScheduledSend(model.threadId, text: text, at: at)
+                }, cancel: {
+                    Task { await app.setScheduledSend(model.threadId, text: nil) }
+                })
+            }
         }
         .legion(legion, context: personalChat ? nil : LegionContext.alma(model.threadId), sheetShown: $legionShown)
         .bottomBand(page: Theme.Personal.page) {
@@ -921,7 +927,7 @@ struct ChatView: View {
         // pushed past it (ignoring the safe area, or a negative padding)
         // looked right and left its lowest 4pt dead. The keyboard is read
         // from the window (KeyboardDocked), so this can't flip the gap back.
-        .safeAreaPadding(.bottom, composerBottomGap < 0 ? max(0, Self.windowBottomInset + composerBottomGap) : 0)
+        .compatSafeAreaPadding(.bottom, composerBottomGap < 0 ? max(0, Self.windowBottomInset + composerBottomGap) : 0)
         .ignoresSafeArea(.container, edges: composerBottomGap < 0 ? .bottom : [])
         .modifier(KeyboardDocked(docked: $keyboardDocked))
         .background { if OrientationLock.isDuo { RailProbe(rail: $rail) } }
@@ -947,11 +953,15 @@ struct ChatView: View {
         .environment(model.workspace)
         .environment(model.flight)
         .fullScreenCover(isPresented: $showScreenFull) {
-            ScreenFullView(live: model.workspace.screen) { showScreenFull = false }
+            WithPerceptionTracking {
+                ScreenFullView(live: model.workspace.screen) { showScreenFull = false }
+            }
         }
-        .fullScreenCover(item: $lightbox.item) { item in
-            ImageLightboxView(item: item, dismiss: { lightbox.item = nil }, onEdit: applyImageEdit)
-                .presentationBackground(.clear)
+        .fullScreenCover(item: $lightbox.item) {item in
+            WithPerceptionTracking {
+                ImageLightboxView(item: item, dismiss: { lightbox.item = nil }, onEdit: applyImageEdit)
+                    .compatPresentationBackground(.clear)
+            }
         }
         // Alma's own conversation shows her, not a title.
         .navigationTitle(personalChat ? "" : ChatThread.displayTitle(model.title))
@@ -1027,9 +1037,17 @@ struct ChatView: View {
                 }
             }
         }
-        .sheet(isPresented: $showModelPicker) { ModelPickerView(threadId: model.thread?.id, threadModel: model.thread?.model, threadEffort: model.thread?.reasoningEffort, threadFast: model.thread?.fastMode) }
+        .sheet(isPresented: $showModelPicker) {
+            WithPerceptionTracking {
+                ModelPickerView(threadId: model.thread?.id, threadModel: model.thread?.model, threadEffort: model.thread?.reasoningEffort, threadFast: model.thread?.fastMode)
+            }
+        }
         .renameThreadSheet($rename)
-        .sheet(isPresented: $showSubagents) { SubagentListSheet(threadId: model.threadId).environment(model) }
+        .sheet(isPresented: $showSubagents) {
+            WithPerceptionTracking {
+                SubagentListSheet(threadId: model.threadId).environment(model)
+            }
+        }
         .pageSheet(isPresented: $showWorkspace, onDismiss: { workspaceTab = DevFlags.workspaceTab }) {
             WorkspaceSheet(ws: model.workspace, tab: $workspaceTab, onImageEdit: applyWorkspaceImageEdit)
         }
@@ -1037,15 +1055,15 @@ struct ChatView: View {
             model.workspace.bind(workspaceId: workspaceId)
             await model.workspace.loadChanges()
         }
-        .onChange(of: model.workspace.openRequest) { _, req in
+        .onChangeCompat(of: model.workspace.openRequest) { _, req in
             if req != nil, !showWorkspace { showWorkspace = true }
         }
-        .onChange(of: model.workspace.sheetRequested, initial: true) { _, asked in
+        .onChangeCompat(of: model.workspace.sheetRequested, initial: true) { _, asked in
             guard asked else { return }
             model.workspace.sheetRequested = false
             showWorkspace = true
         }
-        .onChange(of: model.isGenerating) { _, generating in
+        .onChangeCompat(of: model.isGenerating) { _, generating in
             // The turn just ended: pick up whatever it wrote.
             if !generating { Task { await model.workspace.loadChanges() } }
             if !generating { readSpokenReply() }
@@ -1068,20 +1086,20 @@ struct ChatView: View {
                 listController.logLayout("settled")
             }
         }
-        .onChange(of: app.connectionGeneration) { _, _ in
+        .onChangeCompat(of: app.connectionGeneration) { _, _ in
             // A new link while this page is up: own the registry slot again
             // so events reach it, and fetch what the old link never delivered.
             app.attach(model)
             if model.needsLoad { model.load() }
         }
-        .onChange(of: scenePhase) { _, phase in
+        .onChangeCompat(of: scenePhase) { _, phase in
             // Leaving the app on this page counts as having seen its reply.
             if phase == .background {
                 ReadMarks.markSeen(model)
             }
         }
         // A reply the Mac posts whole after the turn (or with none running).
-        .onChange(of: model.tail.lastId) { _, _ in
+        .onChangeCompat(of: model.tail.lastId) { _, _ in
             if !model.isGenerating { readSpokenReply() }
         }
         .onDisappear {
@@ -1096,7 +1114,7 @@ struct ChatView: View {
             // instead of the reader's place. The lease lets go when the
             // page itself goes.
         }
-        .onChange(of: ObjectIdentifier(model)) { _, _ in
+        .onChangeCompat(of: ObjectIdentifier(model)) { _, _ in
             lease.bind(model, app: app)
             app.attach(model)
             // The page kept, another chat in it (the New Replies dot beside
@@ -1166,10 +1184,10 @@ struct ChatView: View {
 }
 
 /// Whether the system keyboard is on screen, fed by its show/hide notifications.
-@MainActor @Observable
+@MainActor @Perceptible
 final class KeyboardPresence {
     static let shared = KeyboardPresence()
-    @ObservationIgnored private(set) var visible = false
+    @PerceptionIgnored private(set) var visible = false
     /// Keys on the screen: a shown keyboard taller than the bar a hardware
     /// keyboard leaves. Read from the keyboard's own frame, never from
     /// GCKeyboard: a keyboard the system counts as connected (the
@@ -1177,7 +1195,7 @@ final class KeyboardPresence {
     /// nothing about whether keys are on the screen, and asking it kept the
     /// hide-keyboard button away while they were.
     private(set) var softwareKeys = false
-    @ObservationIgnored private var tokens: [NSObjectProtocol] = []
+    @PerceptionIgnored private var tokens: [NSObjectProtocol] = []
 
     func start() {
         guard tokens.isEmpty else { return }
@@ -1236,7 +1254,8 @@ struct HideKeyboardButton: View {
     var size: CGFloat = 36
     var identifier = "hideKeyboard"
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Button {
             Haptics.selection()
             hideKeyboard()
@@ -1253,6 +1272,8 @@ struct HideKeyboardButton: View {
         .accessibilityLabel("Hide Keyboard")
         .accessibilityIdentifier(identifier)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     /// While a phone's keys are on the screen (KeyboardPresence). Not with a
     /// hardware keyboard (nothing on screen to put away), nor on an iPad,
@@ -1333,7 +1354,8 @@ struct CentredInBar: ViewModifier {
     @State private var width: CGFloat = 0
     @State private var slotX: CGFloat = 0
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         content
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             // An offset, not padding: the bar gives a leading item no more
@@ -1342,6 +1364,10 @@ struct CentredInBar: ViewModifier {
             .offset(x: slotX > 0 ? max(0, (paneWidth - width) / 2 - slotX) : 0)
             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minX } action: { slotX = $0 }
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
 }
 
 /// The round glass of the header drawn in the page.
@@ -1350,7 +1376,8 @@ private struct HeaderCircle<Glyph: View>: View {
     let action: () -> Void
     @ViewBuilder let glyph: Glyph
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Button {
             Haptics.selection()
             action()
@@ -1365,15 +1392,22 @@ private struct HeaderCircle<Glyph: View>: View {
         .buttonStyle(.pressable)
         .accessibilityLabel(label)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// Views of their own for `dismiss`: it is a new value as the page comes in
 /// and as it leaves, and whoever reads it runs again (PM-409).
 private struct HeaderBack: View {
     @Environment(\.dismiss) private var dismiss
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HeaderCircle(label: "Back", action: { dismiss() }) { Image(systemName: "chevron.left") }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// How many other chats finished a reply, beside the back button.
@@ -1383,7 +1417,8 @@ private struct NewRepliesButton: View {
     let ids: [String]
     @Environment(\.dismiss) private var dismiss
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let n = ids.count
         Button {
             Haptics.selection()
@@ -1405,6 +1440,9 @@ private struct NewRepliesButton: View {
         }
         .accessibilityLabel(String(localized: "\(n) new replies"))
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 private struct TurnRailSync: ViewModifier {
@@ -1413,12 +1451,17 @@ private struct TurnRailSync: ViewModifier {
     let sync: () -> Void
     let onLeave: () -> Void
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         content
-            .onChange(of: atBottom) { sync() }
-            .onChange(of: marksKey, initial: true) { sync() }
+            .onChangeCompat(of: atBottom) { sync() }
+            .onChangeCompat(of: marksKey, initial: true) { sync() }
             .onDisappear { onLeave() }
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
 }
 
 /// The spinner says why it is spinning once the link is the reason: a
@@ -1426,7 +1469,8 @@ private struct TurnRailSync: ViewModifier {
 private struct LoadingHint: View {
     let status: ConnectionStatus
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(spacing: 10) {
             ProgressView()
             switch status {
@@ -1439,16 +1483,23 @@ private struct LoadingHint: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 private struct EmptyThreadHint: View {
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(spacing: 8) {
             Image(systemName: "bubble.left.and.bubble.right").font(.title2).foregroundStyle(.tertiary)
             Text("Ask your computer anything.").font(.subheadline).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// While a reply has no parts yet (or while an upstream retry is in progress):
@@ -1461,19 +1512,21 @@ struct ThinkingIndicator: View {
 
     var body: some View {
         if let retry, !compacting {
-            TimelineView(.explicit(retry.countdownSchedule())) { ctx in
-                let label = retry.formattedLabel(now: ctx.date)
-                HStack(spacing: 8) {
-                    ThinkingOrb(size: 16)
-                    Text(label)
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(Theme.Personal.ochre)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
+            TimelineView(.explicit(retry.countdownSchedule())) {ctx in
+                WithPerceptionTracking {
+                    let label = retry.formattedLabel(now: ctx.date)
+                    HStack(spacing: 8) {
+                        ThinkingOrb(size: 16)
+                        Text(label)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(Theme.Personal.ochre)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                    }
+                    .padding(.vertical, 4)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(label)
                 }
-                .padding(.vertical, 4)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(label)
             }
         } else {
             HStack(spacing: 8) {
@@ -1496,7 +1549,8 @@ struct StoppedSteersRow: View {
     let send: () -> Void
     let dismiss: () -> Void
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HStack(alignment: .center, spacing: 8) {
             Image(systemName: "exclamationmark.circle")
                 .foregroundStyle(Theme.Personal.ochre)
@@ -1534,6 +1588,9 @@ struct StoppedSteersRow: View {
         .background(Theme.Surface.code, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .padding(.horizontal, Theme.Spacing.gutter)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 struct ErrorRow: View {
@@ -1617,9 +1674,11 @@ struct ErrorRow: View {
             }
         }
         .confirmationDialog("Delete this message?", isPresented: $confirmingDelete, titleVisibility: .visible) {
-            Button("Delete", role: .destructive) {
-                Haptics.impact(.medium)
-                delete?()
+            WithPerceptionTracking {
+                Button("Delete", role: .destructive) {
+                    Haptics.impact(.medium)
+                    delete?()
+                }
             }
         }
         .padding(12)
@@ -1776,7 +1835,6 @@ enum ReadMarks {
     }
 }
 
-
 extension ChatView {
     /// Whether a cite's passage can be marked in its source row (iOS 18's
     /// text renderer draws the mark): else the row lights up.
@@ -1792,7 +1850,8 @@ extension ChatView {
 struct ReplyFlash: View {
     let on: Bool
     var impactToken: Int = 0
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         ZStack {
             RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .fill(Theme.accent.opacity(0.14))
@@ -1804,6 +1863,9 @@ struct ReplyFlash: View {
         }
         .allowsHitTesting(false)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 private struct UnseenBelowModifier: ViewModifier {
@@ -1813,17 +1875,22 @@ private struct UnseenBelowModifier: ViewModifier {
     let lastIsUser: Bool
     @Binding var unseenBelow: Int
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         content
-            .onChange(of: follow) { _, now in
+            .onChangeCompat(of: follow) { _, now in
                 if now { unseenBelow = 0 }
             }
-            .onChange(of: count) { oldCount, newCount in
+            .onChangeCompat(of: count) { oldCount, newCount in
                 if newCount > oldCount, !follow, loaded, !lastIsUser {
                     unseenBelow += (newCount - oldCount)
                 }
             }
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
 }
 
 extension EnvironmentValues {
@@ -1839,7 +1906,11 @@ private struct ChatListFeed<List: View>: View {
     let model: ThreadModel
     @ViewBuilder let list: (_ messages: [ChatMessage], _ streamTick: Int) -> List
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         list(model.messages, model.streamTick)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }

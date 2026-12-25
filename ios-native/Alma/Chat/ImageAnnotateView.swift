@@ -11,6 +11,7 @@
 
 import SwiftUI
 import UIKit
+import Perception
 
 enum ImageAnnotation {
     enum Tool: String, CaseIterable, Identifiable {
@@ -291,8 +292,14 @@ struct ImageAnnotateView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) { bottomBar }
         .preferredColorScheme(.dark)
         .alert("Couldn't send", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: { Text(failure ?? "") }
+            WithPerceptionTracking {
+                Button("OK", role: .cancel) {}
+            }
+        }message: {
+            WithPerceptionTracking {
+                Text(failure ?? "")
+            }
+        }
         .onAppear {
             #if DEBUG
             if DevFlags.annotateSample { seedSample() }
@@ -372,37 +379,39 @@ struct ImageAnnotateView: View {
     // MARK: Stage
 
     private var stage: some View {
-        GeometryReader { geo in
-            let fitted = fittedSize(in: geo.size)
-            let shown = CGSize(width: fitted.width * zoom, height: fitted.height * zoom)
-            let origin = CGPoint(x: (geo.size.width - shown.width) / 2 + pan.width, y: (geo.size.height - shown.height) / 2 + pan.height)
-            ZStack(alignment: .topLeading) {
-                Image(uiImage: image)
-                    .resizable()
-                    .aspectRatio(contentMode: .fit)
-                    .frame(width: shown.width, height: shown.height)
-                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .offset(x: origin.x, y: origin.y)
+        GeometryReader {geo in
+            WithPerceptionTracking {
+                let fitted = fittedSize(in: geo.size)
+                let shown = CGSize(width: fitted.width * zoom, height: fitted.height * zoom)
+                let origin = CGPoint(x: (geo.size.width - shown.width) / 2 + pan.width, y: (geo.size.height - shown.height) / 2 + pan.height)
+                ZStack(alignment: .topLeading) {
+                    Image(uiImage: image)
+                        .resizable()
+                        .aspectRatio(contentMode: .fit)
+                        .frame(width: shown.width, height: shown.height)
+                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .offset(x: origin.x, y: origin.y)
 
-                marks(in: shown, origin: origin)
+                    marks(in: shown, origin: origin)
+                        .frame(width: geo.size.width, height: geo.size.height)
+
+                    AnnotateTouchSurface(
+                        onDraw: { handleDraw($0, size: shown, origin: origin) },
+                        onPinch: { handlePinch($0, bounds: geo.size, fitted: fitted) }
+                    )
                     .frame(width: geo.size.width, height: geo.size.height)
 
-                AnnotateTouchSurface(
-                    onDraw: { handleDraw($0, size: shown, origin: origin) },
-                    onPinch: { handlePinch($0, bounds: geo.size, fitted: fitted) }
-                )
-                .frame(width: geo.size.width, height: geo.size.height)
+                    chips(in: shown, origin: origin, bounds: geo.size)
 
-                chips(in: shown, origin: origin, bounds: geo.size)
-
-                if regions.isEmpty, draft == nil, editing == nil {
-                    hint
-                        .frame(width: geo.size.width)
-                        .offset(y: min(origin.y + shown.height, geo.size.height) - 44)
-                        .transition(.opacity)
+                    if regions.isEmpty, draft == nil, editing == nil {
+                        hint
+                            .frame(width: geo.size.width)
+                            .offset(y: min(origin.y + shown.height, geo.size.height) - 44)
+                            .transition(.opacity)
+                    }
                 }
+                .animation(Motion.snappy, value: regions.isEmpty)
             }
-            .animation(Motion.snappy, value: regions.isEmpty)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
@@ -738,7 +747,7 @@ struct ImageAnnotateView: View {
                 .tint(.white)
                 .focused($fieldFocused)
                 .submitLabel(.done)
-                .onChange(of: fieldText) { _, new in
+                .onChangeCompat(of: fieldText) { _, new in
                     // Return commits; the vertical field would insert it.
                     if new.contains("\n") { fieldText = new.replacingOccurrences(of: "\n", with: " "); commitField(); return }
                     // The chip shows the note as it is typed.

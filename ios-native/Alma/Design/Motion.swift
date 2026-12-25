@@ -4,6 +4,7 @@
 // material fallback on 17 — always one translucent layer, never two.
 
 import SwiftUI
+import Perception
 
 enum Motion {
     /// Instant touch-down feedback on buttons and pressable chrome.
@@ -254,8 +255,10 @@ extension View {
             self.defaultScrollAnchor(.bottom, for: .initialOffset)
                 .defaultScrollAnchor(.top, for: .alignment)
                 .defaultScrollAnchor(following ? .bottom : .top, for: .sizeChanges)
-        } else {
+        } else if #available(iOS 17.0, *) {
             self.defaultScrollAnchor(.bottom)
+        } else {
+            self
         }
     }
 
@@ -269,8 +272,10 @@ extension View {
             self.defaultScrollAnchor(.bottomLeading, for: .initialOffset)
                 .defaultScrollAnchor(.topLeading, for: .alignment)
                 .defaultScrollAnchor(.bottomLeading, for: .sizeChanges)
-        } else {
+        } else if #available(iOS 17.0, *) {
             self.defaultScrollAnchor(.bottomLeading)
+        } else {
+            self
         }
     }
 
@@ -322,7 +327,8 @@ private struct PastEndWatch: ViewModifier {
     @State private var past = false
     @State private var idle = true
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         content
             .onScrollGeometryChange(for: Bool.self) { g in
                 g.contentOffset.y > g.endOffsetY + 1
@@ -342,6 +348,10 @@ private struct PastEndWatch: ViewModifier {
                 if idle && past { Task { @MainActor in if past && idle { action() } } }
             }
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
 }
 
 enum GlassButton {
@@ -429,12 +439,17 @@ private struct GlassFallbackStyle: ButtonStyle {
 private struct PressLook: ViewModifier {
     let pressed: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         content
             .scaleEffect(pressed && !reduceMotion ? 0.96 : 1)
             .opacity(pressed ? 0.85 : 1)
             .animation(reduceMotion ? .easeOut(duration: 0.12) : Motion.press, value: pressed)
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
 }
 
 /// `bottomBand`. The edge effect is drawn under a bar and shaped by what
@@ -524,7 +539,8 @@ private struct BottomGlassFade: View {
         return look
     }()
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let look = Self.look
         ZStack {
             ProgressiveBlur(radius: look.radius, ramp: look.ramp)
@@ -550,6 +566,9 @@ private struct BottomGlassFade: View {
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// Behind a bottom band before iOS 26.1, which has no edge effect: the
@@ -561,7 +580,8 @@ private struct BottomPageFade: View {
     static let lead: CGFloat = 8
     static let run: CGFloat = 40
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(spacing: 0) {
             // Eased, not linear: a straight ramp shows a line where it starts.
             LinearGradient(stops: [
@@ -583,6 +603,9 @@ private struct BottomPageFade: View {
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
 }
 
 /// Flat monochrome top-to-bottom line cascade confirming a code block copy.
@@ -597,38 +620,41 @@ private struct CopySweepOverlay: ViewModifier {
     @Environment(\.colorScheme) private var scheme
     @State private var active = false
 
-    func body(content: Content) -> some View {
+    @ViewBuilder
+    func _observedBody(content: Content) -> some View {
         content
             .overlay {
                 if active, let origin = triggeredAt {
-                    TimelineView(.animation(paused: !active)) { ctx in
-                        Canvas { g, size in
-                            let elapsed = ctx.date.timeIntervalSince(origin)
-                            let peak = scheme == .dark ? 0.125 : 0.105
-                            if plain {
-                                let a = Motion.copySweepAlpha(elapsed: elapsed, index: 0, count: 1, reduce: true)
-                                if a > 0.004 {
-                                    g.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Color.primary.opacity(peak * a)))
+                    TimelineView(.animation(paused: !active)) {ctx in
+                        WithPerceptionTracking {
+                            Canvas { g, size in
+                                let elapsed = ctx.date.timeIntervalSince(origin)
+                                let peak = scheme == .dark ? 0.125 : 0.105
+                                if plain {
+                                    let a = Motion.copySweepAlpha(elapsed: elapsed, index: 0, count: 1, reduce: true)
+                                    if a > 0.004 {
+                                        g.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Color.primary.opacity(peak * a)))
+                                    }
+                                    return
                                 }
-                                return
-                            }
-                            let hasInset = size.height - 2 * padY >= 12
-                            let usableH = hasInset ? size.height - 2 * padY : size.height
-                            let top = hasInset ? padY : 0
-                            let pitch = max(linePitch, 16)
-                            let count = min(Motion.sweepMaxBands, max(1, Int(ceil(usableH / pitch))))
-                            let bandH = usableH / CGFloat(count)
-                            let padX = min(8, size.width * 0.04)
-                            let w = size.width - 2 * padX
-                            let gap: CGFloat = bandH > 6 ? 1 : 0
-                            for i in 0..<count {
-                                let a = Motion.copySweepAlpha(elapsed: elapsed, index: i, count: count, reduce: false)
-                                if a <= 0.004 { continue }
-                                let y = top + CGFloat(i) * bandH
-                                let h = min(bandH - gap, top + usableH - y)
-                                if h <= 0 { continue }
-                                let rect = CGRect(x: padX, y: y, width: w, height: h)
-                                g.fill(Path(roundedRect: rect, cornerRadius: 4, style: .continuous), with: .color(Color.primary.opacity(peak * a)))
+                                let hasInset = size.height - 2 * padY >= 12
+                                let usableH = hasInset ? size.height - 2 * padY : size.height
+                                let top = hasInset ? padY : 0
+                                let pitch = max(linePitch, 16)
+                                let count = min(Motion.sweepMaxBands, max(1, Int(ceil(usableH / pitch))))
+                                let bandH = usableH / CGFloat(count)
+                                let padX = min(8, size.width * 0.04)
+                                let w = size.width - 2 * padX
+                                let gap: CGFloat = bandH > 6 ? 1 : 0
+                                for i in 0..<count {
+                                    let a = Motion.copySweepAlpha(elapsed: elapsed, index: i, count: count, reduce: false)
+                                    if a <= 0.004 { continue }
+                                    let y = top + CGFloat(i) * bandH
+                                    let h = min(bandH - gap, top + usableH - y)
+                                    if h <= 0 { continue }
+                                    let rect = CGRect(x: padX, y: y, width: w, height: h)
+                                    g.fill(Path(roundedRect: rect, cornerRadius: 4, style: .continuous), with: .color(Color.primary.opacity(peak * a)))
+                                }
                             }
                         }
                     }
@@ -652,6 +678,10 @@ private struct CopySweepOverlay: ViewModifier {
                 if !Task.isCancelled { active = false }
             }
     }
+
+    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
+    
+
 }
 
 extension View {

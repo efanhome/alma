@@ -8,7 +8,7 @@
 // computer, never from the one on screen.
 
 import Foundation
-import Observation
+import Perception
 
 enum AgentDockPaths {
     /// The terminal list a pane's shells live under, the desktop's own
@@ -156,18 +156,18 @@ struct HerdrOutputs: Equatable {
 }
 
 @MainActor
-@Observable
+@Perceptible
 final class AgentDockModel: Identifiable, TerminalSource {
     let paneID: String
     /// The pane's folder on its computer.
     let cwd: String?
     nonisolated var id: String { paneID }
-    @ObservationIgnored let backend: any Backend
-    @ObservationIgnored private let client: AlmaAPI
+    @PerceptionIgnored let backend: any Backend
+    @PerceptionIgnored private let client: AlmaAPI
     var api: AlmaAPI? { client }
     let files: AgentFilesModel
     /// The live chat, laid over the transcript read here.
-    @ObservationIgnored private let chat: AgentChatModel?
+    @PerceptionIgnored private let chat: AgentChatModel?
 
     init(paneID: String, cwd: String?, backend: any Backend, chat: AgentChatModel? = nil) {
         self.paneID = paneID
@@ -263,8 +263,8 @@ final class AgentDockModel: Identifiable, TerminalSource {
     }
 
     // Worked out again only when the calls they come from change.
-    @ObservationIgnored private var changesMemo: (key: String, value: AgentTurnChanges)?
-    @ObservationIgnored private var outputsMemo: (key: String, value: HerdrOutputs)?
+    @PerceptionIgnored private var changesMemo: (key: String, value: AgentTurnChanges)?
+    @PerceptionIgnored private var outputsMemo: (key: String, value: HerdrOutputs)?
 
     func changes(_ items: [HerdrChatItem]) -> AgentTurnChanges {
         let tools = items.compactMap(\.tool).filter(AgentTurnChanges.counts)
