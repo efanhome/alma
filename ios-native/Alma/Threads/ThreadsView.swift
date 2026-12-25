@@ -1021,7 +1021,8 @@ struct ThreadsView: View {
         Binding(get: { Array(path.dropFirst(2)) }, set: { path = Array(path.prefix(2)) + $0 })
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let _ = BodyStats.threadsPage &+= 1
         Group {
             if Self.folds {
@@ -1222,6 +1223,8 @@ struct ThreadsView: View {
         #endif
     }
 
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
     /// Home is the personal conversation (search opens the chat list); off,
     /// the list is home, as before. A phone's stack only: an iPad or a Duo
     /// keeps the list beside the page.
@@ -1344,9 +1347,9 @@ struct ThreadsView: View {
                     }
                 }
                 .toolbar { duoLeading }
-                .navigationDestination(for: String.self) { _pw0 in
+                .navigationDestination(for: String.self) { routeValue in
         WithPerceptionTracking {
-                page(_pw0)
+                page(routeValue)
             
         }
     }
@@ -1364,9 +1367,9 @@ struct ThreadsView: View {
                 }
                 .toolbar { duoLeading }
                 .toolbar { emptyPageTools }
-                .navigationDestination(for: String.self) { _pw0 in
+                .navigationDestination(for: String.self) { routeValue in
         WithPerceptionTracking {
-                page(_pw0)
+                page(routeValue)
             
         }
     }
@@ -1607,7 +1610,7 @@ struct ThreadsView: View {
                 // Back from a chat by its New Replies dots: the list opens at
                 // them, wherever it was left (Discord: Been, "不是回到对话列表的
                 // Replies 位置").
-                .onChangeCompat(of: app.revealRepliesTick) {
+                .onChangeCompat(of: app.revealRepliesTick) { _, _ in
                     guard !needsYou.isEmpty || !newReplies.isEmpty else { return }
                     withAnimation(Motion.snappy) { proxy.scrollTo(Self.repliesAnchor, anchor: .top) }
                 }
@@ -1635,8 +1638,8 @@ struct ThreadsView: View {
         }
     }
 
-    private var threadList: some View {
-        almaListBody
+                                            private var threadList: some View {
+        let _seg0: some View =         almaListBody
         // In an iPad's sidebar the system's glass panel is the background.
         .background {
             if !split {
@@ -1655,6 +1658,8 @@ struct ThreadsView: View {
                 projectsScroll.active = false
             }
         }
+
+        let _seg1: some View = _seg0
         .task {
             #if DEBUG
             // Headless screenshot runs: open a thread straight away.
@@ -1683,6 +1688,8 @@ struct ThreadsView: View {
         }
         .onChangeCompat(of: app.requestedThreadId) { _, _ in openRequestedThread() }
         .onDisappear { forgetRevealed() }
+
+        let _seg2: some View = _seg1
         .onAppear { if path.isEmpty || usesSplit { listUncovered() } }
         // On a phone an open page covers the list, whether or not the root
         // of the stack hears about it.
@@ -1701,15 +1708,16 @@ struct ThreadsView: View {
         // Over Alma's home the list has a back button: the title stands
         // beside it and the gear so a swipe back from a chat brings them
         // in as one (see RouteTitle.leading).
+
+        let _seg3: some View = _seg2
         .routeTitle(sidebarLike ? deviceTitle : app.switcherTitle ?? (personalHomeShown ? String(localized: "Chats") : "Alma"), menuShown: true, inHeading: split,
                     leading: personalHomeShown && !split) {
             MacSwitcherItems { addingMac = true }
         }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            // With no chat open the gear menu's tools are on the empty page
-            // (emptyPageTools), and the split view's own sidebar button stays.
-            if narrowBar, !toolsBeside {
+if _tcbFlag0_0 {
+
                 // Settings, the computer and hiding the list share one
                 // menu, the sidebar button steps out (below), so the Agents
                 // and new-chat buttons keep their place in the bar: at 260
@@ -1741,7 +1749,9 @@ struct ThreadsView: View {
                     }
                     .accessibilityLabel("Settings")
                 }
-            } else if rail, !narrowBar {
+}
+if _tcbFlag0_1 {
+
                 // With the bar stood up along the right edge, a leading
                 // button stays alone up top while the rest go down the
                 // side: all of them go to the side. The computer goes
@@ -1763,7 +1773,9 @@ struct ThreadsView: View {
                         .disabled(!app.status.isOnline)
                     }
                 }
-            } else if split, !narrowBar {
+}
+if _tcbFlag0_2 {
+
                 ToolbarItem(placement: .topBarLeading) {
                     Button { showSettings = true } label: { Image(systemName: "gearshape").desktopUpdateDot() }
                         .accessibilityLabel("Settings")
@@ -1771,7 +1783,9 @@ struct ThreadsView: View {
                 if app.hasScreen() { ToolbarItem(placement: .topBarLeading) { desktopButton } }
                 // The sidebar's bar has no title to open it from.
                 ToolbarItem(placement: .topBarLeading) { deviceMenu }
-            } else if !split, !sidebarLike {
+}
+if _tcbFlag0_3 {
+
                 // A phone: one circle a side of the title, so it sits in
                 // the middle. Settings and the computer in one capsule on
                 // the left, beside the back button, pushed the title off
@@ -1796,7 +1810,7 @@ struct ThreadsView: View {
                 if herdrShown, #available(iOS 26.0, *) {
                     ToolbarSpacer(.fixed, placement: .topBarTrailing)
                 }
-            }
+}
             if sidebarLike, !headerInPage {
                 // A phone whose home is the list: its bar has what the
                 // header over Alma's home has (listHeader).
@@ -1830,15 +1844,17 @@ struct ThreadsView: View {
         // Over Alma's home the header is the page's own (listHeader): the
         // bar's items, moved by iOS in a layer of their own, came in half a
         // beat behind the page on every swipe.
+
+        let _seg4: some View = _seg3
         .toolbar(headerInPage ? .hidden : .automatic, for: .navigationBar)
         // …and a hidden bar takes the edge swipe back with it: keep it.
         .background { if headerInPage { EdgeSwipeBack().frame(width: 0, height: 0) } }
         .modifier(BottomBarSearch(on: bottomBar && !sidebarLike, query: $query, compose: composeMenu))
-        .confirmationDialog("Later", isPresented: Binding { snoozing != nil } set: { if !$0 { snoozing = nil } }, presenting: snoozing) {t in
-            WithPerceptionTracking {
-                ForEach(LaterChoice.all(from: .now), id: \.date) { choice in
-                    Button(choice.title) { setLater(t, choice.date) }
-                }
+
+        let _seg5: some View = _seg4
+        .confirmationDialog("Later", isPresented: Binding { snoozing != nil } set: { if !$0 { snoozing = nil } }, presenting: snoozing) { t in
+            ForEach(LaterChoice.all(from: .now), id: \.date) { choice in
+                Button(choice.title) { setLater(t, choice.date) }
             }
         }
         .overlay(alignment: .bottom) {
@@ -1862,6 +1878,8 @@ struct ThreadsView: View {
             }
         }
         .onAppear(perform: devPick)
+
+        let _seg6: some View = _seg5
         .task(id: toast?.id) {
             guard toast != nil else { return }
             try? await Task.sleep(for: .seconds(ProcessInfo.processInfo.environment["ALMA_DEV_TOAST_HOLD"] != nil ? 60 : 4))
@@ -1877,7 +1895,9 @@ struct ThreadsView: View {
         // The toggle steps out only while the list is on show, its place
         // taken by the gear menu's Hide Sidebar. Hidden, the list's menu
         // is gone with it, and the toggle is the only way back.
-        .toolbar(removing: narrowBar && columns != .detailOnly && !toolsBeside ? .sidebarToggle : nil)
+        .compatToolbarRemovingSidebarToggle(narrowBar && columns != .detailOnly && !toolsBeside)
+
+        let _seg7: some View = _seg6
         .background(RailProbe(rail: $rail))
         .topBand {
             // Chrome above the list: the layout switch, and while
@@ -1953,53 +1973,76 @@ struct ThreadsView: View {
             .background(bandFill, ignoresSafeAreaEdges: split ? [] : rail ? [.top, .trailing] : headerInPage ? [.top] : [])
             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { listTop = $0 }
         }
-        .sheet(item: Binding(get: { app.pendingShare }, set: { if $0 == nil { app.pendingShare = nil } })) {p in
-            WithPerceptionTracking {
-                ShareTargetSheet(payload: p) { id in placeShare(p, in: id) }
-            }
+        .sheet(item: Binding(get: { app.pendingShare }, set: { if $0 == nil { app.pendingShare = nil } })) {
+p in WithPerceptionTracking {
+            ShareTargetSheet(payload: p) { id in placeShare(p, in: id) }
         }
+        
+        }
+
+        let _seg8: some View = _seg7
         .computerCover(item: held($desktop, onPage: false)) { desktop in
             ComputerSheet(live: desktop) { self.desktop = nil }
         }
         .sheet(isPresented: $reordering) {
-            WithPerceptionTracking {
-                ProjectOrderView()
-            }
-        }
+ WithPerceptionTracking {
+                ProjectOrderView() 
+}
+}
         .sheet(isPresented: $managingBots) {
-            WithPerceptionTracking {
-                BotsDirectorySheet()
-            }
-        }
+ WithPerceptionTracking {
+                BotsDirectorySheet() 
+}
+}
+
+        let _seg9: some View = _seg8
         .alert(botsError ?? "", isPresented: Binding(get: { botsError != nil }, set: { if !$0 { botsError = nil } })) {
-            WithPerceptionTracking {
-                Button("OK", role: .cancel) {}
-            }
+            Button("OK", role: .cancel) {}
         }
-        .sheet(item: $newRoom) {r in
-            WithPerceptionTracking {
-                // The new room opens, as the desktop's New room does.
-                CreateRoomSheet(preselect: r.botId) { tid in app.requestedThreadId = tid }
-            }
+        .sheet(item: $newRoom) {
+r in WithPerceptionTracking {
+            CreateRoomSheet(preselect: r.botId) { tid in app.requestedThreadId = tid }
+        }
+        
         }
         .addMacSheet(held($addingMac, onPage: false))
+
+        let _seg10: some View = _seg9
         .sheet(isPresented: $creatingProject) {
-            WithPerceptionTracking {
-                // The new project opens as a new chat in it, and shows in the list.
-                NewProjectSheet { ws in newChat(in: ws.id) }
+ WithPerceptionTracking {
+            NewProjectSheet { ws in newChat(in: ws.id) }
+        }
+        
+        }
+        .sheet(item: $foldersOf) {
+ws in WithPerceptionTracking {
+            MoreFoldersSheet(title: ws.displayName, initial: ws.folders, browsable: ws.remoteHostId == nil) { paths in
+                try await app.setProjectFolders(ws.id, paths)
             }
         }
-        .sheet(item: $foldersOf) {ws in
-            WithPerceptionTracking {
-                // A project on another host: its folders are typed, as the
-                // phone can only walk this computer's.
-                MoreFoldersSheet(title: ws.displayName, initial: ws.folders, browsable: ws.remoteHostId == nil) { paths in
-                    try await app.setProjectFolders(ws.id, paths)
-                }
-            }
+        
         }
         .renameThreadSheet($rename)
+        return _seg10
+
     }
+
+    private var _tcbFlag0_0: Bool {
+        return (narrowBar) && (!toolsBeside)
+    }
+
+    private var _tcbFlag0_1: Bool {
+        return !_tcbFlag0_0 && (rail) && (!narrowBar)
+    }
+
+    private var _tcbFlag0_2: Bool {
+        return !_tcbFlag0_0 && !_tcbFlag0_1 && (split) && (!narrowBar)
+    }
+
+    private var _tcbFlag0_3: Bool {
+        return !_tcbFlag0_0 && !_tcbFlag0_1 && !_tcbFlag0_2 && (!split) && (!sidebarLike)
+    }
+
 
     /// Alma's row, when shown, is the list's top row, and the only one that
     /// reports the pull. A second probe further down (the first chat, under
@@ -4533,7 +4576,8 @@ private struct SidePager<Alma: View, Herdr: View>: View {
     @ViewBuilder let alma: Alma
     @ViewBuilder let herdr: Herdr
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         GeometryReader {geo in
             WithPerceptionTracking {
                 // Beside a Duo's rail each page's bar stands its buttons down
@@ -4550,7 +4594,7 @@ private struct SidePager<Alma: View, Herdr: View>: View {
                 ZStack {
                     alma
                         .offset(x: -p * step)
-                        .opacity(1 - p * 0.12)
+                        .opacity(Double(1 - p * 0.12))
                         .allowsHitTesting(side == .alma && !dragging)
                         .accessibilityHidden(side != .alma)
                     if herdrShown {
@@ -4571,6 +4615,8 @@ private struct SidePager<Alma: View, Herdr: View>: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 }
 
 /// Decodes the newest chats' cached copies ahead, in the background, so

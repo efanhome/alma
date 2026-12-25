@@ -29,16 +29,17 @@ struct DevBoardSurface: View {
             Group {
                 if let first = path.first { AgentRoute.page(for: first) }
             }
-            .navigationDestination(for: String.self) { _pw0 in
+            .navigationDestination(for: String.self) { routeValue in
         WithPerceptionTracking {
-                AgentRoute.page(for: _pw0)
+                AgentRoute.page(for: routeValue)
             
         }
     }
         }
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Group {
             if real {
                 ThreadsView()
@@ -58,9 +59,9 @@ struct DevBoardSurface: View {
             } else {
                 NavigationStack(path: $path) {
                     AgentsHomeView()
-                        .navigationDestination(for: String.self) { _pw0 in
+                        .navigationDestination(for: String.self) { routeValue in
         WithPerceptionTracking {
-                AgentRoute.page(for: _pw0)
+                AgentRoute.page(for: routeValue)
             
         }
     }
@@ -117,6 +118,8 @@ struct DevBoardSurface: View {
             if !real, let pane = env["ALMA_DEV_BOARD_PANE"] { path = [AgentRoute.pane(pane)] }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 }
 
 /// The stand-in Mac: boards in memory, herdr from the fixture.

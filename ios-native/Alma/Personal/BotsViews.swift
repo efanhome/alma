@@ -122,7 +122,8 @@ struct BotSpeakingCapsule: View {
         }
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let lead = speakers[0]
         let tint = botReadableTint(lead.color, dark: scheme == .dark)
         HStack(spacing: 6) {
@@ -160,6 +161,8 @@ struct BotSpeakingCapsule: View {
         .overlay(Capsule().strokeBorder(tint.opacity(0.35), lineWidth: 0.75))
         .accessibilityElement(children: .combine)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 }
 
 /// The little pulse on a room member's avatar while that bot is speaking:
@@ -199,7 +202,8 @@ struct BotRoomBannerView: View {
         Set(app.bots.thinkingBots(in: room.threadId).map(\.botId))
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(alignment: .leading, spacing: 8) {
             // Top controls row: Budget, Goal toggle, Members, Pause/Resume. A
             // room is a group chat: the bots decide among themselves who
@@ -358,6 +362,8 @@ struct BotRoomBannerView: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     @ViewBuilder
     private var goalBoardSection: some View {
@@ -861,7 +867,8 @@ struct BotsDirectoryView: View {
     @State private var errorText: String?
     @State private var pendingDelete: BotProfile?
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         List {
             if let errorText {
                 Section {
@@ -1066,6 +1073,8 @@ struct BotsDirectoryView: View {
         }
     }
 
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
     private func openThread(_ id: String) {
         onOpenThread?()
         app.requestedPush = true
@@ -1182,7 +1191,8 @@ struct BotDetailView: View {
         _page = State(initialValue: BotPageModel(botId: bot.id, isDefault: bot.isDefault, proactive: bot.proactive))
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         ScrollViewReader {proxy in
             WithPerceptionTracking {
                 form
@@ -1198,6 +1208,8 @@ struct BotDetailView: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private var form: some View {
         Form {

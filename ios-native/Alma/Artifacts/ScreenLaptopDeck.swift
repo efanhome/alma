@@ -92,7 +92,8 @@ struct ScreenLaptopDeck: View {
     private var mac: Bool { live.mediaKeysOffered }
     private var dictating: Bool { live.dictation.state != .idle }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         GeometryReader { g in
             WithPerceptionTracking {
 
@@ -143,6 +144,8 @@ struct ScreenLaptopDeck: View {
             if on, live.windowChoices.isEmpty { live.requestWindows() }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     // MARK: Middle
 

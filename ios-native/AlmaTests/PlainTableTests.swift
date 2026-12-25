@@ -36,7 +36,7 @@ final class PlainTableTests: XCTestCase {
 
     private func shot(_ view: some View, dark: Bool) -> UIImage {
         let host = UIHostingController(rootView: view)
-        host.safeAreaRegions = []
+        if #available(iOS 16.4, *) { host.safeAreaRegions = [] }
         host.overrideUserInterfaceStyle = dark ? .dark : .light
         host.view.backgroundColor = dark ? .black : .white
         let fit = host.sizeThatFits(in: CGSize(width: 4000, height: 4000))

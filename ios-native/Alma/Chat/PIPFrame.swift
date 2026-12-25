@@ -31,7 +31,8 @@ struct PIPFrame<Picture: View>: View {
     static var width: CGFloat { 160 }
     private static var inset: CGFloat { 12 }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         GeometryReader {geo in
             WithPerceptionTracking {
                 card
@@ -53,6 +54,8 @@ struct PIPFrame<Picture: View>: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private var card: some View {
         ZStack(alignment: .topLeading) {

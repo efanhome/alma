@@ -26,7 +26,8 @@ struct NewProjectSheet: View {
     @State private var creating = false
     @State private var error: String?
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         NavigationStack(path: $stack) {
             page(root, isRoot: true)
                 .id(root ?? "~")
@@ -51,6 +52,8 @@ struct NewProjectSheet: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     /// One folder; an existing project is tagged, and picking it just opens it
     /// (the server hands it back).

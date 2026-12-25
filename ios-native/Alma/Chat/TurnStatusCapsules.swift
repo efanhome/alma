@@ -35,7 +35,8 @@ struct TurnStatusCapsules: View {
         return last.parts.filter { SubagentCall.isSubagent($0) && SubagentCall(part: $0).isActiveInTurn }.count
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HStack(spacing: 8) {
             if model.isGenerating && !hidesWorking {
                 HStack(spacing: 7) {
@@ -92,6 +93,8 @@ struct TurnStatusCapsules: View {
         .animation(Motion.snappy, value: model.isGenerating)
         .animation(Motion.snappy, value: runningSubagents)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     static func elapsed(from start: Date, to now: Date) -> String {
         let s = max(0, Int(now.timeIntervalSince(start)))

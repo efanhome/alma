@@ -199,7 +199,8 @@ struct LegionSheet: View {
     let open: (LegionMember) -> Void
     @Environment(\.dismiss) private var dismiss
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         NavigationStack {
             Group {
                 if let v = model.view {
@@ -252,6 +253,8 @@ struct LegionSheet: View {
         .tint(Theme.Text.primary)
         .animation(Lead.enter, value: model.view)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func content(_ v: LegionOpView) -> some View {
         ScrollView {

@@ -458,7 +458,8 @@ struct ProseMetrics {
 
     private struct Probe: View {
         let found: (CGRect) -> Void
-        var body: some View {
+        @ViewBuilder
+        var _observedBody: some View {
             GeometryReader {g in
                 WithPerceptionTracking {
                     let _ = found(g.frame(in: .global))
@@ -466,5 +467,7 @@ struct ProseMetrics {
                 }
             }
         }
+
+        var body: some View { WithPerceptionTracking { _observedBody } }
     }
 }

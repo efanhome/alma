@@ -178,7 +178,8 @@ struct ComposerContextRing: View {
         }
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Button { showsDetail = true } label: {
             HStack(spacing: 4) {
                 ZStack {
@@ -223,4 +224,6 @@ struct ComposerContextRing: View {
         .accessibilityLabel(String(localized: "Context \(usage.shown)% full"))
         .accessibilityIdentifier("composerContext")
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 }

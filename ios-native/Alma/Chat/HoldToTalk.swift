@@ -598,7 +598,8 @@ struct HoldToTalkPanel: View {
     /// Letting go here sends.
     private var lit: Bool { aim == .none && !busy }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         GeometryReader {geo in
             WithPerceptionTracking {
                 let w = geo.size.width
@@ -632,6 +633,8 @@ struct HoldToTalkPanel: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("holdToTalkPanel")
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private var backdrop: some View {
         // A dim, not a blur: the chat stays readable behind the panel, to

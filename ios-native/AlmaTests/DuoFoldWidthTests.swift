@@ -7,6 +7,7 @@ import XCTest
 /// outer display's width, whatever order the size, the width class and the
 /// layout passes come in.
 @MainActor
+@available(iOS 17.0, *)
 final class DuoFoldWidthTests: XCTestCase {
     private static let open = CGSize(width: 951, height: 669)
 

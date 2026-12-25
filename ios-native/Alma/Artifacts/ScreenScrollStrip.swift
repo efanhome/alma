@@ -113,7 +113,8 @@ struct ScreenScrollStrip: View {
         var mirrored = false
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let info = live.scrollInfo
         GeometryReader {g in
             WithPerceptionTracking {
@@ -156,6 +157,8 @@ struct ScreenScrollStrip: View {
         }
         .accessibilityIdentifier("screen.scrollStrip")
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     /// The trackpad edge: a line on a pill, shown only while a finger is
     /// on it. Drawn all the time it read as a scrollbar stuck on every

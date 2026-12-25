@@ -593,9 +593,8 @@ struct AgentsHomeView: View {
         return settings + shown + sheets + handed
     }
 
-    @ViewBuilder
-    private func fullPage(active: Bool) -> some View {
-        let agents = active ? fleet : nil
+                        private func fullPage(active: Bool) -> some View {
+let agents = active ? fleet : nil
         let snapshot: HerdrSnapshot = {
             guard active else { return frozen.snapshot }
             let s = agents?.snapshot ?? .empty
@@ -618,15 +617,20 @@ struct AgentsHomeView: View {
         let _ = frozen.index(snapshot, at: clock, needsYou: active ? agents?.needsYou ?? [] : nil)
         let _ = frozen.nest = workOutSwarmNest(snapshot)
         let hits = AgentSearch.terms(query).isEmpty ? nil : searchHits(snapshot, urgent: urgent)
-        scrollingList(agents: agents, snapshot: snapshot, urgent: urgent, later: later, hits: hits)
+
+        let _seg0: some View =         scrollingList(agents: agents, snapshot: snapshot, urgent: urgent, later: later, hits: hits)
         // A long press opens a row's menu, so dragging waits for Reorder.
         .environment(\.editMode, $editMode)
         .scrollContentBackground(.hidden)
         // In an iPad's sidebar the system's glass panel is the background.
         .background { if sidebarSelection == nil { Theme.Surface.background.ignoresSafeArea() } }
+
+        let _seg1: some View = _seg0
         .animation(Motion.snappy, value: starting)
         .animation(Motion.snappy, value: selected)
         .animation(Motion.snappy, value: chatSort)
+
+        let _seg2: some View = _seg1
         .animation(Motion.snappy, value: spaceSort)
         .animation(Motion.snappy, value: byWorkspace)
         .onChangeCompat(of: sidebarSelection?.wrappedValue, initial: true) { _, route in
@@ -643,6 +647,8 @@ struct AgentsHomeView: View {
         // Archiving a chat unpins it (archiveButton).
         // The pins the phone kept itself go up to a Mac that keeps them,
         // once, unless it has some already.
+
+        let _seg3: some View = _seg2
         .onChangeCompat(of: agents?.here?.model.pinned, initial: true) { _, pins in
             guard active, let here = agents?.here?.model, let pins, !pinnedRaw.isEmpty, !pinsMoving else { return }
             guard pins.isEmpty else { pinnedRaw = ""; return }
@@ -665,6 +671,8 @@ struct AgentsHomeView: View {
             let kept = laterUntil.filter { $0.value > .now && (snap.tab($0.key) != nil || !agents.isLive($0.key)) }
             if kept != laterUntil { laterUntil = kept }
         }
+
+        let _seg4: some View = _seg3
         .compatSensoryWarningFeedback(trigger: active ? (agents?.needsYou ?? []).map(\.id) : []) { old, new in
             active && !Set(new).isSubset(of: Set(old))
         }
@@ -738,11 +746,15 @@ struct AgentsHomeView: View {
                 }
             }
         }
+
+        let _seg5: some View = _seg4
         .simulatorLauncher(pickerShown: $simulatorsShown, device: $simulator)
         .pageSheet(isPresented: $gamesShown) { BubbleWrapSheet() }
         .computerCover(item: $desktop) { desktop in
             ComputerSheet(live: desktop, link: nil) { self.desktop = nil }
         }
+
+        let _seg6: some View = _seg5
         .background {
             RailProbe(rail: $rail)
             // Whether the computer shown has boards, for the Boards row and
@@ -791,39 +803,43 @@ struct AgentsHomeView: View {
             }
         }
         #endif
-        .sheet(isPresented: $creatingWorkspace) { _pw0 in
-        WithPerceptionTracking {
-                // On the computer on screen, or the one the list is filtered
-                // to; with several listed, the sheet picks among them.
-                if let agents, let first = workspaceTarget(agents, snapshot) {
-                    let up = agents.members.filter { _pw0.model.connected && _pw0.model.herdrOnline }
-                    NewWorkspaceSheet(computers: up.contains { _pw0.id == first.id } ? up : [first] + up, computerID: first.id, folders: folders) { target, ws, pane in
-                        selected = ws.map { HerdrScope.scoped(_pw0, target.scope) } ?? selected
-                        if let pane { app.requestedThreadId = AgentRoute.pane(HerdrScope.scoped(pane, target.scope)) }
-                    }
-                }
-            
-        }
-    }
-        .sheet(item: $foldersOf) {ws in
-            WithPerceptionTracking {
-                let member = fleet?.member(for: ws.id)
-                MoreFoldersSheet(title: ws.title, initial: ws.extraDirs,
-                                 api: member.flatMap { $0.scope == nil ? nil : AlmaAPI(backend: $0.model.backend) }) { dirs in
-                    guard let fleet else { throw AgentError(message: String(localized: "That computer isn't connected.")) }
-                    return try await fleet.setWorkspaceDirs(ws, dirs)
+        .sheet(isPresented: $creatingWorkspace) {
+ WithPerceptionTracking {
+            if let agents, let first = workspaceTarget(agents, snapshot) {
+                let up = agents.members.filter { $0.model.connected && $0.model.herdrOnline }
+                NewWorkspaceSheet(computers: up.contains { $0.id == first.id } ? up : [first] + up, computerID: first.id, folders: folders) { target, ws, pane in
+                    selected = ws.map { HerdrScope.scoped($0, target.scope) } ?? selected
+                    if let pane { app.requestedThreadId = AgentRoute.pane(HerdrScope.scoped(pane, target.scope)) }
                 }
             }
         }
-        .sheet(item: $worktreeOf) {ws in
-            WithPerceptionTracking {
-                WorktreeSheet(title: ws.title, initial: ws.worktree) { on, base in
-                    guard let fleet else { throw AgentError(message: String(localized: "That computer isn't connected.")) }
-                    return try await fleet.setWorktree(ws, on: on, base: base)
-                }
+        
+        }
+
+        let _seg7: some View = _seg6
+        .sheet(item: $foldersOf) {
+ws in WithPerceptionTracking {
+            let member = fleet?.member(for: ws.id)
+            MoreFoldersSheet(title: ws.title, initial: ws.extraDirs,
+                             api: member.flatMap { $0.scope == nil ? nil : AlmaAPI(backend: $0.model.backend) }) { dirs in
+                guard let fleet else { throw AgentError(message: String(localized: "That computer isn't connected.")) }
+                return try await fleet.setWorkspaceDirs(ws, dirs)
             }
+        }
+        
+        }
+        .sheet(item: $worktreeOf) {
+ws in WithPerceptionTracking {
+            WorktreeSheet(title: ws.title, initial: ws.worktree) { on, base in
+                guard let fleet else { throw AgentError(message: String(localized: "That computer isn't connected.")) }
+                return try await fleet.setWorktree(ws, on: on, base: base)
+            }
+        }
+        
         }
         .modifier(AgentListSearch(query: $query, sidebar: sidebarSelection != nil, openPage: sidebarSelection?.wrappedValue, focusRequest: searchFocus, on: !asSide))
+
+        let _seg8: some View = _seg7
         .onChangeCompat(of: searchFocus) { _, _ in
             guard asSide else { return }
             withAnimation(Motion.snappy) { sideSearchShown = true }
@@ -846,6 +862,8 @@ struct AgentsHomeView: View {
             let found = await agents.searchChats(q)
             if !Task.isCancelled { contentHits = found }
         }
+
+        let _seg9: some View = _seg8
         .overlay {
             if let hits, hits.isEmpty, !snapshot.workspaces.isEmpty {
                 if contentSearching {
@@ -872,30 +890,24 @@ struct AgentsHomeView: View {
         }
         .modifier(TabDialogs(agents: agents, renaming: $renaming, closing: $closing, renamingSpace: $renamingSpace, closingSpace: $closingSpace, startError: $startError))
         .modifier(PRMergeDialog(agents: agents?.primary?.model, merging: $merging))
+
+        let _seg10: some View = _seg9
         .leadHandOff(context: handOff, isPresented: $handOffShown)
         .alert("Couldn't archive the chat", isPresented: Binding(get: { archiveError != nil }, set: { if !$0 { archiveError = nil } })) {
-            WithPerceptionTracking {
-                Button("OK", role: .cancel) {}
-            }
-        }message: {
-            WithPerceptionTracking {
-                Text(archiveError ?? "")
-            }
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(archiveError ?? "")
         }
         .alert("Couldn't change the worktree setting", isPresented: Binding(get: { worktreeError != nil }, set: { if !$0 { worktreeError = nil } })) {
-            WithPerceptionTracking {
-                Button("OK", role: .cancel) {}
-            }
-        }message: {
-            WithPerceptionTracking {
-                Text(worktreeError ?? "")
-            }
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(worktreeError ?? "")
         }
-        .confirmationDialog("Later", isPresented: Binding { snoozing != nil } set: { if !$0 { snoozing = nil } }, presenting: snoozing) {tab in
-            WithPerceptionTracking {
-                ForEach(LaterChoice.all(from: .now), id: \.date) { choice in
-                    Button(choice.title) { setLater(tab, choice.date) }
-                }
+
+        let _seg11: some View = _seg10
+        .confirmationDialog("Later", isPresented: Binding { snoozing != nil } set: { if !$0 { snoozing = nil } }, presenting: snoozing) { tab in
+            ForEach(LaterChoice.all(from: .now), id: \.date) { choice in
+                Button(choice.title) { setLater(tab, choice.date) }
             }
         }
         .overlay(alignment: .bottom) {
@@ -917,7 +929,10 @@ struct AgentsHomeView: View {
             guard !Task.isCancelled else { return }
             withAnimation(Motion.snappy) { toast = nil }
         }
+        return _seg11
+
     }
+
 
     /// The list on screen is last time's while the computer isn't
     /// answering, and the title says so.
@@ -2267,9 +2282,31 @@ struct AgentsHomeView: View {
 
     /// The bar's items as the page's own header (`headerInPage`): back, the
     /// title with its spaces, then More and New Tab, as round glass.
-    private func pageHeader(_ snapshot: HerdrSnapshot, _ agents: AgentFleet?) -> some View {
+                                private func pageHeader(_ snapshot: HerdrSnapshot, _ agents: AgentFleet?) -> some View {
+        return 
+
+
         HStack(spacing: 8) {
-            if !inTabs {
+            _phChunk0(snapshot, agents)
+            _phChunk1(snapshot, agents)
+            _phChunk2(snapshot, agents)
+            _phChunk3(snapshot, agents)
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { headerWidth = $0 }
+    }
+
+    private var _routeTitleMaxW: CGFloat? {
+        guard headerWidth > 0 else { return nil }
+        let a: CGFloat = inTabs && onBack == nil ? 0 : (44 + 4)
+        let b: CGFloat = (inTabs ? 3 : 2)
+        let c: CGFloat = asSide && !inTabs ? 0 : (b * 44 + 4)
+        let rem: CGFloat = headerWidth - a - 8 - 8 - c
+        return max(CGFloat(100), rem)
+    }
+
+    @ViewBuilder
+    private func _phChunk0(_ snapshot: HerdrSnapshot, _ agents: AgentFleet?) -> some View {
+        if !inTabs {
                 PageHeaderBack()
             } else if let onBack {
                 Button {
@@ -2281,15 +2318,27 @@ struct AgentsHomeView: View {
                 .buttonStyle(.pressable)
                 .accessibilityLabel("Back")
             }
-            // Back, the gaps and More and New Tab's capsule on the right.
+    }
+
+    @ViewBuilder
+    private func _phChunk1(_ snapshot: HerdrSnapshot, _ agents: AgentFleet?) -> some View {
+        // Back, the gaps and More and New Tab's capsule on the right.
             RouteTitleMenu(title: asSide ? deviceTitle : title(snapshot), menuShown: asSide || menuShown(snapshot), mark: asSide ? nil : "HerdrMark",
                            subtitle: linkNote(agents, snapshot),
-                           maxWidth: headerWidth > 0 ? max(100, headerWidth - (inTabs && onBack == nil ? 0 : 44 + 4) - 8 - 8 - (asSide && !inTabs ? 0 : (inTabs ? 3 : 2) * 44 + 4)) : nil) {
+                           maxWidth: _routeTitleMaxW) {
                 titleMenu(snapshot)
             }
             .padding(.leading, inTabs && onBack == nil ? 0 : 4)
-            Spacer(minLength: 8)
-            if asSide, !inTabs, !editMode.isEditing {
+    }
+
+    @ViewBuilder
+    private func _phChunk2(_ snapshot: HerdrSnapshot, _ agents: AgentFleet?) -> some View {
+        Spacer(minLength: 8)
+    }
+
+    @ViewBuilder
+    private func _phChunk3(_ snapshot: HerdrSnapshot, _ agents: AgentFleet?) -> some View {
+        if asSide, !inTabs, !editMode.isEditing {
                 // More and New Tab are at the foot, as the chats' are.
                 EmptyView()
             } else if editMode.isEditing {
@@ -2320,9 +2369,8 @@ struct AgentsHomeView: View {
                         .task { await fleet?.loadAgents() }
                 }
             }
-        }
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { headerWidth = $0 }
     }
+
 
     /// The computer whose agents these are, as the chats' list names it.
     private var deviceTitle: String { app.switcherTitle ?? app.pairing?.title ?? "Alma" }
@@ -3377,7 +3425,8 @@ private struct WorkspaceBar<Menu: View>: View {
     @ViewBuilder var menu: (HerdrWorkspace) -> Menu
     @AppStorage("agents.sortSpaces") private var spaceSort = AgentSort.herdr
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let pinnedSet = Set(pinned)
         ScrollViewReader {proxy in
             WithPerceptionTracking {
@@ -3402,6 +3451,8 @@ private struct WorkspaceBar<Menu: View>: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func chip(_ title: String, machine: String? = nil, id: String, muted isMuted: Bool = false, pinned isPinned: Bool = false, waiting: Bool) -> some View {
         let on = selected == id
@@ -3801,7 +3852,8 @@ private struct NewWorkspaceSheet: View {
     }()
     @AppStorage("newProject.showHidden") private var showHidden = false
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         NavigationStack(path: $browse) {
             Form {
                 if computers.count > 1 {
@@ -3949,7 +4001,7 @@ private struct NewWorkspaceSheet: View {
             await agents.loadAgents()
             if let a = agent, !agents.startable.contains(a) { agent = agents.startable.first }
         }
-        .onChangeCompat(of: computerID) {
+        .onChangeCompat(of: computerID) { _, _ in
             folder = ""
             extraDirs = []
             extraTyped = ""
@@ -3957,6 +4009,8 @@ private struct NewWorkspaceSheet: View {
             if let a = agent, !agents.startable.contains(a) { agent = agents.startable.first }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     /// The folder's last component, the name herdr would show anyway.
     private var defaultName: String {

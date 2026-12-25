@@ -322,7 +322,7 @@ struct AgentFindBar: View {
         .padding(.horizontal, Theme.Spacing.gutter)
         .padding(.bottom, 8)
         .onAppear { focused = true }
-        .onChangeCompat(of: focusRequest) { focused = true }
+        .onChangeCompat(of: focusRequest) { _, _ in focused = true }
     }
 
     var body: some View { WithPerceptionTracking { _observedBody } }

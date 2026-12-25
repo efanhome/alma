@@ -59,7 +59,8 @@ struct AgentDockSheet: View {
         Tab.allCases.filter { $0 == tab || ($0.feature.map(app.settings.shows) ?? true) }
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         NavigationStack(path: $path) {
             ZStack {
                 switch tab {
@@ -143,6 +144,8 @@ struct AgentDockSheet: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func refresh() async {
         switch tab {
@@ -274,7 +277,8 @@ private struct AgentDockFileChanges: View {
         return changes.files.first { AgentDockPaths.resolve($0.path, cwd: model.cwd) == path }
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let file = self.file
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 12) {
@@ -318,6 +322,8 @@ private struct AgentDockFileChanges: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 }
 
 // MARK: - Git
@@ -327,7 +333,8 @@ private struct AgentDockGit: View {
     @State private var discarding: GitFile?
     @FocusState private var messageFocused: Bool
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Group {
             if !model.resolved {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -369,6 +376,8 @@ private struct AgentDockGit: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     // Calm at a glance (the user, of the first cut: "这个页面太丑了"): the
     // branch on one quiet line, the commit field only once something is
@@ -683,7 +692,8 @@ private struct AgentDockGitDiff: View {
 
     private static let rowCap = 2000
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Group {
             if let rows, !rows.isEmpty {
                 ScrollView {
@@ -749,6 +759,8 @@ private struct AgentDockGitDiff: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 }
 
 // MARK: - Terminal

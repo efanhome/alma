@@ -29,7 +29,8 @@ struct AgentScrubber: View {
     /// column.
     private var head: CGFloat { grid.columns.count > 1 ? Self.headerHeight : 0 }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         GeometryReader {box in
             WithPerceptionTracking {
                 let layout = layout(in: box.size)
@@ -55,6 +56,8 @@ struct AgentScrubber: View {
         }
         #endif
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private struct Layout {
         var frame: CGRect

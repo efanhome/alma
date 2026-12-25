@@ -805,7 +805,7 @@ struct ComposerView: View {
             // Text being edited is the old message, not the draft.
             if model.editing == nil, let draftKey { ComposerDrafts.save(draftKey, ComposerReferences.materialize(new, tokens: tokens), mac: model.mac) }
         }
-        .onChangeCompat(of: attachments.map(\.id)) {
+        .onChangeCompat(of: attachments.map(\.id)) { _, _ in
             guard model.editing == nil, let draftKey else { return }
             Self.keptAttachments[MacScope.key(draftKey, model.mac)] = attachments.isEmpty ? nil : attachments
         }

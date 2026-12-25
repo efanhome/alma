@@ -11,7 +11,8 @@ struct DevAppearanceSurface: View {
     @State private var showSettings = ProcessInfo.processInfo.environment["ALMA_DEV_APPEARANCE_SHEET"] != "0"
     @State private var text = ""
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         NavigationStack {
             List {
                 Button("Open Settings") { showSettings = true }
@@ -28,6 +29,8 @@ struct DevAppearanceSurface: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 }
 
 /// A 4pt view whose accessibility value says what it resolved to:

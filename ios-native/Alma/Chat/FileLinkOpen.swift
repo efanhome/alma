@@ -89,7 +89,8 @@ private struct FileLinkSheet: View {
 
     private var name: String { (path as NSString).lastPathComponent }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         NavigationStack {
             Group {
                 if let source, source.previewable {
@@ -124,14 +125,16 @@ private struct FileLinkSheet: View {
             }
         }
         .tint(Theme.accent)
-        .sheet(item: $shared) { _pw0 in
+        .sheet(item: $shared) { itemValue in
         WithPerceptionTracking {
-                ActivitySheet(urls: _pw0.urls)
+                ActivitySheet(urls: itemValue.urls)
             
         }
     }
         .task { await load() }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func load() async {
         guard source == nil else { return }

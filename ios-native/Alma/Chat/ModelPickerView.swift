@@ -74,7 +74,8 @@ struct ModelPickerView: View {
         if let threadId { Task { await app.setThreadEffort(threadId, to: level) } }
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let shared = Self.sharedNames(app.models)
         NavigationStack(path: $path) {
             List {
@@ -113,7 +114,7 @@ struct ModelPickerView: View {
                 WithPerceptionTracking {
                     if let s = selected {
                         EffortPage(model: s.name, levels: Self.levels(s), selection: effort, onSelect: setEffort,
-                                   fast: s.fast ? Binding(get: { fastOn }, set: setFast) : nil, done: { dismiss() })
+                                   fast: s.fast ? Binding(get: { fastOn }, set: { v in setFast(v) }) : nil, done: { dismiss() })
                     }
                 }
             }
@@ -134,6 +135,8 @@ struct ModelPickerView: View {
         }
         #endif
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     /// The model in use: highlighted, with its level beside it. A favorite is
     /// listed twice (Favorites and its provider); only the first one is
@@ -212,7 +215,7 @@ struct ModelPickerView: View {
     }
 
     private var fastRow: some View {
-        Toggle(isOn: Binding(get: { fastOn }, set: setFast)) {
+        Toggle(isOn: Binding(get: { fastOn }, set: { v in setFast(v) })) {
             Text("Fast")
                 .font(.body)
                 .foregroundStyle(Theme.Text.primary)
@@ -384,7 +387,8 @@ private struct EffortSlider: View {
 
     private let height: CGFloat = 44
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         GeometryReader {geo in
             WithPerceptionTracking {
                 let n = max(levels.count, 1)
@@ -424,4 +428,6 @@ private struct EffortSlider: View {
         }
         .accessibilityIdentifier("effortSlider")
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 }

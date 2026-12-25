@@ -32,9 +32,10 @@ struct BoardsView: View {
         store.boards.contains { $0.id == openID } ? openID : store.boards.first?.id
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let board = store.board
-        Group {
+        let _boardBase: some View = Group {
             if wide {
                 VStack(spacing: 0) {
                     ForEach(board?.syncErrors ?? [], id: \.self) { BoardIssuesErrorLine(message: $0).padding(.horizontal, Theme.Spacing.gutter) }
@@ -47,6 +48,8 @@ struct BoardsView: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .background(Theme.Surface.background.ignoresSafeArea())
         .overlay { emptyState }
+
+        _boardBase
         .animation(Motion.snappy, value: store.cards)
         .routeTitle(board?.name ?? String(localized: "Boards"), menuShown: !store.boards.isEmpty) { switcher }
         .navigationBarTitleDisplayMode(.inline)
@@ -84,9 +87,9 @@ struct BoardsView: View {
                 if let board { BoardCardSheet(board: board) { if !wide { column = .todo } } }
             }
         }
-        .sheet(isPresented: $creatingBoard) { _pw0 in
+        .sheet(isPresented: $creatingBoard) {
         WithPerceptionTracking {
-                BoardSettingsSheet(board: nil) { openID = _pw0 }
+                BoardSettingsSheet(board: nil) { openID = $0 }
             
         }
     }
@@ -130,6 +133,8 @@ struct BoardsView: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     // MARK: Phone
 
@@ -392,7 +397,8 @@ struct BoardColumnBar: View {
     let store: BoardStore
     @Binding var selected: BoardColumn
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         // Four chips are wider than a phone: the chosen one scrolls into view.
         ScrollViewReader {reader in
             WithPerceptionTracking {
@@ -412,6 +418,8 @@ struct BoardColumnBar: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func chip(_ c: BoardColumn) -> some View {
         let on = selected == c
@@ -498,10 +506,10 @@ private struct BoardColumnsView<CardMenu: View>: View {
             .padding(.horizontal, 6)
             .frame(height: 28)
             ScrollView(.vertical, showsIndicators: false) {
-                LazyVStack(spacing: 8) { _pw0 in
+                LazyVStack(spacing: 8) {
         WithPerceptionTracking {
                         ForEach(cards) { card in
-                            tile(card, in: c, others: cards.filter { _pw0.id != card.id })
+                            tile(card, in: c, others: cards.filter { $0.id != card.id })
                         }
                     
         }

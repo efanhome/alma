@@ -73,7 +73,8 @@ struct RoutinesView: View {
     /// "New": the chat is where a routine is made.
     var onNew: () -> Void = {}
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 headline
@@ -138,6 +139,8 @@ struct RoutinesView: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     @ViewBuilder
     private var headline: some View {
@@ -391,7 +394,8 @@ struct RoutineDetailView: View {
         Self.effortOptions(for: current, models: app.models)
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let current = self.current
         let look = RoutineLook.of(current)
         let modelLabel = current.model.map { id in app.models.first { $0.id == id }?.name ?? id }
@@ -534,6 +538,8 @@ struct RoutineDetailView: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 }
 
 /// A five-field cron expression, read into the values each field allows.

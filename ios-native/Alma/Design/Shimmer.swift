@@ -140,7 +140,8 @@ struct ShimmerSweep: UIViewRepresentable {
 struct ShaderShimmer<Content: View>: View {
     let content: Content
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 60)) {timeline in
             WithPerceptionTracking {
                 let phase = timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: ShimmerSweep.period) / ShimmerSweep.period
@@ -148,6 +149,8 @@ struct ShaderShimmer<Content: View>: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 }
 
 /// One frame of it.

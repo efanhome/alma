@@ -1454,8 +1454,8 @@ private struct TurnRailSync: ViewModifier {
     @ViewBuilder
     func _observedBody(content: Content) -> some View {
         content
-            .onChangeCompat(of: atBottom) { sync() }
-            .onChangeCompat(of: marksKey, initial: true) { sync() }
+            .onChangeCompat(of: atBottom) { _, _ in sync() }
+            .onChangeCompat(of: marksKey, initial: true) { _, _ in sync() }
             .onDisappear { onLeave() }
     }
 
@@ -1510,7 +1510,8 @@ struct ThinkingIndicator: View {
     var retry: RetryStatus? = nil
     var compacting = false
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         if let retry, !compacting {
             TimelineView(.explicit(retry.countdownSchedule())) {ctx in
                 WithPerceptionTracking {
@@ -1542,6 +1543,8 @@ struct ThinkingIndicator: View {
             .accessibilityLabel(compacting ? "Compacting the conversation…" : "Thinking")
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 }
 
 struct StoppedSteersRow: View {
@@ -1603,7 +1606,8 @@ struct ErrorRow: View {
     @State private var detailsOpen = false
     @State private var copied = false
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let split = ErrorDisclosure.split(text)
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top, spacing: 8) {
@@ -1685,6 +1689,8 @@ struct ErrorRow: View {
         .background(Theme.Surface.code, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .padding(.horizontal, Theme.Spacing.gutter)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 }
 
 /// Mutable scroll bookkeeping that must not invalidate the view.

@@ -11,7 +11,8 @@ struct DevSwitchesSurface: View {
     @State private var hidden = true
     @State private var sheet = ProcessInfo.processInfo.environment["ALMA_DEV_SWITCHES_SHEET"] == "1"
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         NavigationStack {
             Form {
                 Section {
@@ -39,5 +40,7 @@ struct DevSwitchesSurface: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 }
 #endif

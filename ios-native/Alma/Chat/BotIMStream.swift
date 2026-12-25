@@ -270,7 +270,8 @@ struct BotIMRow: View {
     private var ink: Color { info.side == .mine ? Theme.Bubble.userText : Theme.Text.primary }
     private var fill: Color { info.side == .mine ? Theme.Bubble.user : Theme.Surface.card }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(alignment: .leading, spacing: 0) {
             if let stamp = info.stamp {
                 Text(stamp)
@@ -318,6 +319,8 @@ struct BotIMRow: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     /// A bubble that can be answered: in a thread, and already on the Mac.
     private var actionable: Bool { thread != nil && !message.isOptimistic }

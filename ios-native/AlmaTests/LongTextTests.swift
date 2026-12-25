@@ -87,7 +87,7 @@ final class LongTextTests: XCTestCase {
     /// A 120 KB reply in a chat row: its head and the note, quickly.
     @MainActor
     func testALongReplyShowsItsHead() throws {
-        let took = try show(ScrollView { MarkdownText(text: Self.longReply()).padding(16) }.defaultScrollAnchor(.bottom), "row")
+        let took = try show(ScrollView { MarkdownText(text: Self.longReply()).padding(16) }.compatDefaultScrollAnchorBottom(), "row")
         XCTAssertLessThan(took, 6, "laying out the row took \(took)s")
     }
 

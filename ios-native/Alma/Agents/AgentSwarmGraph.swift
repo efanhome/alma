@@ -98,7 +98,8 @@ struct SwarmGraph: View {
 
     private var replayEnd: Double { Double(snap.posts.count + 4) * SwarmGraphMath.replayStep }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !animating)) {tl in
             WithPerceptionTracking {
                 let now = tl.date
@@ -134,6 +135,8 @@ struct SwarmGraph: View {
         .gesture(SpatialTapGesture().onEnded { tap(at: $0.location) })
         .accessibilityElement(children: .contain)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     /// Frames are drawn only while something moves.
     private var animating: Bool {

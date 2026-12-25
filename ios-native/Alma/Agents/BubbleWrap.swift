@@ -215,7 +215,7 @@ struct BubbleWrapSheet: View {
         }
         #endif
         .onDisappear { sound.stop() }
-        .onChangeCompat(of: game) { showKept = false; viewing = nil }
+        .onChangeCompat(of: game) { _, _ in showKept = false; viewing = nil }
         #if DEBUG
         .onAppear {
             // ALMA_DEV_BUBBLES=kept: a few sheets kept already, for a still.
@@ -274,7 +274,7 @@ struct BubbleWrapSheet: View {
             }
             .contentShape(Rectangle())
         }
-        .onChangeCompat(of: game) { Haptics.selection() }
+        .onChangeCompat(of: game) { _, _ in Haptics.selection() }
         .accessibilityIdentifier("agentGameSwitcher")
     }
 

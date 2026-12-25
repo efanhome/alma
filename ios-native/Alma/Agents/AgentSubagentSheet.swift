@@ -267,7 +267,8 @@ struct SubagentPill: View {
     @Binding var expanded: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Button {
             withAnimation(SubagentMotion.morph(reduceMotion)) { expanded.toggle() }
         } label: {
@@ -306,6 +307,8 @@ struct SubagentPill: View {
         .accessibilityLabel(count == 1 ? "1 subagent working" : "\(count) subagents working")
         .accessibilityHint(expanded ? "Hides the list" : "Shows each subagent")
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 }
 
 private struct SubagentFaceSlot: PreferenceKey {
@@ -515,7 +518,8 @@ private struct SubagentExpression: View {
     ]
     private static let loop = beats.reduce(0) { $0 + $1.hold }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         if still {
             frame(1)
         } else {
@@ -528,6 +532,8 @@ private struct SubagentExpression: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func frame(_ n: Int) -> some View {
         Image("SubagentFace\(n)")

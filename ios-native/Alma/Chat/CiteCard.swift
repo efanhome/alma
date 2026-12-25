@@ -513,7 +513,7 @@ struct CiteMarkable: ViewModifier {
                 // Find moved onto this paragraph's match: it pops once. Built
                 // only now (scrolled into view for it), it pops if the move
                 // was a moment ago.
-                .onChangeCompat(of: find.pop) { if current != nil { pop() } }
+                .onChangeCompat(of: find.pop) { _, _ in if current != nil { pop() } }
                 .onAppear { if current != nil, Date().timeIntervalSince(find.popAt) < AgentFind.popLate { pop() } }
         } else {
             content

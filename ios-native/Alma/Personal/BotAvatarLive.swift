@@ -106,17 +106,20 @@ enum BotLive {
                 pts.append(to)
             case .quadCurve(let to, let c):
                 for i in 1...24 {
-                    let t = CGFloat(i) / 24, u = 1 - t
-                    pts.append(CGPoint(x: u * u * cur.x + 2 * u * t * c.x + t * t * to.x,
-                                       y: u * u * cur.y + 2 * u * t * c.y + t * t * to.y))
+                    let t: CGFloat = CGFloat(i) / 24, u: CGFloat = 1 - t
+                    let a: CGFloat = u * u, b: CGFloat = 2 * u * t, d: CGFloat = t * t
+                    let px: CGFloat = a * cur.x + b * c.x + d * to.x
+                    let py: CGFloat = a * cur.y + b * c.y + d * to.y
+                    pts.append(CGPoint(x: px, y: py))
                 }
                 cur = to
             case .curve(let to, let c1, let c2):
                 for i in 1...24 {
-                    let t = CGFloat(i) / 24, u = 1 - t
-                    let a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t
-                    pts.append(CGPoint(x: a * cur.x + b * c1.x + c * c2.x + d * to.x,
-                                       y: a * cur.y + b * c1.y + c * c2.y + d * to.y))
+                    let t: CGFloat = CGFloat(i) / 24, u: CGFloat = 1 - t
+                    let a: CGFloat = u * u * u, b: CGFloat = 3 * u * u * t, cc: CGFloat = 3 * u * t * t, d: CGFloat = t * t * t
+                    let px: CGFloat = a * cur.x + b * c1.x + cc * c2.x + d * to.x
+                    let py: CGFloat = a * cur.y + b * c1.y + cc * c2.y + d * to.y
+                    pts.append(CGPoint(x: px, y: py))
                 }
                 cur = to
             case .closeSubpath:
@@ -392,7 +395,8 @@ struct BotLiveFace: View {
     @State private var anim: BotLiveAnim?
     @State private var settle = 0
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let still = reduceMotion
         // Shown already in its mood: nothing to play (lists build rows anew
         // as they scroll).
@@ -423,6 +427,8 @@ struct BotLiveFace: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private var shapeIndex: Int { BotAvatarShape.allCases.firstIndex(of: shape) ?? 0 }
 

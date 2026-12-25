@@ -229,7 +229,8 @@ struct PhoneHerdrStack<Other: View>: View {
         self.other = other
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         @CompatBindable var nav = nav
         let covered = !nav.herdrPath.isEmpty
         NavigationStack(path: $nav.herdrPath) {
@@ -250,6 +251,8 @@ struct PhoneHerdrStack<Other: View>: View {
             LastAgentPage.note(page, key: lastPageKey)
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     @ViewBuilder
     private func page(_ id: String) -> some View {

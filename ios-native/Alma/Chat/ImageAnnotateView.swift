@@ -283,7 +283,8 @@ struct ImageAnnotateView: View {
     }
     private var color: Color { Color(hex: colorHex) ?? .red }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         ZStack {
             Color.black.ignoresSafeArea()
             stage
@@ -306,6 +307,8 @@ struct ImageAnnotateView: View {
             #endif
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     // MARK: Top bar
 

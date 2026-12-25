@@ -71,7 +71,8 @@ struct MemoryView: View {
     @State private var model = MemoriesModel()
     @State private var showAll = false
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 headline
@@ -128,6 +129,8 @@ struct MemoryView: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     @ViewBuilder
     private var headline: some View {

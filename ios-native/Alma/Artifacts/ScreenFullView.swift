@@ -229,8 +229,8 @@ struct ScreenFullView: View {
     /// "Fit to phone screen" is on and the Mac can make the display.
     private var fitsPhone: Bool { fitPhone && live.phoneDisplayOffered }
 
-    var _observedBody: some View {
-        ZStack {
+                private var _observedBody: some View {
+        let _seg0: some View = ZStack {
             Color.black.ignoresSafeArea()
                 .modifier(ScreenLaptopReach(progress: progress, reach: reach))
                 .opacity(veil)
@@ -311,6 +311,8 @@ struct ScreenFullView: View {
             .padding(.leading, housing.left > 0 ? 8 : 14)
             .padding(.bottom, 8)
         }
+
+        let _seg1: some View = _seg0
         .animation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.2), value: keyboardButtonShown)
         .animation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.2), value: floatingCloseShown)
         .overlay {
@@ -328,6 +330,8 @@ struct ScreenFullView: View {
                     .transition(.opacity)
             }
         }
+
+        let _seg2: some View = _seg1
         .animation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.2), value: railed)
         // Games: held keys over the picture, or a controller's note while
         // none is connected. Out of the way of typing.
@@ -352,11 +356,15 @@ struct ScreenFullView: View {
             }
         }
         .animation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.2), value: gameRaw)
+
+        let _seg3: some View = _seg2
         .onChangeCompat(of: game == .controller && live.bound, initial: true) { _, on in
             if on { gameController.start(live) } else { gameController.stop() }
         }
         .onDisappear { gameController.stop() }
         .animation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.2), value: live.keyboardShown)
+
+        let _seg4: some View = _seg3
         .onGeometryChange(for: Bool.self) { $0.size.width > $0.size.height } action: { wide = $0 }
         .background {
             // The window's insets change with the status bar going and the
@@ -367,6 +375,8 @@ struct ScreenFullView: View {
                 } action: { _ in housing = ScreenHousing.read(Self.keyWindow) }
         }
         .onChangeCompat(of: flat) { _, now in if !now { chromeShown = false } }
+
+        let _seg5: some View = _seg4
         // The Control picker covers the page: the bar goes away under it,
         // not left standing over the dimmed picture when it closes.
         .onChangeCompat(of: live.targetPickerOn) { _, on in
@@ -385,11 +395,15 @@ struct ScreenFullView: View {
             // it was at the hand's last move (an older posture).
             handIdle += 1
         }
-        .onChangeCompat(of: handIdle) { letGo() }
-        .onChangeCompat(of: restTick) { rest(restEnd) }
+
+        let _seg6: some View = _seg5
+        .onChangeCompat(of: handIdle) { _, _ in letGo() }
+        .onChangeCompat(of: restTick) { _, _ in rest(restEnd) }
         .onChangeCompat(of: hostFolded) { _, now in
             if now != nil { laptopChoice = DevFlags.screenLaptop ? true : nil }
         }
+
+        let _seg7: some View = _seg6
         .onChangeCompat(of: laptop, initial: true) { old, on in
             enterLaptop(on, changed: old != on)
             guard old != on else { return }
@@ -420,14 +434,20 @@ struct ScreenFullView: View {
             .ignoresSafeArea(.container, edges: keysBarSpansRightColumn ? .trailing : [])
         }
         .animation(Motion.snappy, value: live.locked)
+
+        let _seg8: some View = _seg7
         .animation(Motion.snappy, value: live.unlockAtComputer)
         .animation(Motion.snappy, value: live.mouseHintShown)
         .onChangeCompat(of: live.hasPicture, initial: true) { _, has in if has { live.offerHint() } }
+
+        let _seg9: some View = _seg8
         .animation(Motion.snappy, value: live.dictation.state != .idle)
         // The Control picker, drawn over the page (see ScreenTargetPanel),
         // above both bars.
         .overlay { ScreenTargetPanel(live: live, host: .fullScreen) }
         .overlay { ScreenWindowWallPanel(live: live) }
+
+        let _seg10: some View = _seg9
         // Flat, nothing of the phone's own over the picture: no status bar,
         // the home indicator fading, and every edge the picture reaches
         // answers the picture first: a pull from the top (the Mac's menu
@@ -436,6 +456,8 @@ struct ScreenFullView: View {
         .statusBarHidden(landscape || flat)
         .persistentSystemOverlays(flat ? .hidden : .automatic)
         .defersSystemGestures(on: flat ? .all : [])
+
+        let _seg11: some View = _seg10
         .preferredColorScheme(.dark)
         .onAppear {
             arrive()
@@ -495,7 +517,10 @@ struct ScreenFullView: View {
                 }
             }
         }
+
+        return _seg11
     }
+
 
     var body: some View { WithPerceptionTracking { _observedBody } }
 

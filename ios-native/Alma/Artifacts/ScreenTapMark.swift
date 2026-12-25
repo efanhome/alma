@@ -33,7 +33,8 @@ struct ScreenTapMarks: View {
     let offset: CGSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         TimelineView(.animation) {timeline in
             WithPerceptionTracking {
                 Canvas { ctx, _ in
@@ -60,4 +61,6 @@ struct ScreenTapMarks: View {
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 }

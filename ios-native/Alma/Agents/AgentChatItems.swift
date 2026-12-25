@@ -518,7 +518,8 @@ private struct AssistantText: View {
     @Environment(\.herdrBranch) private var branch
     @Environment(\.herdrBranching) private var branching
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         #if DEBUG
         let _ = DevPerf.row(1)
         #endif
@@ -607,6 +608,8 @@ private struct AssistantText: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 }
 
 private struct UserBubble: View {
@@ -624,7 +627,8 @@ private struct UserBubble: View {
     @Environment(\.herdrBranch) private var branch
     @Environment(\.herdrBranching) private var branching
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         #if DEBUG
         let _ = DevPerf.row(2)
         #endif
@@ -734,6 +738,8 @@ private struct UserBubble: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 }
 
 /// The board context Alma put under a card's task: folded to one quiet
@@ -1466,7 +1472,8 @@ struct AgentToolCard: View {
     /// A subagent opens its own transcript rather than unfolding its prompt.
     private var subagentPane: String? { tool.name == "Agent" || tool.name == "Task" ? paneID : nil }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         #if DEBUG
         let _ = DevPerf.row(3)
         #endif
@@ -1520,6 +1527,8 @@ struct AgentToolCard: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     /// The icon's column and its gap: details line up under the name.
     private static let indent: CGFloat = 26
@@ -1832,7 +1841,8 @@ struct AgentTurnFooter: View {
     @Environment(\.herdrRetry) private var retry
     private let voice = VoiceOut.shared
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let speakID = "hdc:\(end.id.isEmpty ? String(end.text.hashValue) : end.id)"
         let phase = voice.phase(of: speakID)
         HStack(spacing: 8) {
@@ -1928,6 +1938,8 @@ struct AgentTurnFooter: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     static func duration(_ t: TimeInterval) -> String {
         let s = Int(t.rounded())

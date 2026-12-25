@@ -108,7 +108,8 @@ struct SettingsView: View {
         }
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         NavigationStack {
             List {
                 Section {
@@ -233,9 +234,9 @@ struct SettingsView: View {
                 } footer: {
                     Text(notificationsFooter)
                 }
-                .onChangeCompat(of: notifyLevel) { app.notifyPrefsChanged() }
-                .onChangeCompat(of: notifySound) { app.notifyPrefsChanged() }
-                .onChangeCompat(of: notifyBatch) { app.notifyPrefsChanged() }
+                .onChangeCompat(of: notifyLevel) { _, _ in app.notifyPrefsChanged() }
+                .onChangeCompat(of: notifySound) { _, _ in app.notifyPrefsChanged() }
+                .onChangeCompat(of: notifyBatch) { _, _ in app.notifyPrefsChanged() }
                 if app.bots.supported {
                     Section("Personal Bots & Rooms") {
                         NavigationLink {
@@ -469,7 +470,7 @@ struct SettingsView: View {
                             Text("Relay only").tag(RoutePreference.relayOnly)
                             Text("Tailscale only").tag(RoutePreference.tailnetOnly)
                         }
-                        .onChangeCompat(of: routePreference) {
+                        .onChangeCompat(of: routePreference) { _, _ in
                             NotificationCenter.default.post(name: RoutePreference.changed, object: nil)
                         }
                         Toggle("Local Wi-Fi notice", isOn: $localRouteNotice)
@@ -538,6 +539,8 @@ struct SettingsView: View {
         // No `.preferredColorScheme` here: the window's override (Appearance)
         // already reaches this sheet, and a nil one would leave it pinned.
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 }
 
 /// The faces the Terminal tab can use, each previewed as a prompt line so

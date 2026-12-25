@@ -25,10 +25,11 @@ struct AgentModelButton: View {
 
     private var modelID: String? { state.model ?? state.unlisted }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         if state.showsModel {
             button
-                .onChangeCompat(of: request) { choosingModel = true }
+                .onChangeCompat(of: request) { _, _ in choosingModel = true }
                 .sheet(isPresented: $choosingModel) {
                     WithPerceptionTracking {
                         AgentModelSheet(state: state, onModel: onModel)
@@ -57,6 +58,8 @@ struct AgentModelButton: View {
                 #endif
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     @ViewBuilder
     private var button: some View {
@@ -113,7 +116,8 @@ struct AgentModelSheet: View {
     private var long: Bool { launch.models.count > 12 }
     private var picked: String? { state.model }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         NavigationStack {
             ScrollViewReader {proxy in
                 WithPerceptionTracking {
@@ -151,6 +155,8 @@ struct AgentModelSheet: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     @ViewBuilder
     private var list: some View {

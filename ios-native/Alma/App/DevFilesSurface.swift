@@ -55,7 +55,8 @@ final class DevFileSource: FileSource {
 
 struct DevFilesSurface: View {
     @State private var source = DevFileSource()
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         NavigationStack {
             // ALMA_DEV_FILES_FOLDER / ALMA_DEV_FILES_FILE=<path>: where a tap
             // through the list lands, for shots without taps.
@@ -79,5 +80,7 @@ struct DevFilesSurface: View {
         }
         .tint(Theme.accent)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 }
 #endif

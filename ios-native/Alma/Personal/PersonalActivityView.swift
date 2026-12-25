@@ -61,7 +61,8 @@ struct PersonalActivitySection: View {
     let model: PersonalActivityModel
     @State private var showRules = false
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         if model.available, let o = model.overview {
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(model.approvals) { a in approvalCard(a) }
@@ -82,6 +83,8 @@ struct PersonalActivitySection: View {
             updateMacCard
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private var updateMacCard: some View {
         HStack(alignment: .top, spacing: 12) {

@@ -49,7 +49,8 @@ struct ComputerFolderPage: View {
         return last.isEmpty ? listing.path : last
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         List {
             if let listing {
                 Section {
@@ -164,6 +165,8 @@ struct ComputerFolderPage: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     /// Makes the folder named in the alert here, then steps into it: a new
     /// folder is made to be picked.

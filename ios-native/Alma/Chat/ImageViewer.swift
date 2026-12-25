@@ -97,7 +97,8 @@ struct ImageLightboxView: View {
 
     private var api: AlmaAPI? { app?.api(on: computer) }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         ZStack {
             Color.black
                 .opacity(1 - Double(pullProgress) * 0.85)
@@ -142,6 +143,8 @@ struct ImageLightboxView: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     /// The open image with its neighbours on either side, a swipe away.
     private var pager: some View {
@@ -561,7 +564,8 @@ private struct ZoomableImage: View {
     static let maxScale: CGFloat = 4
     private var maxScale: CGFloat { Self.maxScale }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         GeometryReader {geo in
             WithPerceptionTracking {
                 let fitted = fittedSize(in: geo.size)
@@ -579,6 +583,8 @@ private struct ZoomableImage: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func fittedSize(in bounds: CGSize) -> CGSize {
         guard image.size.width > 0, image.size.height > 0 else { return bounds }

@@ -163,7 +163,8 @@ struct AppIconThumbnail: View {
 struct AppIconPicker: View {
     @Environment(\.scenePhase) private var scenePhase
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let store = AppIconStore.shared
         List {
             Section {
@@ -236,4 +237,6 @@ struct AppIconPicker: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 }

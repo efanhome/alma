@@ -217,7 +217,8 @@ private struct CompactionRow: View {
         return bits.joined(separator: " · ")
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         HStack(spacing: 10) {
             seam
             Button {
@@ -260,6 +261,8 @@ private struct CompactionRow: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private var seam: some View {
         Rectangle()
@@ -408,7 +411,8 @@ private struct UserRow: View {
 
     private var files: [Part] { message.parts.filter { $0.kind == .file } }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let parsed = MessageText.parse(message.plainText, skills: message.metadata.slashSelectedSkills)
         let cite = message.metadata.voice == nil && parsed.imageEdit == nil ? message.metadata.userCite : nil
         let canSwipeReply = SwipeReplyMetrics.canReply(
@@ -569,6 +573,8 @@ private struct UserRow: View {
         }
         .modifier(DeleteMessageConfirm(message: message, thread: thread, isPresented: $deleting))
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 }
 
 /// The typed text with `@[label](alma://…)` mentions set as `@label`, and
@@ -1117,7 +1123,8 @@ private struct AssistantRow: View {
         )
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(alignment: .leading, spacing: 10) {
             if let botAuthor {
                 BotAuthorHeader(author: botAuthor, mood: streaming ? .thinking
@@ -1180,6 +1187,8 @@ private struct AssistantRow: View {
         }
         .modifier(DeleteMessageConfirm(message: message, thread: thread, isPresented: $deleting))
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     /// The long-press menu: of the whole message (text nil), or of one of
     /// her bubbles in the messenger look, whose words Copy and Select Text
@@ -2194,7 +2203,8 @@ struct ToolGroupRow: View {
         }
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(parts) { p in
                 Button { open(p) } label: { ToolLine(part: p) }
@@ -2219,6 +2229,8 @@ struct ToolGroupRow: View {
             #endif
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 }
 
 /// The one-line reading of a tool call, mirroring the desktop terse row

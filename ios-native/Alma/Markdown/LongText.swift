@@ -163,7 +163,8 @@ struct LongTextNote: View {
     let shown: String
     @State private var open = false
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("This message is long; showing the first \(LongText.size(shown)) of \(LongText.size(full)).")
                 .font(.footnote)
@@ -179,6 +180,8 @@ struct LongTextNote: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 }
 
 /// All of a long message, laid out a piece at a time as it scrolls in.
@@ -193,7 +196,8 @@ struct LongTextSheet: View {
         pieces = LongText.pieces(text)
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         NavigationStack {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 10) {
@@ -227,6 +231,8 @@ struct LongTextSheet: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 }
 
 extension EnvironmentValues {
@@ -248,7 +254,8 @@ struct LongReplyRow: View, Equatable {
         a.text == b.text && a.last == b.last && a.personal == b.personal && (!a.last || a.message == b.message)
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(alignment: .leading, spacing: 10) {
             SwiftUI.Group {
                 if personal {
@@ -277,6 +284,8 @@ struct LongReplyRow: View, Equatable {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 }
 
 /// What ends a reply, under its last row: in the reply's own row when it is

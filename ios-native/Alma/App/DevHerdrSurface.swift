@@ -58,16 +58,17 @@ struct DevHerdrSurface: View {
     /// (live translation's languages and model, said by the stand-in Mac).
     @State private var showSettings = ProcessInfo.processInfo.environment["ALMA_DEV_HERDR_SETTINGS"] == "1"
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Group {
             if split {
                 if started { ThreadsView() } else { Color.clear }
             } else {
                 NavigationStack(path: $path) {
                     AgentsHomeView()
-                        .navigationDestination(for: String.self) { _pw0 in
+                        .navigationDestination(for: String.self) { routeValue in
         WithPerceptionTracking {
-                AgentRoute.page(for: _pw0)
+                AgentRoute.page(for: routeValue)
             
         }
     }
@@ -206,6 +207,8 @@ struct DevHerdrSurface: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 }
 
 /// The fixed Mac the mockups show: three spaces, agents in every state.

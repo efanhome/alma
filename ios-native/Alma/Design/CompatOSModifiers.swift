@@ -40,19 +40,9 @@ private struct CompatOnChangeModifier<V: Equatable>: ViewModifier {
 }
 
 extension View {
-    /// Replacement for iOS 17 `onChange(of:initial:_:)` (old, new closure).
+    /// Replacement for iOS 17 `onChange(of:initial:_:)` (always passes old, new).
     func onChangeCompat<V: Equatable>(of value: V, initial: Bool = false, _ action: @escaping (V, V) -> Void) -> some View {
         modifier(CompatOnChangeModifier(value: value, initial: initial, action: action))
-    }
-
-    /// Replacement for iOS 17 `onChange(of:initial:_:)` (new-only closure).
-    func onChangeCompat<V: Equatable>(of value: V, initial: Bool = false, _ action: @escaping (V) -> Void) -> some View {
-        modifier(CompatOnChangeModifier(value: value, initial: initial) { _, new in action(new) })
-    }
-
-    /// Replacement for iOS 17 zero-parameter onChange closure.
-    func onChangeCompat<V: Equatable>(of value: V, initial: Bool = false, _ action: @escaping () -> Void) -> some View {
-        modifier(CompatOnChangeModifier(value: value, initial: initial) { _, _ in action() })
     }
 
     /// Fallback for the iOS 17 `.contentTransition(.symbolEffect(.replace))` overload.
@@ -245,6 +235,15 @@ extension View {
     }
 
     @ViewBuilder
+    func compatToolbarRemovingSidebarToggle(_ remove: Bool) -> some View {
+        if #available(iOS 17.0, *) {
+            self.toolbar(removing: remove ? .sidebarToggle : nil)
+        } else {
+            self
+        }
+    }
+
+    @ViewBuilder
     func compatCircleButtonBorderShape() -> some View {
         if #available(iOS 17.0, *) { self.buttonBorderShape(.circle) } else { self.buttonBorderShape(.capsule) }
     }
@@ -309,4 +308,16 @@ func withCompatAnimation(
         withAnimation(animation, body)
         DispatchQueue.main.asyncAfter(deadline: .now() + duration + delay) { completion() }
     }
+}
+
+
+// AttributeGraph evaluates Binding.get, representable updates and Commands
+// outside a view's WithPerceptionTracking scope; silence Perception's Debug-only
+// check there without changing tracking or refresh behavior.
+func _perceptionUnscanned<T>(_ body: () -> T) -> T {
+    _PerceptionLocals.$skipPerceptionChecking.withValue(true, operation: body)
+}
+
+func _perceptionUnscannedCommands<Content: Commands>(@CommandsBuilder _ build: () -> Content) -> Content {
+    _PerceptionLocals.$skipPerceptionChecking.withValue(true, operation: build)
 }

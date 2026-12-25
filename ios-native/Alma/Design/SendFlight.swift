@@ -169,7 +169,8 @@ private struct SendFlightWords<Words: View>: View {
     let landed: () -> Void
     @State private var clock = SendFlightClock()
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         // Driven by the frame clock, not by an animation: an animation
         // started from here only got going a quarter of a second later on
         // the busy frames right after a send (the row laying out, the
@@ -186,6 +187,8 @@ private struct SendFlightWords<Words: View>: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 }
 
 /// The flight's time, a frame at a time. It keeps to the clock through

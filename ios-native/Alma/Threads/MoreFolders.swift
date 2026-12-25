@@ -132,7 +132,8 @@ struct MoreFoldersSheet: View {
     @State private var detent: PresentationDetent = .medium
     @AppStorage("newProject.showHidden") private var showHidden = false
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         NavigationStack(path: $browse) {
             Form {
                 MoreFoldersSection(
@@ -185,6 +186,8 @@ struct MoreFoldersSheet: View {
         }
         .presentationDetents([.medium, .large], selection: $detent)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func commit(_ next: [String], clearsField: Bool = false, thenDismiss: Bool = false) {
         guard !saving, next != folders || thenDismiss else { return }

@@ -23,7 +23,8 @@ struct ScreenSessionSheet: View {
     private static let secondaryInk = Theme.Palette.foreground2
     private static let tertiaryInk = Theme.Text.secondary
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
@@ -68,6 +69,8 @@ struct ScreenSessionSheet: View {
         }
         .accessibilityIdentifier("screen.session")
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     // MARK: The computer
 
@@ -366,7 +369,7 @@ struct ScreenSessionSheet: View {
                 }
             }
             .pickerStyle(.segmented)
-            .onChangeCompat(of: game) { Haptics.selection() }
+            .onChangeCompat(of: game) { _, _ in Haptics.selection() }
             .accessibilityIdentifier("screen.session.games")
             if let m = ScreenGameMode(rawValue: game), m != .off {
                 Text(m.hint)
@@ -488,7 +491,8 @@ extension ScreenFitSize {
 struct ScreenSizePicture: View {
     let size: ScreenFitSize
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         GeometryReader {g in
             WithPerceptionTracking {
                 let f = 1 / size.factor
@@ -516,6 +520,8 @@ struct ScreenSizePicture: View {
         }
         .accessibilityHidden(true)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 }
 
 /// A finger on the screen (direct) or on a trackpad moving a pointer.

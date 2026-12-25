@@ -50,6 +50,9 @@ packages:
   Perception:
     url: https://github.com/pointfreeco/swift-perception
     exactVersion: "2.0.11"
+  XCTestDynamicOverlay:
+    url: https://github.com/pointfreeco/xctest-dynamic-overlay
+    exactVersion: "1.6.0"
 targets:
   Alma:
     type: application
@@ -95,6 +98,8 @@ targets:
       - package: SherpaOnnx
         product: SherpaOnnxC
       - package: Perception
+      - package: XCTestDynamicOverlay
+        product: IssueReporting
     # A Release build from an SDK older than iOS 27 runs letterboxed in a
     # phone-sized window on iPhone Duo's inner display: refuse to make one,
     # whoever archives and however. ~/.local/share/alma-tf/tf.sh archives
@@ -258,6 +263,8 @@ targets:
     dependencies:
       - target: Alma
       - package: Perception
+      - package: XCTestDynamicOverlay
+        product: IssueReporting
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: me.yetone.alma.tests

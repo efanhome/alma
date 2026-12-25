@@ -188,7 +188,8 @@ struct ProvidersSettings: View {
     @State private var adding = false
     @State private var deleting: ProviderConfig?
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         List {
             if let providers {
                 Section {
@@ -248,6 +249,8 @@ struct ProvidersSettings: View {
         .refreshable { await load() }
     }
 
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
     private func load() async {
         guard let api = app.api else { failure = RelayError.notConnected.localizedDescription; return }
         do {
@@ -293,7 +296,8 @@ private struct ProviderDetail: View {
 
     private var p: ProviderConfig? { providers?.first { $0.id == id } }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         List {
             if let p {
                 if !p.isPlugin {
@@ -375,6 +379,8 @@ private struct ProviderDetail: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     @ViewBuilder private func modelsSection(_ p: ProviderConfig) -> some View {
         let rows = p.modelRows

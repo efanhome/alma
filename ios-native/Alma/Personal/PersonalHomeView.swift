@@ -138,7 +138,8 @@ struct PersonalHomeView: View {
     /// Her past conversations, for Past Chats in her face's menu.
     @State private var past: [PersonalPastThread] = []
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         BodyStats.personalHome &+= 1
         return ZStack {
             Theme.Personal.page.ignoresSafeArea()
@@ -312,6 +313,8 @@ struct PersonalHomeView: View {
         }
         #endif
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private struct ResolveKey: Equatable { let loaded: Bool; let online: Bool; let pairing: String? }
     private struct RunsKey: Equatable { let rail: Bool; let online: Bool; let tick: Int }

@@ -12,7 +12,8 @@ struct RootView: View {
         unpairedIntent = true
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         @CompatBindable var app = app
         Group {
             #if DEBUG
@@ -147,6 +148,8 @@ struct RootView: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 }
 
 #if DEBUG
@@ -495,7 +498,8 @@ private struct DevMessageSurfaces: View {
         ].compactMap { $0 }
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         ZStack {
             Theme.Surface.background.ignoresSafeArea()
             if screen == "msgsource", let path = ProcessInfo.processInfo.environment["ALMA_DEV_SOURCE_FILE"],
@@ -533,6 +537,8 @@ private struct DevMessageSurfaces: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 }
 #endif
 

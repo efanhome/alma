@@ -181,7 +181,8 @@ struct SimulatorFullView: View {
         self.onSwitch = onSwitch
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         GeometryReader {geo in
             WithPerceptionTracking {
                 ZStack {
@@ -222,6 +223,8 @@ struct SimulatorFullView: View {
             OrientationLock.allow(OrientationLock.base)
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     // MARK: Picture
 

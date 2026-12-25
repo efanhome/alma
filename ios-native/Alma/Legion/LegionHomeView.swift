@@ -63,7 +63,8 @@ struct LegionHomeView: View {
     @State private var deploying: LegionSquadRow?
     @State private var openError: String?
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         List {
             if !ops.isEmpty {
                 Section(String(localized: "legion.home.active", defaultValue: "In operation")) {
@@ -111,6 +112,8 @@ struct LegionHomeView: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     @ViewBuilder private var emptyState: some View {
         if loaded, ops.isEmpty, squads.isEmpty {

@@ -61,7 +61,7 @@ final class PlainProseTests: XCTestCase {
         .environment(\.dynamicTypeSize, size)
         .environment(\.colorScheme, dark ? .dark : .light)
         let host = UIHostingController(rootView: view)
-        host.safeAreaRegions = []
+        if #available(iOS 16.4, *) { host.safeAreaRegions = [] }
         host.overrideUserInterfaceStyle = dark ? .dark : .light
         host.view.backgroundColor = dark ? .black : .white
         let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first

@@ -88,8 +88,9 @@ final class ScreenTouchAlignTests: XCTestCase {
                 let inSight = [CGPoint(x: 1, y: 1), CGPoint(x: l.viewport.width - 1, y: 1), CGPoint(x: 1, y: l.viewport.height - 1),
                                CGPoint(x: l.viewport.width - 1, y: l.viewport.height - 1),
                                CGPoint(x: l.viewport.width / 2, y: l.viewport.height / 2)].map {
-                    CGPoint(x: ($0.x - zoom.offset.width) / (l.fit.width * zoom.scale) * mac.width,
-                            y: ($0.y - zoom.offset.height) / (l.fit.height * zoom.scale) * mac.height)
+                    let dx: CGFloat = ($0.x - zoom.offset.width) / (l.fit.width * zoom.scale)
+                    let dy: CGFloat = ($0.y - zoom.offset.height) / (l.fit.height * zoom.scale)
+                    return CGPoint(x: dx * mac.width, y: dy * mac.height)
                 }
                 for t in Self.targets(mac) + inSight {
                     guard let back = Self.roundTrip(t, mac: mac, drawn: frames, room: form.room.size, zoom: zoom) else { continue }

@@ -95,9 +95,10 @@ final class HedgedDialTests: XCTestCase {
 
     func testCancellingTheCallerReturnsAtOnce() async {
         let started = ContinuousClock.now
-        let dial = Task {
+        let dial = Task.detached {
             try await HedgedDial.run(attempts: 2, stagger: .milliseconds(50), deadline: .seconds(30)) { _ in
-                await Self.hang()
+                try await Task.sleep(for: .seconds(60))
+                return 0
             }
         }
         try? await Task.sleep(for: .milliseconds(200))

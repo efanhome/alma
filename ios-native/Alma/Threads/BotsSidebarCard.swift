@@ -83,7 +83,8 @@ struct LayoutTabBar: View {
     private var items: [ThreadsLayout] { ThreadsLayout.allCases }
     private var activeIndex: Int { items.firstIndex(of: selection) ?? 0 }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let tabs = items
         let count = max(1, tabs.count)
         let currentIdx = activeIndex
@@ -155,6 +156,8 @@ struct LayoutTabBar: View {
         .frame(height: 36)
         .accessibilityElement(children: .contain)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 }
 
 /// The Bots or Rooms header: set as the list's own "Chats" header, with a

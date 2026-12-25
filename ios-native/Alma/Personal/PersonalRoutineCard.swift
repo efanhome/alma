@@ -56,7 +56,8 @@ struct PersonalRoutineCard: View {
     private var routine: Routine? { model.routines.first { $0.id == made.id } }
     private var gone: Bool { model.loaded && model.error == nil && routine == nil }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let shown = routine ?? Routine(made: made)
         let look = RoutineLook.of(shown)
         Button {
@@ -122,6 +123,8 @@ struct PersonalRoutineCard: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func tile(_ key: LocalizedStringKey, _ value: String, big: Bool) -> some View {
         VStack(alignment: .leading, spacing: 2) {

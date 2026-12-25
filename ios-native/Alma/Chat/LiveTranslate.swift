@@ -597,7 +597,7 @@ private struct LiveProseStack<Original: View>: View {
         .onDisappear { hold([]) }
         .onChangeCompat(of: on ? open : []) { _, new in hold(new) }
         // New languages dropped every translation: ask again for these.
-        .onChangeCompat(of: lt.languages) {
+        .onChangeCompat(of: lt.languages) { _, _ in
             let h = held
             hold([])
             hold(h)
@@ -662,7 +662,7 @@ private struct LiveProseTranslated<Original: View>: View {
                 }
             }
         }
-        .onChangeCompat(of: translating, initial: true) {
+        .onChangeCompat(of: translating, initial: true) { _, _ in
             if translating { fades = true }
         }
         .task(id: translating) {
@@ -688,7 +688,7 @@ private struct LiveProseTranslated<Original: View>: View {
             LiveTranslator.shared.release(old)
         }
         // New languages dropped every translation: ask again for these.
-        .onChangeCompat(of: LiveTranslator.shared.languages) {
+        .onChangeCompat(of: LiveTranslator.shared.languages) { _, _ in
             LiveTranslator.shared.release(wanted)
             LiveTranslator.shared.want(wanted)
         }

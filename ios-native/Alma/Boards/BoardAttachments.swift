@@ -13,7 +13,8 @@ struct BoardAttachmentsSection: View {
     private var images: [BoardAttachment] { card.attachments.filter(\.isImage) }
     private var files: [BoardAttachment] { card.attachments.filter { !$0.isImage } }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         if !card.attachments.isEmpty {
             Section("Files") {
                 if !images.isEmpty {
@@ -34,6 +35,8 @@ struct BoardAttachmentsSection: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func full(_ a: BoardAttachment) -> String { BoardAPI.attachmentPath(card: card.id, a.id) }
 

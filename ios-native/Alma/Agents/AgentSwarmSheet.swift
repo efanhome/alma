@@ -331,7 +331,8 @@ private struct SwarmBoard: View {
         return snap.posts.filter { ($0.channel.isEmpty ? "main" : $0.channel) == channel }
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let posts = posts
         VStack(spacing: 0) {
             if !extraChannels.isEmpty { chips }
@@ -376,16 +377,18 @@ private struct SwarmBoard: View {
                     }
                     .scrollDismissesKeyboard(.interactively)
                     .compatDefaultScrollAnchorBottom()
-                    .onChangeCompat(of: posts.last?.seq) {
+                    .onChangeCompat(of: posts.last?.seq) { _, _ in
                         guard atBottom else { return }
                         withAnimation(reduceMotion ? nil : Swarm.enter) { proxy.scrollTo("end", anchor: .bottom) }
                     }
-                    .onChangeCompat(of: channel) { proxy.scrollTo("end", anchor: .bottom) }
+                    .onChangeCompat(of: channel) { _, _ in proxy.scrollTo("end", anchor: .bottom) }
                 }
             }
             composer
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func grouped(_ posts: [SwarmSnapshot.Post], _ i: Int) -> Bool {
         guard i > 0 else { return false }
@@ -659,7 +662,8 @@ private struct SwarmMembers: View {
     let open: (SwarmSnapshot.Member) -> Void
     @State private var killing: SwarmSnapshot.Member?
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         List {
             ForEach(snap.tree(), id: \.member.name) { row in
                 let m = row.member
@@ -706,6 +710,8 @@ private struct SwarmMembers: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 }
 
 private struct SwarmMemberRow: View {

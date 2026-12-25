@@ -80,7 +80,8 @@ struct VoiceInputSettings: View {
     private var downloads = ASRDownloads.shared
     private var selected: DictationEngine { DictationEngine(rawValue: raw) ?? .alma }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         List {
             Section {
                 ForEach(DictationEngine.allCases) { engine in
@@ -188,10 +189,10 @@ struct VoiceInputSettings: View {
             accessToken = keys?.accessToken ?? ""
             resourceID = keys.map { $0.resourceID == DoubaoKeys.defaultResource ? "" : $0.resourceID } ?? ""
         }
-        .onChangeCompat(of: apiKey) { saveKeys(); testResult = nil }
-        .onChangeCompat(of: appID) { saveKeys(); testResult = nil }
-        .onChangeCompat(of: accessToken) { saveKeys(); testResult = nil }
-        .onChangeCompat(of: resourceID) { saveKeys() }
+        .onChangeCompat(of: apiKey) { _, _ in saveKeys(); testResult = nil }
+        .onChangeCompat(of: appID) { _, _ in saveKeys(); testResult = nil }
+        .onChangeCompat(of: accessToken) { _, _ in saveKeys(); testResult = nil }
+        .onChangeCompat(of: resourceID) { _, _ in saveKeys() }
         .confirmationDialog("Remove the \(removing?.title ?? "") model?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible, presenting: removing) {m in
             WithPerceptionTracking {
                 Button("Remove", role: .destructive) {
@@ -205,6 +206,8 @@ struct VoiceInputSettings: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     @ViewBuilder private func modelRow(_ m: ASRModel) -> some View {
         switch downloads.status(m) {

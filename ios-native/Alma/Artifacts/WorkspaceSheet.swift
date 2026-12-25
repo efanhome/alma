@@ -53,7 +53,8 @@ struct WorkspaceSheet: View {
         Tab.allCases.filter { $0 == tab || ($0.feature.map(app.settings.shows) ?? true) }
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         NavigationStack(path: $path) {
             ZStack {
                 switch tab {
@@ -142,6 +143,8 @@ struct WorkspaceSheet: View {
         .onDisappear { ws.disconnect() }
     }
 
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
     /// A tool row asked for a specific file: land on it directly.
     private func consumeOpenRequest() {
         guard let route = ws.openRequest else { return }
@@ -186,7 +189,8 @@ struct FolderView<Route: Hashable>: View {
     /// no chat to take it.
     @Environment(\.herdrFileQuote) private var toChat
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Group {
             if ws.hasNoFolder {
                 CompatContentUnavailableView("No project", systemImage: "folder.badge.questionmark",
@@ -252,9 +256,9 @@ struct FolderView<Route: Hashable>: View {
         .task(id: "\(folder ?? "")|\(ws.folderGeneration)|\(ws.folderError(folder) == nil)") {
             if let folder, !folder.isEmpty, ws.folderError(folder) == nil { await ws.loadFolder(folder) }
         }
-        .sheet(item: $shared) { _pw0 in
+        .sheet(item: $shared) { itemValue in
         WithPerceptionTracking {
-                ActivitySheet(urls: _pw0.urls).presentationDetents([.medium, .large])
+                ActivitySheet(urls: itemValue.urls).presentationDetents([.medium, .large])
             
         }
     }
@@ -280,6 +284,8 @@ struct FolderView<Route: Hashable>: View {
         .navigationBarTitleDisplayMode(.inline)
         .modifier(FolderTitle(title: folder.map { ($0 as NSString).lastPathComponent }))
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private var selectionBar: some View {
         HStack(spacing: 12) {

@@ -370,7 +370,8 @@ struct BotAvatarPickerView: View {
         return c.isEmpty ? BotAvatarColor.defaultHex : c
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let spec = BotAvatarSpec.resolve(avatar: avatar, seed: seed)
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 12) {
@@ -561,6 +562,8 @@ struct BotAvatarPickerView: View {
             blinkTask = nil
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func triggerBlink() {
         blinkTask?.cancel()

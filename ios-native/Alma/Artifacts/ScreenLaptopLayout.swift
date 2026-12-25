@@ -589,7 +589,8 @@ struct ScreenLaptopLayout<Screen: View, Bar: View>: View {
     /// iPhone's), else 0.
     @State private var windowTop: CGFloat = 0
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         GeometryReader {g in
             WithPerceptionTracking {
                 // Read the proxy here, in the body, never in an action closure:
@@ -732,6 +733,8 @@ struct ScreenLaptopLayout<Screen: View, Bar: View>: View {
         .onDisappear { live.releaseKeyboard(owner) }
     }
 
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
     private var aspect: CGFloat { ScreenStage.aspect(of: live) }
 
     /// How tall the picture's room is, unfolded: the reader's height less
@@ -802,7 +805,8 @@ struct ScreenLaptopTrackpad: View {
     /// Back to 1×, offered while zoomed in.
     var onReset: (() -> Void)?
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         RoundedRectangle(cornerRadius: 14, style: .continuous)
             .fill(Theme.Deck.pad)
             .overlay {
@@ -858,6 +862,8 @@ struct ScreenLaptopTrackpad: View {
             .accessibilityLabel("Trackpad")
             .accessibilityIdentifier("screen.trackpad")
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     @MainActor static func handle(_ event: PageTouchSurface.Event, live: ScreenLiveModel) {
         switch event {

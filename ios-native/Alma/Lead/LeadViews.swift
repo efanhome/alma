@@ -226,7 +226,8 @@ struct LeadSheet: View {
         _path = State(initialValue: thread.map { [$0] } ?? [])
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         NavigationStack(path: $path) {
             List {
                 goalSection
@@ -320,6 +321,8 @@ struct LeadSheet: View {
         .onDisappear { saveGoal() }
         .onChangeCompat(of: model.links?.lead?.active) { _, _ in modeOverride = nil }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private var sortMenu: some View {
         Menu {

@@ -102,7 +102,7 @@ final class ProseParityTests: XCTestCase {
                         }
                         native += 1
                         let host = UIHostingController(rootView: Theirs(block: block, width: width).environment(\.dynamicTypeSize, size))
-                        host.safeAreaRegions = []
+                        if #available(iOS 16.4, *) { host.safeAreaRegions = [] }
                         host.view.backgroundColor = .systemBackground
                         // MarkdownUI learns its margins from the first pass.
                         let root = window.rootViewController!.view!
@@ -192,7 +192,7 @@ final class ProseParityTests: XCTestCase {
                         let layout = ProseLayout(doc, width: width, metrics: metrics, scale: 3)
                         let host = UIHostingController(rootView: PlainProseView(prose: written).frame(width: width, alignment: .leading)
                             .frame(maxHeight: .infinity, alignment: .top).environment(\.dynamicTypeSize, size))
-                        host.safeAreaRegions = []
+                        if #available(iOS 16.4, *) { host.safeAreaRegions = [] }
                         host.view.backgroundColor = .systemBackground
                         let theirs = host.sizeThatFits(in: CGSize(width: width, height: 0))
                         if abs(theirs.height - layout.height) > 0.34 { off.append("\(id): height \(layout.height), written \(theirs.height)") }

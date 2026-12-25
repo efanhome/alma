@@ -20,21 +20,23 @@ struct AlmaCommands: Commands {
     let app: AppModel
 
     var body: some Commands {
-        CommandGroup(replacing: .newItem) {
-            Button("New Chat") { app.keyRequest = KeyRequest(command: .newChat) }
-                .keyboardShortcut("n")
-                .disabled(app.pairing == nil)
-        }
-        CommandMenu("Go") {
-            Button("Go to Chat…") { app.keyRequest = KeyRequest(command: .palette) }
-                .keyboardShortcut("k")
-            Button("Search Chats") { app.keyRequest = KeyRequest(command: .search) }
-                .keyboardShortcut("f")
-            Divider()
-            let chats = app.recentChats.prefix(9)
-            ForEach(Array(chats.enumerated()), id: \.element.id) { i, t in
-                Button(t.displayTitle) { app.keyRequest = KeyRequest(command: .open(i)) }
-                    .keyboardShortcut(KeyEquivalent(Character(String(i + 1))))
+        _perceptionUnscannedCommands {
+            CommandGroup(replacing: .newItem) {
+                Button("New Chat") { app.keyRequest = KeyRequest(command: .newChat) }
+                    .keyboardShortcut("n")
+                    .disabled(app.pairing == nil)
+            }
+            CommandMenu("Go") {
+                Button("Go to Chat…") { app.keyRequest = KeyRequest(command: .palette) }
+                    .keyboardShortcut("k")
+                Button("Search Chats") { app.keyRequest = KeyRequest(command: .search) }
+                    .keyboardShortcut("f")
+                Divider()
+                let chats = app.recentChats.prefix(9)
+                ForEach(Array(chats.enumerated()), id: \.element.id) { i, t in
+                    Button(t.displayTitle) { app.keyRequest = KeyRequest(command: .open(i)) }
+                        .keyboardShortcut(KeyEquivalent(Character(String(i + 1))))
+                }
             }
         }
     }
@@ -89,7 +91,8 @@ struct ChatPalette: View {
         return new + hits.prefix(12).map { .chat($0, shortcut: nil) }
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let items = items
         VStack(spacing: 0) {
             HStack(spacing: 10) {
@@ -153,6 +156,8 @@ struct ChatPalette: View {
         .onChangeCompat(of: query) { _, _ in selection = 0 }
         .onAppear { focused = true }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func move(_ by: Int, _ count: Int) {
         guard count > 0 else { return }

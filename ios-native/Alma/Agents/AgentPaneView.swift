@@ -128,7 +128,8 @@ struct AgentPaneView: View {
     /// The pane as the merged list and notifications know it.
     private var listedID: String { HerdrScope.scoped(paneID, computer) }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         BodyStats.agentPane &+= 1
         return content
             .leadHandOff(context: LeadContext.herdr(pane: paneID, scope: computer), isPresented: $handOffShown)
@@ -164,6 +165,8 @@ struct AgentPaneView: View {
                 await app.boards.lookUp(pane: paneID, api: app.api)
             }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     @ViewBuilder
     private var content: some View {
@@ -1583,7 +1586,8 @@ private struct AgentChatView: View {
     @State private var devRedraw = 0
     #endif
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         #if DEBUG
         let _ = DevPerf.chat()
         let _ = devRedraw
@@ -1911,10 +1915,10 @@ private struct AgentChatView: View {
             .accessibilityElement(children: .ignore)
             .accessibilityHidden(true)
         }
-        .onChangeCompat(of: findRequest) { openFind() }
+        .onChangeCompat(of: findRequest) { _, _ in openFind() }
         // Quote from Files: over the composer, as a passage quoted from a
         // message; a reference is the composer's to take.
-        .onChangeCompat(of: fileQuote?.token, initial: true) {
+        .onChangeCompat(of: fileQuote?.token, initial: true) { _, _ in
             guard let q = fileQuote, q.kind == .quote else { return }
             withAnimation(Motion.snappy) { HerdrQuote.add(q.agentQuote(paneID: pane.id), to: &quotes) }
             composerFocus += 1
@@ -1973,24 +1977,24 @@ private struct AgentChatView: View {
             .onChangeCompat(of: plan?.signature) { _, sig in syncTodoState(sig: sig) }
         return withTodoSync
         .task(id: FailureKey(status: pane.agentStatus, last: model.items.last?.id, sending: model.sending.count)) { await readFailure() }
-        .onChangeCompat(of: pane.agentStatus) { answered = nil; stopping = false }
+        .onChangeCompat(of: pane.agentStatus) { _, _ in answered = nil; stopping = false }
         .task(id: asking) { await readAsk() }
         .task(id: "\(pane.id)|\(pane.agent ?? "")|\(pane.agentStatus)") { await watchScreenAsk() }
         .task(id: answered) { await watchAnswered() }
         .task(id: "\(pane.agentStatus == .blocked)|\(subagents.suffix(8).compactMap(\.tool?.id))") { await watchSubagentCalls() }
         .task(id: "\(app.connectionGeneration)|\(pane.id)|\(pane.sessionID ?? "")|\(pane.agentStatus)") { await readStatusLine() }
-        .onChangeCompat(of: pane.agentStatus, initial: true) { model.setWorking(pane.agentStatus == .working) }
-        .onChangeCompat(of: pane.agentStatus) { model.nudge() }
-        .onChangeCompat(of: pane.sessionID) {
+        .onChangeCompat(of: pane.agentStatus, initial: true) { _, _ in model.setWorking(pane.agentStatus == .working) }
+        .onChangeCompat(of: pane.agentStatus) { _, _ in model.nudge() }
+        .onChangeCompat(of: pane.sessionID) { _, _ in
             model.syncSession(pane.sessionID)
             model.nudge()
         }
-        .onChangeCompat(of: sentCount) { model.nudge() }
-        .onChangeCompat(of: restart?.started, initial: true) {
+        .onChangeCompat(of: sentCount) { _, _ in model.nudge() }
+        .onChangeCompat(of: restart?.started, initial: true) { _, _ in
             agents.anchorRestart(pane.id, after: model.items.last?.id)
         }
         // The new process writes to the same session; read it promptly.
-        .onChangeCompat(of: restart?.phase) { model.nudge() }
+        .onChangeCompat(of: restart?.phase) { _, _ in model.nudge() }
         .onAppear { [model] in lightbox?.gallery = { model.items.flatMap { $0.imageURLs + $0.sentImageURLs(pane: model.paneID) } } }
         #if DEBUG
         .task {
@@ -2010,6 +2014,8 @@ private struct AgentChatView: View {
         }
         #endif
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     #if DEBUG
     private static var devRestarted = false
@@ -2648,7 +2654,7 @@ private struct AgentChatView: View {
                 guard let jump else { return }
                 self.jump(jump)
             }
-            .onChangeCompat(of: findReveal) { revealFind() }
+            .onChangeCompat(of: findReveal) { _, _ in revealFind() }
             .onChangeCompat(of: currentFindKey) { _, key in
                 // Another match, not more letters typed on the same one.
                 guard key != nil else { return }
@@ -2656,13 +2662,13 @@ private struct AgentChatView: View {
                 findPopAt = Date()
             }
         return live
-            .onChangeCompat(of: atBottom) { railReading.sync(marks, atEnd: atBottom, firstLoadedId: firstLoadedUserId) }
-            .onChangeCompat(of: marksKey, initial: true) { railReading.sync(marks, atEnd: atBottom, firstLoadedId: firstLoadedUserId) }
+            .onChangeCompat(of: atBottom) { _, _ in railReading.sync(marks, atEnd: atBottom, firstLoadedId: firstLoadedUserId) }
+            .onChangeCompat(of: marksKey, initial: true) { _, _ in railReading.sync(marks, atEnd: atBottom, firstLoadedId: firstLoadedUserId) }
             .turnRail(marks, reading: railReading, hidden: finding, grip: railGrip, hold: { railHeld = $0 }) { railJump($0) }
             // A message sent is a message the reader wants to see land,
             // wherever they were reading.
-            .onChangeCompat(of: sentCount) { followToEnd() }
-            .onChangeCompat(of: endTaps) { followToEnd() }
+            .onChangeCompat(of: sentCount) { _, _ in followToEnd() }
+            .onChangeCompat(of: endTaps) { _, _ in followToEnd() }
             .overlay(alignment: .bottomTrailing) {
                 // Beside the ↓ while a phone's keyboard is up, the button that
                 // puts the keyboard away, as Alma's own chats have: an empty
@@ -3167,7 +3173,8 @@ private struct AgentSnoozeRecoveryBar: View {
         }
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         TimelineView(.periodic(from: .now, by: 15)) {ctx in
             WithPerceptionTracking {
                 let now = ctx.date
@@ -3311,6 +3318,8 @@ private struct AgentSnoozeRecoveryBar: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 }
 
 /// A restart under way, in three steps, or why it didn't work.
@@ -3444,7 +3453,8 @@ struct AlmaBusy: View {
     var side: CGFloat = 24
     @PlainEffects private var plain
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 8, paused: plain)) {context in
             WithPerceptionTracking {
                 let frame = plain ? 0 : Int(context.date.timeIntervalSinceReferenceDate * 8) % 32
@@ -3459,6 +3469,8 @@ struct AlmaBusy: View {
         }
         .accessibilityHidden(true)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 }
 
 /// What a pending question is about: the tool, what it does, the command
@@ -3809,7 +3821,8 @@ private struct AgentPromptBanner: View {
         room.map { max(0, $0.floor - $0.ceiling - 12 - 28) }
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         PromptCardLayout(spacing: 10, room: contentRoom) {
             HStack(spacing: 8) {
                 AgentStatusDot(status: .blocked)
@@ -3979,7 +3992,7 @@ private struct AgentPromptBanner: View {
         // keyboard's own dismiss key): the choices come back.
         .onChangeCompat(of: draftFocused) { _, focused in if !focused, editing != nil { stopEditing() } }
         // Words kept for a row belong to its question.
-        .onChangeCompat(of: prompt?.question) { draftFor = nil }
+        .onChangeCompat(of: prompt?.question) { _, _ in draftFor = nil }
         .floatingChrome(RoundedRectangle(cornerRadius: 24, style: .continuous), interactive: false)
         .padding(.horizontal, Theme.Spacing.gutter)
         .compatSensoryWarningFeedback(trigger: prompt?.question) { _, new in new != nil }
@@ -4020,6 +4033,8 @@ private struct AgentPromptBanner: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     /// A permission question (Yes / Yes, and don't ask again … / No) as
     /// one row of three, the way the desktop asks.
@@ -4764,10 +4779,185 @@ private struct AgentComposer: View, Equatable {
         }
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         #if DEBUG
         let _ = DevPerf.composer()
         #endif
+        _composerStack
+        .padding(.bottom, 8)
+        .animation(Motion.snappy, value: replies)
+        .animation(Motion.snappy, value: ships)
+        .animation(Motion.snappy, value: text.isEmpty)
+        .animation(Motion.snappy, value: slashQuery == nil)
+        .animation(Motion.snappy, value: mentionQuery == nil)
+        .animation(Motion.snappy, value: attachments.map(\.id))
+        .animation(Motion.snappy, value: error)
+        .animation(Motion.snappy, value: notice)
+        .photosPicker(isPresented: $choosingPhotos, selection: $picks, maxSelectionCount: 6, matching: .any(of: [.images, .videos]))
+        .sheet(isPresented: $scheduling) {
+            WithPerceptionTracking {
+                AgentScheduledSendSheet(agents: agents, pane: pane, current: pane.scheduledSend,
+                                        draft: text.trimmingCharacters(in: .whitespacesAndNewlines)) {
+                    text = ""
+                }
+            }
+        }
+        .fileImporter(isPresented: $choosingFiles, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
+            guard case .success(let urls) = result else { return }
+            for url in urls.prefix(6) { Task { await attach(file: url) } }
+        }
+        // A photo taken here goes up as JPEG, as from the Alma chat's composer (Discord: closedai777).
+        .fullScreenCover(isPresented: $takingPhoto) {
+            WithPerceptionTracking {
+                CameraPicker { ui in
+                    guard let ui else { return }
+                    Task {
+                        guard let picture = await AgentPicture.taken(ui) else { return }
+                        await upload(picture.thumbnail, picture.data, picture.mimeType)
+                    }
+                }
+                .ignoresSafeArea()
+            }
+        }
+        .onChangeCompat(of: lightbox?.draft?.id, initial: true) { _, _ in
+            guard let lightbox, let result = lightbox.draft?.result else { return }
+            lightbox.draft = nil
+            let words = ImageEditInstruction.draft(marks: result.marks, note: result.note)
+            text = [text.trimmingCharacters(in: .whitespacesAndNewlines), words].filter { !$0.isEmpty }.joined(separator: "\n\n")
+            draftFocus += 1
+            Task {
+                let picture = await AgentPicture.ready(result.data, mimeType: result.mediaType)
+                await upload(picture.thumbnail, picture.data, picture.mimeType)
+            }
+        }
+        .onAppear {
+            // Speech ready before the microphone is touched.
+            Dictation.prewarm()
+            guard !restored else { return }
+            restored = true
+            let draft = AgentComposerDrafts.load(pane.id, mac: mac)
+            if text.isEmpty { text = draft.text }
+            if attachments.isEmpty { attachments = draft.attachments }
+            #if DEBUG
+            // ALMA_DEV_AUTOSEND: a message sent without a tap, once a run
+            // (the page can be built more than once).
+            if !DevFlags.autoSendText.isEmpty, !Self.autoSent {
+                Self.autoSent = true
+                Task {
+                    try? await Task.sleep(for: .seconds(3))
+                    text = DevFlags.autoSendText
+                    submit()
+                }
+            }
+            #endif
+        }
+        .onChangeCompat(of: fileReference.wrappedValue?.token, initial: true) { _, _ in
+            guard let r = fileReference.wrappedValue, r.kind == .reference else { return }
+            fileReference.wrappedValue = nil
+            if !attachments.contains(where: { $0.path == r.place }) {
+                withAnimation(Motion.snappy) { attachments.append(Attachment(name: r.tileName, path: r.place)) }
+            }
+            notice = String(localized: "Added to the message as a reference")
+            draftFocus += 1
+        }
+        .onChangeCompat(of: fileReference.wrappedValue?.token, initial: true) { _, _ in
+            guard let r = fileReference.wrappedValue, r.kind == .mention else { return }
+            fileReference.wrappedValue = nil
+            // The composer may be new (the sheet switched to the chat):
+            // the draft comes back first, so the path goes after it.
+            if !restored {
+                restored = true
+                let draft = AgentComposerDrafts.load(pane.id, mac: mac)
+                if text.isEmpty { text = draft.text }
+                if attachments.isEmpty { attachments = draft.attachments }
+            }
+            text = AgentFileQuote.mentioning(r.path, after: text)
+            draftFocus += 1
+        }
+        .onChangeCompat(of: editing.wrappedValue?.id) { _, id in
+            guard id != nil, let edit = editing.wrappedValue else { return }
+            // The draft steps aside for the message; an edit taken over by
+            // another keeps the draft from before the first.
+            if stashed == nil { stashed = Stash(text: text, attachments: attachments, quotes: quotes.wrappedValue) }
+            error = nil
+            notice = nil
+            justSent = nil
+            text = edit.text
+            attachments = []
+            withAnimation(Motion.snappy) { quotes.wrappedValue = edit.quotes }
+            draftFocus += 1
+        }
+        .onChangeCompat(of: resendFailure) { _, failure in
+            guard let failure else { return }
+            notice = nil
+            error = failure.message
+            guard let words = failure.text, !words.isEmpty else { return }
+            // In front of anything typed meanwhile: it was written first.
+            let typed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            text = typed.isEmpty ? words : words + "\n" + typed
+            draftFocus += 1
+        }
+        .onChangeCompat(of: rewound) { _, done in
+            guard let done else { return }
+            error = nil
+            notice = done.notice
+            guard let words = done.text, !words.isEmpty else { return }
+            text = words
+            draftFocus += 1
+        }
+        .onChangeCompat(of: pane.agentStatus) { _, status in
+            guard status != .blocked, let said = blockedError else { return }
+            if error == said { error = nil }
+            blockedError = nil
+        }
+        .onChangeCompat(of: command) { _, command in
+            if let command { pick(command.text) }
+        }
+        .onChangeCompat(of: restoredPrompt) { _, prompt in
+            guard let prompt else { return }
+            // In front of anything typed meanwhile: it was written first.
+            let typed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            text = typed.isEmpty ? prompt.text : prompt.text + "\n" + typed
+            draftFocus += 1
+        }
+        .onChangeCompat(of: text) { old, now in
+            // A keyboard that still held the words (Doubao's voice input,
+            // pinyin) commits them back after the send: drop them again.
+            if let sent = justSent {
+                switch sent.judge(now) {
+                case .ignore: break
+                case .drop:
+                    justSent = nil
+                    text = ""
+                    return
+                case .disarm: justSent = nil
+                }
+            }
+            promptOptimizer.syncDraft(now)
+            // An edit's words aren't the draft; the draft waits in the stash.
+            if editing.wrappedValue == nil { AgentComposerDrafts.saveText(pane.id, now, mac: mac) }
+            if slashClosed, AgentCommand.slashQuery(now) == nil,
+               AgentCommand.mentionSigil(pane.agent).flatMap({ AgentCommand.mentionQuery(now, sigil: $0) }) == nil { slashClosed = false }
+        }
+        .onDisappear {
+            dictation.cancel()
+            promptOptimizer.cancel(clearUndo: false)
+            if let stashed, editing.wrappedValue != nil {
+                AgentComposerDrafts.save(pane.id, text: stashed.text, attachments: stashed.attachments, mac: mac)
+            } else {
+                AgentComposerDrafts.save(pane.id, text: text, attachments: attachments, mac: mac)
+            }
+            AgentComposerDrafts.flush()
+        }
+        .onChangeCompat(of: picks) { _, items in
+            guard !items.isEmpty else { return }
+            picks = []
+            for item in items { Task { await attach(item) } }
+        }
+    }
+
+    private var _composerStack: some View {
         VStack(spacing: 8) {
             if let edit = editing.wrappedValue {
                 EditingStrip(text: edit.text) { cancelEdit() }
@@ -4940,177 +5130,10 @@ private struct AgentComposer: View, Equatable {
             .animation(Motion.snappy, value: dictation.state == .idle)
             .animation(Motion.snappy, value: showsMic)
         }
-        .padding(.bottom, 8)
-        .animation(Motion.snappy, value: replies)
-        .animation(Motion.snappy, value: ships)
-        .animation(Motion.snappy, value: text.isEmpty)
-        .animation(Motion.snappy, value: slashQuery == nil)
-        .animation(Motion.snappy, value: mentionQuery == nil)
-        .animation(Motion.snappy, value: attachments.map(\.id))
-        .animation(Motion.snappy, value: error)
-        .animation(Motion.snappy, value: notice)
-        .photosPicker(isPresented: $choosingPhotos, selection: $picks, maxSelectionCount: 6, matching: .any(of: [.images, .videos]))
-        .sheet(isPresented: $scheduling) {
-            WithPerceptionTracking {
-                AgentScheduledSendSheet(agents: agents, pane: pane, current: pane.scheduledSend,
-                                        draft: text.trimmingCharacters(in: .whitespacesAndNewlines)) {
-                    text = ""
-                }
-            }
-        }
-        .fileImporter(isPresented: $choosingFiles, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
-            guard case .success(let urls) = result else { return }
-            for url in urls.prefix(6) { Task { await attach(file: url) } }
-        }
-        // A photo taken here goes up as JPEG, as from the Alma chat's composer (Discord: closedai777).
-        .fullScreenCover(isPresented: $takingPhoto) {
-            WithPerceptionTracking {
-                CameraPicker { ui in
-                    guard let ui else { return }
-                    Task {
-                        guard let picture = await AgentPicture.taken(ui) else { return }
-                        await upload(picture.thumbnail, picture.data, picture.mimeType)
-                    }
-                }
-                .ignoresSafeArea()
-            }
-        }
-        .onChangeCompat(of: lightbox?.draft?.id, initial: true) {
-            guard let lightbox, let result = lightbox.draft?.result else { return }
-            lightbox.draft = nil
-            let words = ImageEditInstruction.draft(marks: result.marks, note: result.note)
-            text = [text.trimmingCharacters(in: .whitespacesAndNewlines), words].filter { !$0.isEmpty }.joined(separator: "\n\n")
-            draftFocus += 1
-            Task {
-                let picture = await AgentPicture.ready(result.data, mimeType: result.mediaType)
-                await upload(picture.thumbnail, picture.data, picture.mimeType)
-            }
-        }
-        .onAppear {
-            // Speech ready before the microphone is touched.
-            Dictation.prewarm()
-            guard !restored else { return }
-            restored = true
-            let draft = AgentComposerDrafts.load(pane.id, mac: mac)
-            if text.isEmpty { text = draft.text }
-            if attachments.isEmpty { attachments = draft.attachments }
-            #if DEBUG
-            // ALMA_DEV_AUTOSEND: a message sent without a tap, once a run
-            // (the page can be built more than once).
-            if !DevFlags.autoSendText.isEmpty, !Self.autoSent {
-                Self.autoSent = true
-                Task {
-                    try? await Task.sleep(for: .seconds(3))
-                    text = DevFlags.autoSendText
-                    submit()
-                }
-            }
-            #endif
-        }
-        .onChangeCompat(of: fileReference.wrappedValue?.token, initial: true) {
-            guard let r = fileReference.wrappedValue, r.kind == .reference else { return }
-            fileReference.wrappedValue = nil
-            if !attachments.contains(where: { $0.path == r.place }) {
-                withAnimation(Motion.snappy) { attachments.append(Attachment(name: r.tileName, path: r.place)) }
-            }
-            notice = String(localized: "Added to the message as a reference")
-            draftFocus += 1
-        }
-        .onChangeCompat(of: fileReference.wrappedValue?.token, initial: true) {
-            guard let r = fileReference.wrappedValue, r.kind == .mention else { return }
-            fileReference.wrappedValue = nil
-            // The composer may be new (the sheet switched to the chat):
-            // the draft comes back first, so the path goes after it.
-            if !restored {
-                restored = true
-                let draft = AgentComposerDrafts.load(pane.id, mac: mac)
-                if text.isEmpty { text = draft.text }
-                if attachments.isEmpty { attachments = draft.attachments }
-            }
-            text = AgentFileQuote.mentioning(r.path, after: text)
-            draftFocus += 1
-        }
-        .onChangeCompat(of: editing.wrappedValue?.id) { _, id in
-            guard id != nil, let edit = editing.wrappedValue else { return }
-            // The draft steps aside for the message; an edit taken over by
-            // another keeps the draft from before the first.
-            if stashed == nil { stashed = Stash(text: text, attachments: attachments, quotes: quotes.wrappedValue) }
-            error = nil
-            notice = nil
-            justSent = nil
-            text = edit.text
-            attachments = []
-            withAnimation(Motion.snappy) { quotes.wrappedValue = edit.quotes }
-            draftFocus += 1
-        }
-        .onChangeCompat(of: resendFailure) { _, failure in
-            guard let failure else { return }
-            notice = nil
-            error = failure.message
-            guard let words = failure.text, !words.isEmpty else { return }
-            // In front of anything typed meanwhile: it was written first.
-            let typed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-            text = typed.isEmpty ? words : words + "\n" + typed
-            draftFocus += 1
-        }
-        .onChangeCompat(of: rewound) { _, done in
-            guard let done else { return }
-            error = nil
-            notice = done.notice
-            guard let words = done.text, !words.isEmpty else { return }
-            text = words
-            draftFocus += 1
-        }
-        .onChangeCompat(of: pane.agentStatus) { _, status in
-            guard status != .blocked, let said = blockedError else { return }
-            if error == said { error = nil }
-            blockedError = nil
-        }
-        .onChangeCompat(of: command) { _, command in
-            if let command { pick(command.text) }
-        }
-        .onChangeCompat(of: restoredPrompt) { _, prompt in
-            guard let prompt else { return }
-            // In front of anything typed meanwhile: it was written first.
-            let typed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-            text = typed.isEmpty ? prompt.text : prompt.text + "\n" + typed
-            draftFocus += 1
-        }
-        .onChangeCompat(of: text) { old, now in
-            // A keyboard that still held the words (Doubao's voice input,
-            // pinyin) commits them back after the send: drop them again.
-            if let sent = justSent {
-                switch sent.judge(now) {
-                case .ignore: break
-                case .drop:
-                    justSent = nil
-                    text = ""
-                    return
-                case .disarm: justSent = nil
-                }
-            }
-            promptOptimizer.syncDraft(now)
-            // An edit's words aren't the draft; the draft waits in the stash.
-            if editing.wrappedValue == nil { AgentComposerDrafts.saveText(pane.id, now, mac: mac) }
-            if slashClosed, AgentCommand.slashQuery(now) == nil,
-               AgentCommand.mentionSigil(pane.agent).flatMap({ AgentCommand.mentionQuery(now, sigil: $0) }) == nil { slashClosed = false }
-        }
-        .onDisappear {
-            dictation.cancel()
-            promptOptimizer.cancel(clearUndo: false)
-            if let stashed, editing.wrappedValue != nil {
-                AgentComposerDrafts.save(pane.id, text: stashed.text, attachments: stashed.attachments, mac: mac)
-            } else {
-                AgentComposerDrafts.save(pane.id, text: text, attachments: attachments, mac: mac)
-            }
-            AgentComposerDrafts.flush()
-        }
-        .onChangeCompat(of: picks) { _, items in
-            guard !items.isEmpty else { return }
-            picks = []
-            for item in items { Task { await attach(item) } }
-        }
     }
+
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     /// Amp's row over the composer once a turn is over: Ship (and, under
     /// its chevron, the rest of what finishing a change takes), then the

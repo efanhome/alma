@@ -122,7 +122,7 @@ struct SearchFieldSlot<Field: View>: View {
     var _observedBody: some View {
         let c = collapse.covered
         field()
-            .opacity(1 - c / collapse.room)
+            .opacity(Double(1 - c / collapse.room))
             .frame(maxWidth: .infinity)
             .frame(height: collapse.room, alignment: .top)
             .background(fill)

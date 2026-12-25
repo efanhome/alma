@@ -926,7 +926,8 @@ struct WorktreeCreatingView: View {
 private struct ElapsedLabel: View {
     let since: Date
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         TimelineView(.periodic(from: since, by: 1)) {tl in
             WithPerceptionTracking {
                 let sec = Int(tl.date.timeIntervalSince(since))
@@ -938,6 +939,8 @@ private struct ElapsedLabel: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 }
 
 private struct StepLog: View {

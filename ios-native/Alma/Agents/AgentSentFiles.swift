@@ -314,7 +314,8 @@ struct SentFileCard: View {
     @State private var shared: ExportedFiles?
     @State private var failure: String?
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Button(action: open) {
             if compact {
                 HStack(spacing: 5) {
@@ -374,9 +375,9 @@ struct SentFileCard: View {
                 .presentationDragIndicator(.visible)
             }
         }
-        .sheet(item: $shared) { _pw0 in
+        .sheet(item: $shared) { itemValue in
         WithPerceptionTracking {
-                ActivitySheet(urls: _pw0.urls)
+                ActivitySheet(urls: itemValue.urls)
             
         }
     }
@@ -390,6 +391,8 @@ struct SentFileCard: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func open() {
         guard let backend = app?.backend(on: computer), !loading else { return }

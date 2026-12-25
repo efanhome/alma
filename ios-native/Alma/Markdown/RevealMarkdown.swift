@@ -85,7 +85,8 @@ struct Reveal<Content: View>: View {
         return end == text.endIndex ? text : String(text[..<end])
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         if plain {
             content(text, streaming, 0)
         } else {
@@ -138,6 +139,8 @@ struct Reveal<Content: View>: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 }
 
 extension RevealMarkdown {

@@ -1041,7 +1041,8 @@ struct ScreenStage: View {
     }
     #endif
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         if interactive {
             // The stage owns the whole room. At 1× the picture sits in the
             // middle of it, letterboxed to the Mac's shape; as it is zoomed
@@ -1072,7 +1073,7 @@ struct ScreenStage: View {
                     let viewport = g.viewport
                     let modeSig = Self.modeSignature(mode: live.scaleMode, laid: g.room, aspect: aspect,
                                                      displaySize: live.displaySize, resetNonce: live.zoomResetNonce)
-                    stageCanvas(fit: fit, viewport: viewport)
+                    let _stageFirstHalf: some View = stageCanvas(fit: fit, viewport: viewport)
                     .overlay(alignment: .top) { ScreenFrozenBadge(frozen: live.frozen != nil && !live.unlockAtComputer).padding(.top, 10) }
                     .overlay(alignment: .topLeading) {
                         ScreenMinimap(live: live, zoom: zoom, fit: fit, viewport: viewport)
@@ -1111,6 +1112,8 @@ struct ScreenStage: View {
                         }
                     }
                     #endif
+
+                    _stageFirstHalf
                     // One touch view over the whole room, the box at `origin` in
                     // it, so finger and picture agree. The black beside or below
                     // the picture takes a pinch, and a trackpad's moves (its own,
@@ -1173,9 +1176,9 @@ struct ScreenStage: View {
                         }
                         placeUnderKeyboard(g, covered: covered)
                     }
-                    .onChangeCompat(of: live.keyboardShown) { placeUnderKeyboard(g, covered: g.covered) }
-                    .onChangeCompat(of: live.localInputShown) { placeUnderKeyboard(g, covered: g.covered) }
-                    .onChangeCompat(of: live.keyboardShowsBottom) { placeUnderKeyboard(g, covered: g.covered) }
+                    .onChangeCompat(of: live.keyboardShown) { _, _ in placeUnderKeyboard(g, covered: g.covered) }
+                    .onChangeCompat(of: live.localInputShown) { _, _ in placeUnderKeyboard(g, covered: g.covered) }
+                    .onChangeCompat(of: live.keyboardShowsBottom) { _, _ in placeUnderKeyboard(g, covered: g.covered) }
                     .onDisappear { if tellsCanvas { live.keyboardCovers = false } }
                     // The keys bar shown or hidden: the room the picture fills
                     // changes shape, and so does the one the Mac is asked for.
@@ -1194,7 +1197,7 @@ struct ScreenStage: View {
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { Self.logKeyboard("hides", $0, live) }
             .onChangeCompat(of: live.rtcActive) { _, on in Log.view.info("screen video: link \(on ? "active" : "inactive")") }
             .onChangeCompat(of: drewTrack) { _, now in Log.view.info("screen video: \(now == nil ? "still picture shown" : "video shown over the still")") }
-            .onChangeCompat(of: tellsCanvas) { tellCanvas() }
+            .onChangeCompat(of: tellsCanvas) { _, _ in tellCanvas() }
             // Back on screen (the page moved to the other display as a Duo
             // opened out): its room was taken away when it went, and a room
             // that hadn't changed since was never told again, so the Mac
@@ -1212,6 +1215,8 @@ struct ScreenStage: View {
                 .transaction { if $0.animation != Self.morph { $0.animation = nil } }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     /// Tells the model this stage's room, or (under the full page) that it
     /// has none to tell.

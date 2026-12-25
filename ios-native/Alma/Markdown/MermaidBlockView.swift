@@ -48,7 +48,8 @@ struct MermaidBlockView: View {
     private var code: String { CodeBlockView.body(of: source) }
     private var key: String { MermaidCache.key(code, dark: scheme == .dark) }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         if failed || MermaidCache.shared.failed.contains(key) {
             CodeBlockView(source: source)
         } else {
@@ -75,6 +76,8 @@ struct MermaidBlockView: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private var header: some View {
         HStack(spacing: 2) {

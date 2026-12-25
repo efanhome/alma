@@ -120,7 +120,7 @@ private struct BoardEffortField: View {
                 }
             }
         }
-        .onChangeCompat(of: [agent, model ?? "", catalog == nil ? "" : "loaded"]) {
+        .onChangeCompat(of: [agent, model ?? "", catalog == nil ? "" : "loaded"]) { _, _ in
             effort = Self.kept(effort, agent: agent, model: model, catalog: catalog)
         }
     }
@@ -157,7 +157,8 @@ private struct BoardModelPicker: View {
         return catalog.models.count > 12 || catalog.sections.count > 1
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         ScrollViewReader {proxy in
             WithPerceptionTracking {
                 list
@@ -192,6 +193,8 @@ private struct BoardModelPicker: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     @ViewBuilder
     private var list: some View {
@@ -463,7 +466,8 @@ struct BoardCardDetail: View {
 
     private var card: BoardCard? { app.boards.card(cardID) }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         NavigationStack {
             Group {
                 if let card {
@@ -504,6 +508,8 @@ struct BoardCardDetail: View {
         .presentationDetents([.large])
         .onAppear(perform: load)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     @ViewBuilder
     private func form(_ card: BoardCard) -> some View {
@@ -804,7 +810,8 @@ struct BoardSettingsSheet: View {
     @State private var confirmingDelete = false
     @FocusState private var nameFocused: Bool
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         NavigationStack {
             Form {
                 Section {
@@ -911,6 +918,8 @@ struct BoardSettingsSheet: View {
         }
         .presentationDetents([.medium, .large])
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private var agentBinding: Binding<String> {
         Binding(

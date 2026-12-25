@@ -627,7 +627,8 @@ struct TurnRail: View {
     /// so a fast scrub stuttered behind the finger).
     private static let glide = Animation.spring(response: 0.2, dampingFraction: 1)
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         GeometryReader {box in
             WithPerceptionTracking {
                 let rail = railFrame(box.size)
@@ -647,7 +648,7 @@ struct TurnRail: View {
             grip.size = $0
             arm()
         }
-        .onChangeCompat(of: marks) { arm() }
+        .onChangeCompat(of: marks) { _, _ in arm() }
         .onAppear { arm() }
         .compatSensoryWarningFeedback(trigger: pick) { _, new in new != nil }
         #if DEBUG
@@ -666,6 +667,8 @@ struct TurnRail: View {
         }
         #endif
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     // MARK: Layout
 

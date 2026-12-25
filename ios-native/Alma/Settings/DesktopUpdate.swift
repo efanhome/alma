@@ -59,7 +59,8 @@ struct DesktopUpdateRows: View {
     @State private var result: AppModel.DesktopInstall?
     @State private var checkError: String?
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         if let u = app.desktopUpdate {
             if let current = u.current {
                 LabeledContent("Alma on the Computer", value: current)
@@ -141,6 +142,8 @@ struct DesktopUpdateRows: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 }
 
 /// Update All, under the list of paired computers: every one of them
@@ -150,7 +153,8 @@ struct UpdateAllDevicesRow: View {
     @State private var confirming = false
     @State private var summary: String?
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Button {
             Haptics.selection()
             confirming = true
@@ -193,6 +197,8 @@ struct UpdateAllDevicesRow: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     static func summary(_ outcomes: [AppModel.DeviceUpdateOutcome]) -> String {
         func n(_ o: AppModel.DeviceUpdateOutcome) -> Int { outcomes.filter { $0 == o }.count }

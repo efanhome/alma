@@ -397,7 +397,7 @@ struct AgentChatList: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> AgentChatListController {
         let vc = AgentChatListController()
         handle.list = vc
-        vc.apply(self)
+        _perceptionUnscanned { vc.apply(self) }
         // A new list starts at the end, whatever the one before it left.
         DispatchQueue.main.async {
             onFollowChanged(vc.follow)
@@ -408,7 +408,7 @@ struct AgentChatList: UIViewControllerRepresentable {
 
     func updateUIViewController(_ vc: AgentChatListController, context: Context) {
         handle.list = vc
-        vc.apply(self)
+        _perceptionUnscanned { vc.apply(self) }
     }
 
     static func dismantleUIViewController(_ vc: AgentChatListController, coordinator: ()) {

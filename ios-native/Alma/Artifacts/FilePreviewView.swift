@@ -56,7 +56,8 @@ struct FilePreviewView: View {
     /// kept, so every page opens the way it was last read.
     @AppStorage("filePreview.desktopSite") private var desktopSite = false
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Group {
             if loading, content == nil, image == nil, document == nil {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -210,6 +211,8 @@ struct FilePreviewView: View {
         }
     }
 
+    var body: some View { WithPerceptionTracking { _observedBody } }
+
     private func imageBody(_ image: UIImage) -> some View {
         GeometryReader {geo in
             WithPerceptionTracking {
@@ -327,7 +330,8 @@ struct SourceView: View {
         return zero > 0 ? ("中中中中中中中中中中" as NSString).size(withAttributes: [.font: uiFont]).width / zero : 2
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         GeometryReader {geo in
             WithPerceptionTracking {
                 let width = geo.size.width
@@ -362,6 +366,8 @@ struct SourceView: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     /// What the page on screen was cut for.
     private struct Cut: Equatable {

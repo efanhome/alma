@@ -168,7 +168,8 @@ struct DiffView: View {
         return (gutterWidth * 2 + 18 + 12 + widest + 8).rounded(.up)
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let gutter = gutterWidth
         let key = colorKey
         ScrollView(.horizontal, showsIndicators: false) {
@@ -192,6 +193,8 @@ struct DiffView: View {
         .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.code, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: Theme.Radius.code, style: .continuous).strokeBorder(Theme.Surface.separator.opacity(0.5)))
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func line(_ l: LineDiff.Line, gutter: CGFloat, key: Int) -> some View {
         HStack(spacing: 0) {

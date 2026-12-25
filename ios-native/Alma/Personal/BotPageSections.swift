@@ -201,7 +201,8 @@ struct BotRoutineEditorSheet: View {
         RoutineDetailView.effortOptions(for: draft.asRoutine(), models: app.models)
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         NavigationStack {
             Form {
                 if let error {
@@ -313,6 +314,8 @@ struct BotRoutineEditorSheet: View {
         }
         .presentationDetents([.large])
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     @ViewBuilder
     private var scheduleFields: some View {

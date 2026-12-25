@@ -357,7 +357,8 @@ struct AgentRewindSheet: View {
     @State private var path: [String] = []
     @State private var busy = false
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         NavigationStack(path: $path) {
             root
                 .navigationDestination(for: String.self) {id in
@@ -370,6 +371,8 @@ struct AgentRewindSheet: View {
         .presentationDetents([.medium, .large])
         .task { await load() }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     @ViewBuilder
     private var root: some View {

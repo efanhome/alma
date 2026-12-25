@@ -57,7 +57,7 @@ final class AgentChatListTests: XCTestCase {
                 onDragBegan: {},
                 onViewportChanged: { _ in },
                 onRailReport: { stage.rail[$0] = $1 })
-                .onChangeCompat(of: stage.bottom, initial: true) {
+                .onChangeCompat(of: stage.bottom, initial: true) { _, _ in
                     stage.handle.safeArea = EdgeInsets(top: 60, leading: 0, bottom: stage.bottom, trailing: 0)
                 }
                 .frame(width: stage.width, height: stage.height)

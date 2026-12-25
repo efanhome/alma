@@ -464,7 +464,8 @@ struct SubagentListSheet: View {
         }
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         NavigationStack(path: $path) {
             List {
                 ForEach(calls) { p in
@@ -501,6 +502,8 @@ struct SubagentListSheet: View {
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 }
 
 private struct SubagentRow: View {

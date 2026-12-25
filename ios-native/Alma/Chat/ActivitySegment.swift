@@ -166,7 +166,8 @@ struct ActivitySegment: View {
         return phases.filter { $0.kind == .thinking }.count == 1 ? messageDuration : nil
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let phases = phases
         VStack(alignment: .leading, spacing: 0) {
             header(phases)
@@ -187,6 +188,8 @@ struct ActivitySegment: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     // MARK: Header
 

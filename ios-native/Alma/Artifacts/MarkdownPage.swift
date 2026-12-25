@@ -11,7 +11,8 @@ struct MarkdownPage: View {
     @State private var rows: [Row]?
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 WithPerceptionTracking {
@@ -36,6 +37,8 @@ struct MarkdownPage: View {
             await Self.read(cut.dropFirst(Self.first).prefix(Self.most), typeSize: typeSize)
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private struct Cut: Equatable {
         let text: String

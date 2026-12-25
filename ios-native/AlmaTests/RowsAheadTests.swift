@@ -376,7 +376,7 @@ final class RowsAheadTests: XCTestCase {
         self.window = window
         func under(_ slices: RowSlices?) -> UIHostingController<some View> {
             let host = UIHostingController(rootView: BuiltLast { Color.red.frame(width: 40, height: 40) }.environment(\.rowSlices, slices))
-            host.safeAreaRegions = []
+            if #available(iOS 16.4, *) { host.safeAreaRegions = [] }
             host.view.frame = CGRect(x: 0, y: 0, width: 300, height: 1000)
             window.addSubview(host.view)
             return host

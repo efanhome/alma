@@ -11,7 +11,8 @@ struct DevModelsSurface: View {
     @AppEnvironment private var app
     @State private var open = false
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Theme.Personal.page.ignoresSafeArea()
             .sheet(isPresented: $open) {
                 WithPerceptionTracking {
@@ -58,5 +59,7 @@ struct DevModelsSurface: View {
                 open = true
             }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 }
 #endif

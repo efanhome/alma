@@ -45,9 +45,9 @@ private struct PageSheetItem<Item: Identifiable, Page: View>: ViewModifier {
     @ViewBuilder
     func _observedBody(content: Content) -> some View {
         content
-            .fullScreenCover(item: shown(true)) { _pw0 in
+            .fullScreenCover(item: shown(true)) { routeValue in
         WithPerceptionTracking {
-                page(_pw0).environment(\.pageSheetFillsScreen, true)
+                page(routeValue).environment(\.pageSheetFillsScreen, true)
             
         }
     }

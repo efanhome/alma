@@ -60,7 +60,8 @@ struct RecentlyDeletedView: View {
         return []
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         List {
             ForEach(entries) { t in
                 row(t)
@@ -97,6 +98,8 @@ struct RecentlyDeletedView: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     @ViewBuilder
     private var placeholder: some View {

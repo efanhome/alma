@@ -164,7 +164,8 @@ struct SideSwitch: View {
         sides.firstIndex(of: side) ?? 0
     }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let items = sides
         let count = max(1, items.count)
         let currentIdx = activeIndex
@@ -225,6 +226,8 @@ struct SideSwitch: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("sidebarSideSwitch")
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func segment(_ s: SidebarSide, labels: Labels, highlighted: Bool, selected: Bool) -> some View {
         Button {

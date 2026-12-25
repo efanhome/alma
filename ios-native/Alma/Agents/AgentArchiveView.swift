@@ -70,7 +70,8 @@ struct ArchivedChatsView: View {
     @State private var failure: (title: String, message: String)?
     @State private var confirmForgetAll = false
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let agents = app.agents(on: computer)
         let archive = agents?.archive
         let snapshot = agents?.snapshot ?? .empty
@@ -153,6 +154,8 @@ struct ArchivedChatsView: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     struct Group {
         var key: String

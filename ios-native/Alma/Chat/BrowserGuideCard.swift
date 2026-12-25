@@ -32,7 +32,7 @@ struct BrowserGuideCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, Theme.Spacing.gutter)
         .task { await guide.watch() }
-        .onChangeCompat(of: guide.connectedHere) { Haptics.notify(.success) }
+        .onChangeCompat(of: guide.connectedHere) { _, _ in Haptics.notify(.success) }
     }
 
     var body: some View { WithPerceptionTracking { _observedBody } }

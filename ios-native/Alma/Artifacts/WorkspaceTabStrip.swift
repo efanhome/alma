@@ -21,7 +21,8 @@ struct WorkspaceTabStrip: View {
     let onClose: (String) -> Void
     let onAdd: () -> Void
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         ScrollViewReader {proxy in
             WithPerceptionTracking {
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -53,6 +54,8 @@ struct WorkspaceTabStrip: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func chip(_ t: StripTab, active: Bool) -> some View {
         HStack(spacing: 6) {

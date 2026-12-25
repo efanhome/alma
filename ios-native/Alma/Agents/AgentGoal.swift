@@ -239,7 +239,8 @@ struct GoalChip: View {
     let open: () -> Void
     @PlainEffects private var plain
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         // The minutes tick over; no second-by-second count.
         TimelineView(.everyMinute) {context in
             WithPerceptionTracking {
@@ -265,6 +266,8 @@ struct GoalChip: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     @ViewBuilder
     private func goalPart(_ goal: HerdrGoal, now: Date) -> some View {
@@ -380,7 +383,8 @@ struct GoalSheet: View {
     private var ongoing: HerdrOngoing? { agents.ongoing[pane.id] }
     private var agent: String? { pane.agent }
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         Group {
             if let draft = editor {
                 GoalEditor(draft: draft, agent: agent, agentName: pane.agentName, cancel: {
@@ -418,6 +422,8 @@ struct GoalSheet: View {
             #endif
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func finish(_ command: String) {
         Haptics.selection()

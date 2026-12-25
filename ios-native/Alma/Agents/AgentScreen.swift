@@ -2646,16 +2646,11 @@ struct AgentScreenView: View {
             .onEnded { _ in wheelSent = 0 }
     }
 
-    var body: some View {
-        // The size comes from a reader, which takes the room it is offered
-        // and nothing more. Read off the scroll view, it was a loop: the
-        // grid is as wide as the size says, so after a turn from landscape
-        // the old width held the scroll view open and the page stayed
-        // wider than the phone, cut off on both sides.
-        GeometryReader {geo in
-            WithPerceptionTracking {
-                screen.onChangeCompat(of: geo.size, initial: true) { _, size in viewport = size }
-            }
+    var _observedBody: some View { _agentScreenPlainBody }
+
+                    private var _agentScreenPlainBody: some View {
+        let _seg0: some View = GeometryReader { geo in
+            screen.onChangeCompat(of: geo.size, initial: true) { _, size in viewport = size }
         }
         .overlay(alignment: .top) {
             // The size while pinching, gone when the fingers lift.
@@ -2673,6 +2668,8 @@ struct AgentScreenView: View {
         }
         .animation(Motion.snappy, value: pinchBase == nil)
         .animation(Motion.snappy, value: fontSize.rounded())
+
+        let _seg1: some View = _seg0
         // The page's header carries the menu when it is drawn in the page
         // (AgentPaneView.paneHeader), where this bar is hidden.
         .toolbar {
@@ -2709,6 +2706,8 @@ struct AgentScreenView: View {
                 .background { if #unavailable(iOS 26) { Rectangle().fill(.bar).ignoresSafeArea() } }
             }
         }
+
+        let _seg2: some View = _seg1
         .overlay(alignment: .bottomTrailing) {
             // The page knows it stands by the rail; the probe only says
             // where the rail's buttons are. Gated on the probe alone, a
@@ -2744,6 +2743,8 @@ struct AgentScreenView: View {
         }
         .background(RailMidProbe(mid: $railMid, keyboardUp: keyboardUp))
         .animation(Motion.snappy, value: keyboardUp)
+
+        let _seg3: some View = _seg2
         .background {
             PaneKeyField(text: $line, focused: $keyboardUp, ctrlArmed: ctrlArmed || ctrlLocked,
                          onText: mirror, onPreedit: { preedit = $0 }, onKeys: press, onControl: control)
@@ -2757,11 +2758,15 @@ struct AgentScreenView: View {
             softKeyboard = end.height > 120 && end.minY < UIScreen.main.bounds.height
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in softKeyboard = false }
+
+        let _seg4: some View = _seg3
         .onReceive(NotificationCenter.default.publisher(for: .GCKeyboardDidConnect)) { _ in hardwareKeyboard = true }
         .onReceive(NotificationCenter.default.publisher(for: .GCKeyboardDidDisconnect)) { _ in
             hardwareKeyboard = GCKeyboard.coalesced != nil
         }
         .task(id: pane.id) { await feed.run(agents, paneID: pane.id) }
+
+        let _seg5: some View = _seg4
         .task(id: pane.id) { await feed.watchWheel(agents, paneID: pane.id) }
         // While typing, the pane is as tall as the rows above the keyboard,
         // so the agent draws its lists (omp's /model) in sight; a full-screen
@@ -2780,15 +2785,23 @@ struct AgentScreenView: View {
             try? await Task.sleep(for: .milliseconds(350))
             keyboardUp = true
         }
+
+        let _seg6: some View = _seg5
         .onChangeCompat(of: selectRequest) { _, _ in
             selectingText = ANSIText.strip(feed.shownText).replacingOccurrences(of: "\\s+$", with: "", options: .regularExpression)
         }
         .sheet(isPresented: Binding(get: { selectingText != nil }, set: { if !$0 { selectingText = nil } })) {
-            WithPerceptionTracking {
-                SelectTextSheet(text: selectingText ?? "")
-            }
+ WithPerceptionTracking {
+            SelectTextSheet(text: selectingText ?? "")
         }
+        
+        }
+
+        return _seg6
     }
+
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     /// The strip is up with the phone's keyboard; a hardware keyboard has
     /// its keys.

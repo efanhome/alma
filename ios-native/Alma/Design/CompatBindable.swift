@@ -23,7 +23,7 @@ struct CompatBindable<Value: AnyObject> {
     subscript<Subject>(dynamicMember keyPath: ReferenceWritableKeyPath<Value, Subject>) -> Binding<Subject> {
         let target = model
         return Binding(
-            get: { target[keyPath: keyPath] },
+            get: { _perceptionUnscanned { target[keyPath: keyPath] } },
             set: { newValue in target[keyPath: keyPath] = newValue }
         )
     }

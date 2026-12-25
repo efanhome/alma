@@ -15,7 +15,8 @@ struct PairingView: View {
     @State private var pasted = ""
     @State private var error: String?
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         VStack(spacing: 0) {
             Spacer()
             Image(AppIconStore.shared.current.displayAssetName)
@@ -93,6 +94,8 @@ struct PairingView: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func apply(_ raw: String) {
         guard let link = PairingLink.parse(raw) else {

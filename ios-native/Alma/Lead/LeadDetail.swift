@@ -274,7 +274,8 @@ struct LeadDetailPage: View {
 struct LeadMeta: View {
     let child: LeadChild
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         TimelineView(.periodic(from: .now, by: 30)) {tl in
             WithPerceptionTracking {
                 Text(words(tl.date))
@@ -283,6 +284,8 @@ struct LeadMeta: View {
             }
         }
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func words(_ now: Date) -> AttributedString {
         var s = AttributedString(Lead.meta(child, now: now))

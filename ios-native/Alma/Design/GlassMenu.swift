@@ -235,7 +235,8 @@ private struct GlassMenuOverlay: View {
     static let margin: CGFloat = 12
     static let corner: CGFloat = 24
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         GeometryReader {geo in
             WithPerceptionTracking {
                 let width = min(280, geo.size.width - Self.margin * 2)
@@ -272,4 +273,6 @@ private struct GlassMenuOverlay: View {
         .onAppear { state.shown = true }
         .animation(.timingCurve(0.23, 1, 0.32, 1, duration: state.shown ? Self.enter : Self.exit), value: state.shown)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 }

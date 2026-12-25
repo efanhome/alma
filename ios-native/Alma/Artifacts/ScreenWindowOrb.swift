@@ -191,7 +191,8 @@ struct ScreenWindowWallPanel: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         let shown = live.windowWallOn
         GeometryReader {geo in
             WithPerceptionTracking {
@@ -217,4 +218,6 @@ struct ScreenWindowWallPanel: View {
                    : .timingCurve(0.23, 1, 0.32, 1, duration: 0.2),
                    value: shown)
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 }

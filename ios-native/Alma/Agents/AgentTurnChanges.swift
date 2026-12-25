@@ -157,7 +157,8 @@ struct AgentTurnChangesSheet: View {
     /// Lines drawn per change; past it a line says how many more.
     private static let rowCap = 400
 
-    var body: some View {
+    @ViewBuilder
+    var _observedBody: some View {
         NavigationStack {
             ScrollView {
                 // An open file's name stays pinned at the top while its diff
@@ -205,6 +206,8 @@ struct AgentTurnChangesSheet: View {
         }
         .presentationDetents([.medium, .large])
     }
+
+    var body: some View { WithPerceptionTracking { _observedBody } }
 
     private func header(_ file: AgentTurnChanges.File) -> some View {
         Button {
