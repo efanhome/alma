@@ -377,6 +377,11 @@ private struct SwarmBoard: View {
                     }
                     .scrollDismissesKeyboard(.interactively)
                     .compatDefaultScrollAnchorBottom()
+                    .onAppear {
+                        if #unavailable(iOS 17.0) {
+                            proxy.scrollTo("end", anchor: .bottom)
+                        }
+                    }
                     .onChangeCompat(of: posts.last?.seq) { _, _ in
                         guard atBottom else { return }
                         withAnimation(reduceMotion ? nil : Swarm.enter) { proxy.scrollTo("end", anchor: .bottom) }

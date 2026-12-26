@@ -102,9 +102,33 @@ enum QuickChatWidgetChoice: String, AppEnum, Sendable {
     }
 }
 
+@available(iOS 17.0, *)
+struct QuickChatWidgetIntent: WidgetConfigurationIntent {
+    static let title: LocalizedStringResource = "Quick Chat"
+    static let description = IntentDescription("Choose what tapping the small or lock screen widget opens.")
+
+    @Parameter(title: "Action", default: .newChat)
+    var action: QuickChatWidgetChoice
+}
+
 struct QuickChatEntry: TimelineEntry {
     let date: Date
     let choice: QuickChatWidgetChoice
+}
+
+@available(iOS 17.0, *)
+struct QuickChatIntentProvider: AppIntentTimelineProvider {
+    func placeholder(in context: Context) -> QuickChatEntry {
+        QuickChatEntry(date: Date(), choice: .newChat)
+    }
+
+    func snapshot(for configuration: QuickChatWidgetIntent, in context: Context) async -> QuickChatEntry {
+        QuickChatEntry(date: Date(), choice: configuration.action)
+    }
+
+    func timeline(for configuration: QuickChatWidgetIntent, in context: Context) async -> Timeline<QuickChatEntry> {
+        Timeline(entries: [QuickChatEntry(date: Date(), choice: configuration.action)], policy: .never)
+    }
 }
 
 /// Static provider so the widget also works on iOS 16.2 (AppIntentConfiguration is iOS 17+).
@@ -120,6 +144,26 @@ struct QuickChatProvider: TimelineProvider {
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<QuickChatEntry>) -> Void) {
         completion(Timeline(entries: [QuickChatEntry(date: Date(), choice: .newChat)], policy: .never))
+    }
+}
+
+@available(iOS 17.0, *)
+struct AlmaQuickChatConfigurableWidget: Widget {
+    static let kind = "me.yetone.alma.widgets.quick-chat"
+
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: Self.kind, intent: QuickChatWidgetIntent.self, provider: QuickChatIntentProvider()) { entry in
+            QuickChatWidgetView(entry: entry)
+        }
+        .configurationDisplayName("Quick Chat")
+        .description("Jump straight into a new chat, Alma, voice input, or Agents.")
+        .supportedFamilies([
+            .systemSmall,
+            .systemMedium,
+            .accessoryCircular,
+            .accessoryRectangular,
+            .accessoryInline,
+        ])
     }
 }
 
@@ -392,18 +436,27 @@ private struct QuickChatWidgetView: View {
     }
 }
 
-/// `.containerBackground` is iOS 17+; plain `.background` keeps iOS 16.2 widgets opaque and clean.
+/// `.containerBackground` is iOS 17+ and also provides default widget content margins;
+/// on iOS 16.2 apply matching padding for home screen sizes before painting the background.
 private struct WidgetBackgroundCompat: ViewModifier {
     let family: WidgetFamily
 
+    var isHomeScreen: Bool {
+        family == .systemSmall || family == .systemMedium
+    }
+
     var backgroundColor: Color {
-        family == .systemSmall || family == .systemMedium ? WidgetPalette.canvas : Color.clear
+        isHomeScreen ? WidgetPalette.canvas : Color.clear
     }
 
     @ViewBuilder
     func body(content: Content) -> some View {
         if #available(iOS 17.0, *) {
             content.containerBackground(for: .widget) { backgroundColor }
+        } else if isHomeScreen {
+            content
+                .padding(16)
+                .background(backgroundColor)
         } else {
             content.background(backgroundColor)
         }

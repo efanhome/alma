@@ -4001,12 +4001,24 @@ private struct AgentPromptBanner: View {
         .sheet(isPresented: $showScreen) {
             WithPerceptionTracking {
                 NavigationStack {
-                    ScrollView(.vertical) {
-                        TerminalText(raw: screen).padding()
+                    ScrollViewReader { proxy in
+                        WithPerceptionTracking {
+                            ScrollView(.vertical) {
+                                VStack(alignment: .leading, spacing: 0) {
+                                    TerminalText(raw: screen).padding()
+                                    Color.clear.frame(height: 1).id("screenEnd")
+                                }
+                            }
+                            .compatDefaultScrollAnchorBottom()
+                            .onAppear {
+                                if #unavailable(iOS 17.0) {
+                                    proxy.scrollTo("screenEnd", anchor: .bottom)
+                                }
+                            }
+                            .navigationTitle("Screen")
+                            .navigationBarTitleDisplayMode(.inline)
+                        }
                     }
-                    .compatDefaultScrollAnchorBottom()
-                    .navigationTitle("Screen")
-                    .navigationBarTitleDisplayMode(.inline)
                 }
                 .presentationDetents([.medium, .large])
             }

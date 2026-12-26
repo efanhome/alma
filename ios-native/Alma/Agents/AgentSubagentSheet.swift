@@ -156,41 +156,51 @@ struct AgentSubagentSheet: View {
             let held = AgentChatGroup.held(model.items, working: running)
             let liveThoughtID: String? = running && model.items.last?.kind == .thinking ? model.items.last?.id : nil
             let subagentSig = "\(paneID)|\(tool.id)|\(groups.count)|\(running)"
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 14) {
-                    WithPerceptionTracking {
-                        header
-                        // Tool calls and thinking between two messages fold into
-                        // one line, as in the pane: drawn one by one, a long
-                        // subagent was a wall of cards to scroll through
-                        // (Discord: tangcuyu).
-                        ForEach(groups) { group in
-                            AgentChatGroupView(
-                                group: group,
-                                held: group.isSteps && held.contains(group.id),
-                                liveThought: group.isSteps && liveThoughtID != nil && group.items.last?.id == liveThoughtID
-                            ).id(group.id)
+            ScrollViewReader { proxy in
+                WithPerceptionTracking {
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 14) {
+                            WithPerceptionTracking {
+                                header
+                                // Tool calls and thinking between two messages fold into
+                                // one line, as in the pane: drawn one by one, a long
+                                // subagent was a wall of cards to scroll through
+                                // (Discord: tangcuyu).
+                                ForEach(groups) { group in
+                                    AgentChatGroupView(
+                                        group: group,
+                                        held: group.isSteps && held.contains(group.id),
+                                        liveThought: group.isSteps && liveThoughtID != nil && group.items.last?.id == liveThoughtID
+                                    ).id(group.id)
+                                }
+                                if running {
+                                    ProgressView().frame(maxWidth: .infinity).padding(.vertical, 8)
+                                }
+                                Color.clear.frame(height: 1).id("subagentEnd")
+                            }
                         }
-                        if running {
-                            ProgressView().frame(maxWidth: .infinity).padding(.vertical, 8)
+                        .padding(.horizontal, Theme.Spacing.gutter)
+                        .padding(.vertical, 12)
+                    }
+                    // It opens at its tail, where the latest steps and its answer are.
+                    .compatDefaultScrollAnchorBottom()
+                    .onAppear {
+                        if #unavailable(iOS 17.0) {
+                            proxy.scrollTo("subagentEnd", anchor: .bottom)
                         }
                     }
+                    .scrollDismissesKeyboard(.interactively)
+                    .task(id: subagentSig) {
+                        guard let backend = app.backend(on: computer) else { return }
+                        await ToolGroupSummaryStore.shared.resolveHerdr(
+                            backend: backend,
+                            paneId: paneID,
+                            sessionId: "subagent:\(tool.id)",
+                            groups: groups,
+                            working: running
+                        )
+                    }
                 }
-                .padding(.horizontal, Theme.Spacing.gutter)
-                .padding(.vertical, 12)
-            }
-            // It opens at its tail, where the latest steps and its answer are.
-            .compatDefaultScrollAnchorBottom()
-            .scrollDismissesKeyboard(.interactively)
-            .task(id: subagentSig) {
-                guard let backend = app.backend(on: computer) else { return }
-                await ToolGroupSummaryStore.shared.resolveHerdr(
-                    backend: backend,
-                    paneId: paneID,
-                    sessionId: "subagent:\(tool.id)",
-                    groups: groups,
-                    working: running
-                )
             }
         }
     }

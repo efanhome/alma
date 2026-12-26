@@ -98,7 +98,13 @@ extension View {
 
     @ViewBuilder
     func compatPresentationBackground<S: ShapeStyle>(_ style: S) -> some View {
-        if #available(iOS 16.4, *) { self.presentationBackground(style) } else { self.background(style) }
+        if #available(iOS 16.4, *) {
+            self.presentationBackground(style)
+        } else if let color = style as? Color, color == .clear {
+            self.background(CompatClearPresentationBackground())
+        } else {
+            self.background(style)
+        }
     }
 
     @ViewBuilder
@@ -115,9 +121,9 @@ extension View {
     func compatContentMargins(_ edges: Edge.Set, _ length: CGFloat?) -> some View {
         if #available(iOS 17.0, *) {
             self.contentMargins(edges, length, for: .scrollContent)
-        } else if let length {
-            self.padding(edges, length)
         } else {
+            // Avoid falling back to `.padding` on `List`, which double-insets
+            // `.insetGrouped`/`.sidebar` styles and clips scrolled content.
             self
         }
     }
@@ -139,7 +145,31 @@ extension View {
 
     @ViewBuilder
     func compatSafeAreaPadding(_ edges: Edge.Set, _ length: CGFloat = 0) -> some View {
-        if #available(iOS 17.0, *) { self.safeAreaPadding(edges, length) } else { self.padding(edges, length) }
+        if #available(iOS 17.0, *) {
+            self.safeAreaPadding(edges, length)
+        } else {
+            self
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    if edges.contains(.top), length > 0 {
+                        Color.clear.frame(height: length).allowsHitTesting(false)
+                    }
+                }
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    if edges.contains(.bottom), length > 0 {
+                        Color.clear.frame(height: length).allowsHitTesting(false)
+                    }
+                }
+                .safeAreaInset(edge: .leading, spacing: 0) {
+                    if edges.contains(.leading), length > 0 {
+                        Color.clear.frame(width: length).allowsHitTesting(false)
+                    }
+                }
+                .safeAreaInset(edge: .trailing, spacing: 0) {
+                    if edges.contains(.trailing), length > 0 {
+                        Color.clear.frame(width: length).allowsHitTesting(false)
+                    }
+                }
+        }
     }
 
     @ViewBuilder
@@ -290,6 +320,32 @@ extension View {
             self.presentationBackground(alignment: .center, content: content)
         } else {
             self.background { content() }
+        }
+    }
+}
+
+/// Clears the hosting controller's opaque background for `.fullScreenCover` / `.sheet`
+/// on iOS 16.2–16.3 where `presentationBackground(.clear)` is unavailable.
+private struct CompatClearPresentationBackground: UIViewRepresentable {
+    func makeUIView(context: Context) -> ClearView { ClearView() }
+    func updateUIView(_ uiView: ClearView, context: Context) { uiView.clearHostingBackground() }
+
+    final class ClearView: UIView {
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            clearHostingBackground()
+        }
+
+        func clearHostingBackground() {
+            backgroundColor = .clear
+            var current = superview
+            while let view = current {
+                view.backgroundColor = .clear
+                if view.next is UIViewController {
+                    break
+                }
+                current = view.superview
+            }
         }
     }
 }

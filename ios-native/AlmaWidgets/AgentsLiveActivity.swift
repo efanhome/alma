@@ -5,7 +5,25 @@ import SwiftUI
 import WidgetKit
 
 @main
-struct AlmaWidgets: WidgetBundle {
+struct AlmaWidgetsLauncher {
+    static func main() {
+        if #available(iOS 17.0, *) {
+            AlmaWidgetsModern.main()
+        } else {
+            AlmaWidgetsLegacy.main()
+        }
+    }
+}
+
+@available(iOS 17.0, *)
+struct AlmaWidgetsModern: WidgetBundle {
+    var body: some Widget {
+        AlmaQuickChatConfigurableWidget()
+        AgentsLiveActivity()
+    }
+}
+
+struct AlmaWidgetsLegacy: WidgetBundle {
     var body: some Widget {
         AlmaQuickChatWidget()
         AgentsLiveActivity()
