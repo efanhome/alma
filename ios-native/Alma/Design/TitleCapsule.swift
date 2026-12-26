@@ -234,12 +234,16 @@ private struct BarSlotRoom: UIViewRepresentable {
         }
 
         required init?(coder: NSCoder) { fatalError() }
-override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
-    super.traitCollectionDidChange(previousTraitCollection)
-    if #unavailable(iOS 17.0) {
-        measure()
-    }
-}
+
+        override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+            super.traitCollectionDidChange(previousTraitCollection)
+            if #unavailable(iOS 17.0),
+               previousTraitCollection?.verticalSizeClass != traitCollection.verticalSizeClass
+                || previousTraitCollection?.horizontalSizeClass != traitCollection.horizontalSizeClass
+                || previousTraitCollection?.preferredContentSizeCategory != traitCollection.preferredContentSizeCategory {
+                measure()
+            }
+        }
 
         override func didMoveToWindow() { super.didMoveToWindow(); measure() }
         override func didMoveToSuperview() { super.didMoveToSuperview(); measure() }

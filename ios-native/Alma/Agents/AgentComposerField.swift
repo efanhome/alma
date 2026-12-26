@@ -223,11 +223,17 @@ final class PastingTextView: UITextView, UITextPasteDelegate {
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
     override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
         super.traitCollectionDidChange(previousTraitCollection)
         if #unavailable(iOS 17.0) {
-            marks.draw()
-            fits = [:]
+            if traitCollection.hasDifferentColorAppearance(comparedTo: previousTraitCollection) {
+                marks.draw()
+            }
+            if previousTraitCollection?.preferredContentSizeCategory != traitCollection.preferredContentSizeCategory
+                || previousTraitCollection?.legibilityWeight != traitCollection.legibilityWeight {
+                fits = [:]
+            }
         }
     }
 

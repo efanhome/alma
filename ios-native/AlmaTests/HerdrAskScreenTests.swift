@@ -22,6 +22,7 @@ final class HerdrAskScreenTests: XCTestCase {
 ▝▜██████▀  Opus 5.5 with high effort · Claude Ultra
  ▝▝   ▝▝   /Volumes/My External Disk 2TB Media/dev/cache/askrepro
 
+
 ❯ Use the AskUserQuestion tool right now with exactly two questions: 1) header "DB", question
   "Which database should the sync use?", options SQLite and Postgres; 2) header "Tests", question
   "Run the tests before each sync?", options "Every time" and "Never". Do nothing else.
@@ -33,6 +34,14 @@ final class HerdrAskScreenTests: XCTestCase {
 ❯ 用 AskUserQuestion 工具一次问我两个问题，用中文：1) header
   "方案"，问题"用哪个数据库？"，选项"SQLite 本地文件"和"Postgres 服务"；2) header
   "测试"，问题"每次同步前都跑一遍测试吗？"，选项"每次都跑"和"从不"。别做别的。
+
+
+
+
+
+
+
+
 
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 ←  ☐ 方案  ☐ 测试  ✔ Submit  →
@@ -52,6 +61,7 @@ Enter to select · Tab/Arrow keys to navigate · Esc to cancel
 
     static let enSecond = #"""
 
+
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 ←  ☒ DB  ☐ Tests  ✔ Submit  →
 
@@ -69,6 +79,8 @@ Enter to select · Tab/Arrow keys to navigate · Esc to cancel
 """#
 
     static let review = #"""
+
+
 
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 ←  ☒ DB  ☒ Tests  ✔ Submit  →

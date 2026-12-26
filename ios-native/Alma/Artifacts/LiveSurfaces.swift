@@ -212,7 +212,7 @@ nonisolated final class FrameLayerRenderer: NSObject, RTCVideoRenderer, @uncheck
         let counter = _counter
         lock.unlock()
         enqueue(sample, on: display)
-        if sink.status != .failed { counter?.shown() }
+        if SampleBufferSink(layer: display).status != .failed { counter?.shown() }
         if changed { onSize?(size) }
     }
 
@@ -224,7 +224,7 @@ nonisolated final class FrameLayerRenderer: NSObject, RTCVideoRenderer, @uncheck
         let sample = last
         let display = _display
         lock.unlock()
-        let renderer = sink
+        let renderer = SampleBufferSink(layer: display)
         let needsFlush = renderer.status == .failed || renderer.requiresFlushToResumeDecoding
         guard force || needsFlush else { return }
         if needsFlush {
@@ -235,7 +235,7 @@ nonisolated final class FrameLayerRenderer: NSObject, RTCVideoRenderer, @uncheck
     }
 
     private func enqueue(_ sample: CMSampleBuffer, on display: AVSampleBufferDisplayLayer) {
-        let renderer = sink
+        let renderer = SampleBufferSink(layer: display)
         if renderer.status == .failed || renderer.requiresFlushToResumeDecoding {
             lock.lock()
             failures += 1

@@ -25,7 +25,11 @@ private struct Shimmer: ViewModifier {
         if !active || plain {
             content
         } else if translucent {
-            ShaderShimmer(content: content)
+            if #available(iOS 17.0, *) {
+                ShaderShimmer(content: content)
+            } else {
+                content
+            }
         } else {
             content
                 .overlay {
@@ -55,7 +59,11 @@ struct ShimmerSweep: UIViewRepresentable {
 
     func makeUIView(context: Context) -> SweepView { SweepView() }
     func updateUIView(_ view: SweepView, context: Context) {
-        view.light = UIColor(Self.light).cgColor
+        if #available(iOS 17.0, *) {
+            view.light = Self.light.resolve(in: context.environment).cgColor
+        } else {
+            view.light = UIColor(Self.light).resolvedColor(with: view.traitCollection).cgColor
+        }
     }
 
     final class SweepView: UIView {
@@ -142,11 +150,15 @@ struct ShaderShimmer<Content: View>: View {
 
     @ViewBuilder
     var _observedBody: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 60)) {timeline in
-            WithPerceptionTracking {
-                let phase = timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: ShimmerSweep.period) / ShimmerSweep.period
-                content.modifier(ShimmerBand(phase: phase))
+        if #available(iOS 17.0, *) {
+            TimelineView(.animation(minimumInterval: 1.0 / 60)) { timeline in
+                WithPerceptionTracking {
+                    let phase = timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: ShimmerSweep.period) / ShimmerSweep.period
+                    content.modifier(ShimmerBand(phase: phase))
+                }
             }
+        } else {
+            content
         }
     }
 

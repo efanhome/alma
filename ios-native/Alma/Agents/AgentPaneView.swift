@@ -931,12 +931,14 @@ struct CapsuleMenuButton<Label: View>: UIViewRepresentable {
         }
 
         required init?(coder: NSCoder) { fatalError() }
-override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
-    super.traitCollectionDidChange(previousTraitCollection)
-    if #unavailable(iOS 17.0) {
-        checkNaturalSize()
-    }
-}
+
+        override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+            super.traitCollectionDidChange(previousTraitCollection)
+            if #unavailable(iOS 17.0),
+               previousTraitCollection?.preferredContentSizeCategory != traitCollection.preferredContentSizeCategory {
+                checkNaturalSize()
+            }
+        }
 
         override func didMoveToWindow() {
             super.didMoveToWindow()

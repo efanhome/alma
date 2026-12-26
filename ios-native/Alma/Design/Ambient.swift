@@ -108,7 +108,11 @@ struct RingSpinner: UIViewRepresentable {
     func makeUIView(context: Context) -> RingView { RingView() }
 
     func updateUIView(_ view: RingView, context: Context) {
-        view.ring.strokeColor = UIColor(color).cgColor
+        if #available(iOS 17.0, *) {
+            view.ring.strokeColor = color.resolve(in: context.environment).cgColor
+        } else {
+            view.ring.strokeColor = UIColor(color).resolvedColor(with: view.traitCollection).cgColor
+        }
         view.still = still
     }
 
@@ -168,7 +172,11 @@ struct SweepLine: UIViewRepresentable {
     func makeUIView(context: Context) -> SweepView { SweepView(self) }
 
     func updateUIView(_ view: SweepView, context: Context) {
-        view.line.backgroundColor = UIColor(color).cgColor
+        if #available(iOS 17.0, *) {
+            view.line.backgroundColor = color.resolve(in: context.environment).cgColor
+        } else {
+            view.line.backgroundColor = UIColor(color).resolvedColor(with: view.traitCollection).cgColor
+        }
     }
 
     final class SweepView: AmbientView {
@@ -227,7 +235,11 @@ struct HaloPulse: UIViewRepresentable {
     func makeUIView(context: Context) -> HaloView { HaloView() }
 
     func updateUIView(_ view: HaloView, context: Context) {
-        view.disc.backgroundColor = UIColor(color).cgColor
+        if #available(iOS 17.0, *) {
+            view.disc.backgroundColor = color.resolve(in: context.environment).cgColor
+        } else {
+            view.disc.backgroundColor = UIColor(color).resolvedColor(with: view.traitCollection).cgColor
+        }
         view.set(size: size, phase: phase)
     }
 

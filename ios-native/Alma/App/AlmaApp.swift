@@ -82,23 +82,6 @@ struct AlmaApp: App {
                     #endif
                 }
                 .onChangeCompat(of: appearance) { _, raw in Appearance.apply(raw) }
-                .onChangeCompat(of: scenePhase) { _, phase in
-                    if phase == .active {
-                        AppPresence.becameActive()
-                        AppIconStore.shared.refresh()
-                        app.resume()
-                        app.takeShares()
-                    }
-                    switch phase {
-                    case .active: LaunchGuard.shared.sceneActive()
-                    case .background:
-                        ComposerDrafts.flush()
-                        AgentComposerDrafts.flush()
-                        AppPresence.wentToBackground()
-                        LaunchGuard.shared.sceneLeft(toBackground: true)
-                    default: LaunchGuard.shared.sceneLeft(toBackground: false)
-                    }
-                }
                 .onOpenURL { url in
                     if let link = PairingLink.parse(url.absoluteString) {
                         app.pendingPairingLink = link
@@ -115,6 +98,23 @@ struct AlmaApp: App {
                 }
         }
         .commands { AlmaCommands(app: app) }
+        .onChange(of: scenePhase) { phase in
+            if phase == .active {
+                AppPresence.becameActive()
+                AppIconStore.shared.refresh()
+                app.resume()
+                app.takeShares()
+            }
+            switch phase {
+            case .active: LaunchGuard.shared.sceneActive()
+            case .background:
+                ComposerDrafts.flush()
+                AgentComposerDrafts.flush()
+                AppPresence.wentToBackground()
+                LaunchGuard.shared.sceneLeft(toBackground: true)
+            default: LaunchGuard.shared.sceneLeft(toBackground: false)
+            }
+        }
     }
 }
 
