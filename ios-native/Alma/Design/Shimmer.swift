@@ -62,7 +62,8 @@ struct ShimmerSweep: UIViewRepresentable {
         if #available(iOS 17.0, *) {
             view.light = Self.light.resolve(in: context.environment).cgColor
         } else {
-            view.light = UIColor(Self.light).resolvedColor(with: view.traitCollection).cgColor
+            let traits = UITraitCollection(userInterfaceStyle: context.environment.colorScheme == .dark ? .dark : .light)
+            view.light = UIColor(Self.light).resolvedColor(with: traits).cgColor
         }
     }
 

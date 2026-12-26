@@ -111,7 +111,8 @@ struct RingSpinner: UIViewRepresentable {
         if #available(iOS 17.0, *) {
             view.ring.strokeColor = color.resolve(in: context.environment).cgColor
         } else {
-            view.ring.strokeColor = UIColor(color).resolvedColor(with: view.traitCollection).cgColor
+            let traits = UITraitCollection(userInterfaceStyle: context.environment.colorScheme == .dark ? .dark : .light)
+            view.ring.strokeColor = UIColor(color).resolvedColor(with: traits).cgColor
         }
         view.still = still
     }
@@ -175,7 +176,8 @@ struct SweepLine: UIViewRepresentable {
         if #available(iOS 17.0, *) {
             view.line.backgroundColor = color.resolve(in: context.environment).cgColor
         } else {
-            view.line.backgroundColor = UIColor(color).resolvedColor(with: view.traitCollection).cgColor
+            let traits = UITraitCollection(userInterfaceStyle: context.environment.colorScheme == .dark ? .dark : .light)
+            view.line.backgroundColor = UIColor(color).resolvedColor(with: traits).cgColor
         }
     }
 
@@ -238,7 +240,8 @@ struct HaloPulse: UIViewRepresentable {
         if #available(iOS 17.0, *) {
             view.disc.backgroundColor = color.resolve(in: context.environment).cgColor
         } else {
-            view.disc.backgroundColor = UIColor(color).resolvedColor(with: view.traitCollection).cgColor
+            let traits = UITraitCollection(userInterfaceStyle: context.environment.colorScheme == .dark ? .dark : .light)
+            view.disc.backgroundColor = UIColor(color).resolvedColor(with: traits).cgColor
         }
         view.set(size: size, phase: phase)
     }

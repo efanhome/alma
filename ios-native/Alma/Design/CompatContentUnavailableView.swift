@@ -55,12 +55,15 @@ struct CompatContentUnavailableView: View {
         if #available(iOS 17.0, *) {
             switch kind {
             case let .custom(label, detail, actions):
-                ContentUnavailableView {
-                    label
-                } description: {
-                    if let detail { detail }
-                } actions: {
-                    if let actions { actions }
+                switch (detail, actions) {
+                case (nil, nil):
+                    ContentUnavailableView { label }
+                case (let d?, nil):
+                    ContentUnavailableView { label } description: { d }
+                case (nil, let a?):
+                    ContentUnavailableView { label } description: { EmptyView() } actions: { a }
+                case (let d?, let a?):
+                    ContentUnavailableView { label } description: { d } actions: { a }
                 }
             case let .string(title, systemImage, description):
                 ContentUnavailableView(title, systemImage: systemImage, description: description)
