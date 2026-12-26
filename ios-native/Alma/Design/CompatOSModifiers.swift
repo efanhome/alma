@@ -10,39 +10,46 @@ private struct CompatOnChangeModifier<V: Equatable>: ViewModifier {
     let initial: Bool
     let action: (V, V) -> Void
 
-    @State private var previous: V?
-    @State private var hasPrevious = false
-    @State private var appeared = false
+    @State private var previous: V
+    @State private var firedInitial = false
 
-    func _observedBody(content: Content) -> some View {
+    init(value: V, initial: Bool, action: @escaping (V, V) -> Void) {
+        self.value = value
+        self.initial = initial
+        self.action = action
+        _previous = State(initialValue: value)
+    }
+
+    func body(content: Content) -> some View {
         content
             .onChange(of: value) { newValue in
-                let old = hasPrevious ? previous! : newValue
+                let old = previous
                 previous = newValue
-                hasPrevious = true
+                if initial, !firedInitial {
+                    firedInitial = true
+                }
                 action(old, newValue)
             }
             .onAppear {
-                if !hasPrevious {
+                if initial, !firedInitial {
+                    firedInitial = true
                     previous = value
-                    hasPrevious = true
-                }
-                if initial, !appeared {
-                    appeared = true
                     action(value, value)
                 }
             }
     }
-
-    @ViewBuilder
-    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
-    
 }
 
 extension View {
     /// Replacement for iOS 17 `onChange(of:initial:_:)` (always passes old, new).
+    /// Delegates to native `onChange(of:initial:_:)` on iOS 17+ to preserve exact timing.
+    @ViewBuilder
     func onChangeCompat<V: Equatable>(of value: V, initial: Bool = false, _ action: @escaping (V, V) -> Void) -> some View {
-        modifier(CompatOnChangeModifier(value: value, initial: initial, action: action))
+        if #available(iOS 17.0, *) {
+            self.onChange(of: value, initial: initial, action)
+        } else {
+            modifier(CompatOnChangeModifier(value: value, initial: initial, action: action))
+        }
     }
 
     /// Fallback for the iOS 17 `.contentTransition(.symbolEffect(.replace))` overload.
