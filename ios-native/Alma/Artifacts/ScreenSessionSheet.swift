@@ -256,7 +256,7 @@ struct ScreenSessionSheet: View {
 
     private var touch: some View {
         section("Touch") {
-            Picker("Touch", selection: Binding(get: { live.mouseMode }, set: { on in
+            Picker("Touch", selection: compatBinding(get: { live.mouseMode }, set: { on in
                 Haptics.selection()
                 withAnimation(Motion.snappy) { live.mouseMode = on }
             })) {
@@ -291,7 +291,7 @@ struct ScreenSessionSheet: View {
 
     private var displayMode: some View {
         section("Display Mode") {
-            Picker("Display Mode", selection: Binding(get: { live.scaleMode }, set: { mode in
+            Picker("Display Mode", selection: compatBinding(get: { live.scaleMode }, set: { mode in
                 Haptics.selection()
                 withAnimation(Motion.snappy) { live.setScaleMode(mode) }
             })) {
@@ -310,7 +310,7 @@ struct ScreenSessionSheet: View {
 
     private var shortcuts: some View {
         section("Shortcuts", trailing: live.shortcutPreset == .auto ? live.detectedShortcutPlatform.title : nil) {
-            Picker("Shortcuts", selection: Binding(get: { live.shortcutPreset }, set: { preset in
+            Picker("Shortcuts", selection: compatBinding(get: { live.shortcutPreset }, set: { preset in
                 Haptics.selection()
                 live.setShortcutPreset(preset)
             })) {
@@ -327,7 +327,7 @@ struct ScreenSessionSheet: View {
         section("Picture") {
             // HD and Native hold their size on a slow link (Discord: Axel
             // Burks); Automatic and Low Data follow the link.
-            Picker("Picture", selection: Binding(get: { () -> ScreenQuality? in
+            Picker("Picture", selection: compatBinding(get: { () -> ScreenQuality? in
                 if live.quality == .saver { return .saver }
                 return live.qualityHold && (live.quality == .hd || live.quality == .native) ? live.quality : nil
             }, set: { (q: ScreenQuality?) in
@@ -350,7 +350,7 @@ struct ScreenSessionSheet: View {
 
     private var sound: some View {
         section("Audio") {
-            Picker("Audio", selection: Binding(get: { live.soundMuted }, set: { Haptics.selection(); live.soundMuted = $0 })) {
+            Picker("Audio", selection: compatBinding(get: { live.soundMuted }, set: { Haptics.selection(); live.soundMuted = $0 })) {
                 Text("Mac").tag(true)
                 Text("This Device").tag(false)
             }
@@ -417,7 +417,7 @@ private struct ScreenSessionSettings: View {
                 Toggle("Fit to phone screen", isOn: $fitPhone)
                 Toggle("Natural scrolling", isOn: $naturalScroll)
                 if live.privacy.offered {
-                    Toggle("Privacy screen", isOn: Binding(
+                    Toggle("Privacy screen", isOn: compatBinding(
                         get: { live.privacy.shown(choice: privacyScreen) },
                         set: { Haptics.selection(); live.setPrivacyScreen($0) }
                     ))
@@ -440,7 +440,7 @@ private struct ScreenSessionSettings: View {
             .listRowBackground(Color.white.opacity(0.08))
             if live.hasPicture {
                 Section {
-                    Picker("Quality", selection: Binding(get: { live.quality }, set: { Haptics.selection(); live.quality = $0 })) {
+                    Picker("Quality", selection: compatBinding(get: { live.quality }, set: { Haptics.selection(); live.quality = $0 })) {
                         ForEach(ScreenQuality.allCases) { q in
                             Text(q.title).tag(q)
                         }

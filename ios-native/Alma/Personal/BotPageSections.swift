@@ -129,7 +129,7 @@ struct BotRoutinePresentations: ViewModifier {
             }
             .confirmationDialog(
                 String(format: String(localized: "Delete “%@”?"), model.pendingDelete?.name ?? ""),
-                isPresented: Binding(get: { model.pendingDelete != nil }, set: { if !$0 { model.pendingDelete = nil } }),
+                isPresented: compatBinding(get: { model.pendingDelete != nil }, set: { if !$0 { model.pendingDelete = nil } }),
                 titleVisibility: .visible,
                 presenting: model.pendingDelete
             ) {r in

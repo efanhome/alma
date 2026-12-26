@@ -71,7 +71,7 @@ struct FeaturesSettings: View {
             ForEach(Array(Feature.groups.enumerated()), id: \.offset) { _, group in
                 Section(group.title) {
                     ForEach(group.items) { f in
-                        Toggle(f.label, isOn: Binding(
+                        Toggle(f.label, isOn: compatBinding(
                             get: { app.settings.shows(f) },
                             set: { Haptics.selection(); app.setFeature(f, shown: $0) }
                         ))

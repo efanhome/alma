@@ -300,7 +300,7 @@ struct LeadSheet: View {
                 }
             }
             .alert(String(localized: "lead.failed", defaultValue: "Couldn't change the lead"),
-                   isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) {
+                   isPresented: compatBinding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) {
                 WithPerceptionTracking {
                     Button(String(localized: "OK"), role: .cancel) { model.error = nil }
                 }
@@ -380,7 +380,7 @@ struct LeadSheet: View {
     }
 
     private var modeBinding: Binding<Bool> {
-        Binding(get: { modeOverride ?? model.links?.lead?.active ?? false }, set: { on in
+        compatBinding(get: { modeOverride ?? model.links?.lead?.active ?? false }, set: { on in
             Haptics.selection()
             modeOverride = on
             Task {
@@ -532,7 +532,7 @@ private struct LeadLinksHost: ViewModifier {
             // Lead mode switched from a menu: the sheet has its own alert,
             // and without this one a failure there was silent.
             .alert(String(localized: "lead.failed", defaultValue: "Couldn't change the lead"),
-                   isPresented: Binding(get: { model.error != nil && !sheetShown }, set: { if !$0 { model.error = nil } })) {
+                   isPresented: compatBinding(get: { model.error != nil && !sheetShown }, set: { if !$0 { model.error = nil } })) {
                 WithPerceptionTracking {
                     Button(String(localized: "OK"), role: .cancel) { model.error = nil }
                 }

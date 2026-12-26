@@ -115,7 +115,7 @@ struct AgentDockSheet: View {
         }
         .tint(Theme.accent)
         .environment(lightbox)
-        .fullScreenCover(item: $lightbox.item) {item in
+        .fullScreenCover(item: compatBinding(get: { lightbox.item }, set: { lightbox.item = $0 })) {item in
             WithPerceptionTracking {
                 ImageLightboxView(item: item, dismiss: { lightbox.item = nil })
                     .compatPresentationBackground(.clear)
@@ -134,7 +134,7 @@ struct AgentDockSheet: View {
         .task { await model.resolve() }
         .task { await model.loadHistory() }
         .task { await model.files.loadFiles() }
-        .alert("Couldn't do that", isPresented: Binding(get: { model.failure != nil }, set: { if !$0 { model.failure = nil } })) {
+        .alert("Couldn't do that", isPresented: compatBinding(get: { model.failure != nil }, set: { if !$0 { model.failure = nil } })) {
             WithPerceptionTracking {
                 Button("OK", role: .cancel) {}
             }
@@ -874,7 +874,7 @@ private struct AgentDockOutputs: View {
 
     private func picker(_ subs: [HerdrOutputs.Subagent], picked: HerdrOutputs.Subagent?) -> some View {
         Menu {
-            Picker("Show outputs of", selection: Binding(get: { model.pickedSubagent }, set: { model.pick($0) })) {
+            Picker("Show outputs of", selection: compatBinding(get: { model.pickedSubagent }, set: { model.pick($0) })) {
                 Text("Main").tag(String?.none)
                 ForEach(subs) { s in
                     Label {

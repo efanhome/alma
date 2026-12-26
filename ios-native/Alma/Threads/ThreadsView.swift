@@ -1973,7 +1973,7 @@ if _tcbFlag0_3 {
             .background(bandFill, ignoresSafeAreaEdges: split ? [] : rail ? [.top, .trailing] : headerInPage ? [.top] : [])
             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { listTop = $0 }
         }
-        .sheet(item: Binding(get: { app.pendingShare }, set: { if $0 == nil { app.pendingShare = nil } })) {
+        .sheet(item: compatBinding(get: { app.pendingShare }, set: { if $0 == nil { app.pendingShare = nil } })) {
 p in WithPerceptionTracking {
             ShareTargetSheet(payload: p) { id in placeShare(p, in: id) }
         }

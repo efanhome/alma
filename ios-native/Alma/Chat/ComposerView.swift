@@ -757,7 +757,7 @@ struct ComposerView: View {
             composerBar
         }
         .animation(Motion.snappy, value: contentAnimKey)
-        .alert("Microphone is off", isPresented: Binding(get: { dictation.accessDenied }, set: { if !$0 { dictation.dismissFailure() } })) {
+        .alert("Microphone is off", isPresented: compatBinding(get: { dictation.accessDenied }, set: { if !$0 { dictation.dismissFailure() } })) {
             WithPerceptionTracking {
                 Button("Open Settings") {
                     if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
@@ -864,7 +864,7 @@ struct ComposerView: View {
                 Text(newChatError ?? "")
             }
         }
-        .alert(String(localized: "Couldn't optimize prompt"), isPresented: Binding(get: { promptOptimizer.errorMessage != nil }, set: { if !$0 { promptOptimizer.errorMessage = nil } })) {
+        .alert(String(localized: "Couldn't optimize prompt"), isPresented: compatBinding(get: { promptOptimizer.errorMessage != nil }, set: { if !$0 { promptOptimizer.errorMessage = nil } })) {
             WithPerceptionTracking {
                 Button("OK", role: .cancel) {}
             }

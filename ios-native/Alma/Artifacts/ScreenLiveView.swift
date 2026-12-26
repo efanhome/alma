@@ -239,7 +239,7 @@ struct ScreenDisplayMenu: View {
     @ViewBuilder
     var _observedBody: some View {
         Menu {
-            Picker("Display", selection: Binding(
+            Picker("Display", selection: compatBinding(
                 get: { live.displayId ?? live.displays.first(where: \.primary)?.id ?? -1 },
                 set: { id in
                     Haptics.selection()
@@ -482,7 +482,7 @@ struct ScreenKeyboardBar: View {
     @State private var owner = UUID()
 
     private var typingFocused: Binding<Bool> {
-        Binding(
+        compatBinding(
             get: { live.keyboardShown && live.keyboardOwners.last == owner },
             set: { on in
                 // Only the bar in front speaks for the keyboard: the one

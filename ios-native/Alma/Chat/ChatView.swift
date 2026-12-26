@@ -255,7 +255,7 @@ struct ChatView: View {
         ThreadGrouping.ordered(app.projectWorkspaces, order: app.projectOrder, id: \.id, name: \.displayName)
     }
     private var projectChoice: Binding<String?> {
-        Binding(get: {
+        compatBinding(get: {
             let id = model.workspaceId
             return app.projectWorkspaces.contains { $0.id == id } ? id : nil
         }, set: { id in
@@ -957,7 +957,7 @@ struct ChatView: View {
                 ScreenFullView(live: model.workspace.screen) { showScreenFull = false }
             }
         }
-        .fullScreenCover(item: $lightbox.item) {item in
+        .fullScreenCover(item: compatBinding(get: { lightbox.item }, set: { lightbox.item = $0 })) {item in
             WithPerceptionTracking {
                 ImageLightboxView(item: item, dismiss: { lightbox.item = nil }, onEdit: applyImageEdit)
                     .compatPresentationBackground(.clear)

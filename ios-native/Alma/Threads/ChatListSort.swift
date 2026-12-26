@@ -57,7 +57,7 @@ struct ChatSortPicker: View {
     }
 
     private var selection: Binding<ChatListSort> {
-        Binding(get: {
+        compatBinding(get: {
             layout == .gtd ? ChatListSort.gtd(raw: gtdRaw) : ChatListSort.projects(raw: projectsRaw, mac: app.projectThreadSort)
         }, set: { new in
             Haptics.selection()

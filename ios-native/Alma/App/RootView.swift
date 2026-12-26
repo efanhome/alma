@@ -132,7 +132,7 @@ struct RootView: View {
                 Text(IntentWords.connectFirstDetail)
             }
         }
-        .alert("Connect Alma to this computer?", isPresented: Binding(get: { app.pendingPairingLink != nil }, set: { if !$0 { app.pendingPairingLink = nil } })) {
+        .alert("Connect Alma to this computer?", isPresented: compatBinding(get: { app.pendingPairingLink != nil }, set: { if !$0 { app.pendingPairingLink = nil } })) {
             WithPerceptionTracking {
                 Button("Connect") {
                     if let l = app.pendingPairingLink { try? app.pair(with: l) }

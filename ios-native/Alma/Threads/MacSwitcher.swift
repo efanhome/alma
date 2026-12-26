@@ -19,7 +19,7 @@ struct MacSwitcherItems: View {
         // that is away is seen before it is picked (Discord: jjb).
         Section {
             ForEach(app.pairings) { p in
-                Toggle(isOn: Binding(get: { app.pairing?.id == p.id }, set: { _ in pick(p.id) })) {
+                Toggle(isOn: compatBinding(get: { app.pairing?.id == p.id }, set: { _ in pick(p.id) })) {
                     // Flat, not in a Label: a menu takes a Label's title as
                     // one line and drops its second Text.
                     Text(p.title)

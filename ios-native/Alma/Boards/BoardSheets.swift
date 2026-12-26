@@ -499,7 +499,7 @@ struct BoardCardDetail: View {
             }
         }
         .environment(lightbox)
-        .fullScreenCover(item: $lightbox.item) {item in
+        .fullScreenCover(item: compatBinding(get: { lightbox.item }, set: { lightbox.item = $0 })) {item in
             WithPerceptionTracking {
                 ImageLightboxView(item: item, dismiss: { lightbox.item = nil })
                     .environment(app)

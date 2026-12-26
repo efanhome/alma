@@ -211,14 +211,14 @@ struct SettingsView: View {
                     if app.pairing != nil {
                         // Read by the computer for its pushes and its own
                         // notifications (server lead_mute.go).
-                        Toggle("Mute Lead child threads", isOn: Binding(
+                        Toggle("Mute Lead child threads", isOn: compatBinding(
                             get: { app.muteLeadChildNotifications },
                             set: { Haptics.selection(); app.setMuteLeadChildNotifications($0) }
                         ))
                         .toggleStyle(.almaSwitch)
                         .accessibilityIdentifier("settings.muteLeadChildren")
                         if app.muteLeadChildNotifications {
-                            Toggle(isOn: Binding(
+                            Toggle(isOn: compatBinding(
                                 get: { app.notifyLeadChildNeedsYou },
                                 set: { Haptics.selection(); app.setNotifyLeadChildNeedsYou($0) }
                             )) {
@@ -317,13 +317,13 @@ struct SettingsView: View {
                         }
                     }
                     Section {
-                        Toggle("Fold a Lead's Chats Under It", isOn: Binding(
+                        Toggle("Fold a Lead's Chats Under It", isOn: compatBinding(
                             get: { app.foldLeadThreads },
                             set: { Haptics.selection(); app.setFoldLeadThreads($0) }
                         ))
                         .toggleStyle(.almaSwitch)
                         .accessibilityIdentifier("settings.foldLeadThreads")
-                        Toggle("Show Lead child chats in Unread", isOn: Binding(
+                        Toggle("Show Lead child chats in Unread", isOn: compatBinding(
                             get: { app.showLeadChildrenInUnread },
                             set: { Haptics.selection(); app.setShowLeadChildrenInUnread($0) }
                         ))

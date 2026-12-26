@@ -116,7 +116,7 @@ struct WorkspaceSheet: View {
                                             set: { if !$0, tab == .screen { tab = tabBeforeScreen } })) {
             ScreenLiveView(live: ws.screen) { tab = tabBeforeScreen }
         }
-        .fullScreenCover(item: $lightbox.item) {item in
+        .fullScreenCover(item: compatBinding(get: { lightbox.item }, set: { lightbox.item = $0 })) {item in
             WithPerceptionTracking {
                 ImageLightboxView(item: item, dismiss: { lightbox.item = nil }, onEdit: onImageEdit)
                     .compatPresentationBackground(.clear)

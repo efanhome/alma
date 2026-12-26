@@ -240,7 +240,7 @@ struct LegionSheet: View {
                     Button(String(localized: "Done")) { dismiss() }
                 }
             }
-            .alert(Legion.failed, isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) {
+            .alert(Legion.failed, isPresented: compatBinding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) {
                 WithPerceptionTracking {
                     Button(String(localized: "OK"), role: .cancel) { model.error = nil }
                 }

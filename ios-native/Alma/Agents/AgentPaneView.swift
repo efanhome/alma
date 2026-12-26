@@ -136,8 +136,8 @@ struct AgentPaneView: View {
             // The agent the tab was opened for didn't start (not installed
             // on that machine…): say so rather than leave a bare shell.
             .alert("Couldn't start the agent",
-                   isPresented: Binding(get: { agentsHere?.startFailures[paneID] != nil },
-                                        set: { if !$0 { agentsHere?.startFailures[paneID] = nil } })) {
+                   isPresented: compatBinding(get: { agentsHere?.startFailures[paneID] != nil },
+                                              set: { if !$0 { agentsHere?.startFailures[paneID] = nil } })) {
                 WithPerceptionTracking {
                     Button("OK", role: .cancel) {}
                 }
@@ -274,7 +274,7 @@ struct AgentPaneView: View {
             .onDisappear {
                 if app.visibleAgentPane == listedID { app.visibleAgentPane = nil }
             }
-            .fullScreenCover(item: $lightbox.item) {item in
+            .fullScreenCover(item: compatBinding(get: { lightbox.item }, set: { lightbox.item = $0 })) {item in
                 WithPerceptionTracking {
                     // Annotate an image and the marked-up copy, with the notes,
                     // goes into the message field to send with what's typed.
@@ -520,7 +520,7 @@ extension AgentPaneView {
     /// Lead mode (docs/lead.md, herdr chats): the agent is told, and its
     /// tools that do the work are refused while it is on.
     private var leadMode: Binding<Bool> {
-        Binding(get: { leadModeOverride ?? lead.leadModeOn }, set: { on in
+        compatBinding(get: { leadModeOverride ?? lead.leadModeOn }, set: { on in
             Haptics.selection()
             guard let context = LeadContext.herdr(pane: paneID, scope: computer), let backend = app.backend(on: computer) else { return }
             leadModeOverride = on

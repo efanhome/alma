@@ -259,7 +259,7 @@ struct ScreenLocalInputBar: View {
     @FocusState private var focused: Bool
 
     private var draft: Binding<String> {
-        Binding(get: { live.localInputDraft }, set: { live.localInputDraft = $0 })
+        compatBinding(get: { live.localInputDraft }, set: { live.localInputDraft = $0 })
     }
 
     private var canSend: Bool {

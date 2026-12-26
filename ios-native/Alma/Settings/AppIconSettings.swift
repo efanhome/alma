@@ -223,7 +223,7 @@ struct AppIconPicker: View {
         }
         .alert(
             "Couldn't change app icon",
-            isPresented: Binding(
+            isPresented: compatBinding(
                 get: { store.lastError != nil },
                 set: { if !$0 { store.lastError = nil } }
             )

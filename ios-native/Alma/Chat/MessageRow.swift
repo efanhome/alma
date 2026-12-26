@@ -1435,7 +1435,7 @@ private struct AssistantRow: View {
     private func foldBinding(_ id: String) -> Binding<Bool?> {
         if let thread {
             let key = TurnFold.key(message.id, id)
-            return Binding(get: { thread.segmentFold[key] }, set: { thread.segmentFold[key] = $0 })
+            return compatBinding(get: { thread.segmentFold[key] }, set: { thread.segmentFold[key] = $0 })
         }
         return Binding(get: { segmentFold[id] }, set: { segmentFold[id] = $0 })
     }
