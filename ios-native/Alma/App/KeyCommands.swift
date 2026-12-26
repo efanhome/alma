@@ -20,7 +20,7 @@ struct AlmaCommands: Commands {
     let app: AppModel
 
     var body: some Commands {
-        _perceptionUnscannedCommands {
+        WithPerceptionTracking {
             CommandGroup(replacing: .newItem) {
                 Button("New Chat") { app.keyRequest = KeyRequest(command: .newChat) }
                     .keyboardShortcut("n")

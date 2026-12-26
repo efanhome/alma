@@ -177,25 +177,30 @@ extension View {
 private struct CompatSensoryWarningModifier<T: Equatable>: ViewModifier {
     let trigger: T
     let warn: (T, T) -> Bool
-    @State private var previous: T?
+    @State private var previous: T
+
+    init(trigger: T, warn: @escaping (T, T) -> Bool) {
+        self.trigger = trigger
+        self.warn = warn
+        _previous = State(initialValue: trigger)
+    }
 
     @ViewBuilder
-    func _observedBody(content: Content) -> some View {
+    func body(content: Content) -> some View {
         if #available(iOS 17.0, *) {
             content.sensoryFeedback(trigger: trigger) { old, new in
                 warn(old, new) ? .warning : nil
             }
         } else {
             content.onChange(of: trigger) { newValue in
-                if let old = previous, warn(old, newValue) { UINotificationFeedbackGenerator().notificationOccurred(.warning) }
+                let old = previous
                 previous = newValue
+                if warn(old, newValue) {
+                    UINotificationFeedbackGenerator().notificationOccurred(.warning)
+                }
             }
         }
     }
-
-    @ViewBuilder
-    func body(content: Content) -> some View { WithPerceptionTracking { _observedBody(content: content) } }
-    
 }
 
 extension View {
@@ -318,13 +323,9 @@ func withCompatAnimation(
 }
 
 
-// AttributeGraph evaluates Binding.get, representable updates and Commands
-// outside a view's WithPerceptionTracking scope; silence Perception's Debug-only
-// check there without changing tracking or refresh behavior.
+// AttributeGraph evaluates Binding.get and representable updates outside a
+// view's WithPerceptionTracking scope; silence Perception's Debug-only check
+// there without changing tracking or refresh behavior.
 func _perceptionUnscanned<T>(_ body: () -> T) -> T {
     _PerceptionLocals.$skipPerceptionChecking.withValue(true, operation: body)
-}
-
-func _perceptionUnscannedCommands<Content: Commands>(@CommandsBuilder _ build: () -> Content) -> Content {
-    _PerceptionLocals.$skipPerceptionChecking.withValue(true, operation: build)
 }

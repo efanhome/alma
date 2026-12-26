@@ -46,12 +46,15 @@ private struct PageSheetItem<Item: Identifiable, Page: View>: ViewModifier {
     func _observedBody(content: Content) -> some View {
         content
             .fullScreenCover(item: shown(true)) { routeValue in
-        WithPerceptionTracking {
-                page(routeValue).environment(\.pageSheetFillsScreen, true)
-            
-        }
-    }
-            .sheet(item: shown(false), content: page)
+                WithPerceptionTracking {
+                    page(routeValue).environment(\.pageSheetFillsScreen, true)
+                }
+            }
+            .sheet(item: shown(false)) { routeValue in
+                WithPerceptionTracking {
+                    page(routeValue)
+                }
+            }
             .onChangeCompat(of: item == nil, initial: true) { _, gone in
                 heldWide = gone ? nil : (heldWide ?? (sizeClass == .regular))
             }
@@ -85,7 +88,11 @@ private struct PageSheetFlag<Page: View>: ViewModifier {
                     page().environment(\.pageSheetFillsScreen, true)
                 }
             }
-            .sheet(isPresented: shown(false), onDismiss: { onDismiss?() }, content: page)
+            .sheet(isPresented: shown(false), onDismiss: { onDismiss?() }) {
+                WithPerceptionTracking {
+                    page()
+                }
+            }
             .onChangeCompat(of: isPresented, initial: true) { _, on in
                 heldWide = on ? (heldWide ?? (sizeClass == .regular)) : nil
             }
