@@ -39,6 +39,13 @@ struct CompatBindable<Value: AnyObject> {
 /// Creates a `Binding` whose `get` reads `@Perceptible` state safely on both
 /// iOS 16.x (registers dependencies synchronously inside `WithPerceptionTracking`)
 /// and iOS 17+ (native `Observation` tracks reads inside `get`).
+///
+/// - Important: On iOS 16.x, dependency registration happens synchronously at
+///   the call site. When `compatBinding` is constructed inside an `@escaping`
+///   closure (such as `ForEach` or a lazy builder) that runs outside
+///   `WithPerceptionTracking`, the read is not tracked unless either that
+///   closure is wrapped in `WithPerceptionTracking` or the enclosing tracked
+///   body also touches the observed property.
 @MainActor
 func compatBinding<T>(
     get: @escaping () -> T,

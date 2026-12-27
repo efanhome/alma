@@ -2776,8 +2776,17 @@ extension ThreadsView {
     /// The sidebar list keeps only `sidebarMargin` of its own on each
     /// side (threadsListStyle), so with these the text, and Alma's card,
     /// start on the gutter the layout switch and the search field use.
-    fileprivate static let sidebarChatInsets = EdgeInsets(top: 9, leading: Theme.Spacing.gutter - sidebarMargin, bottom: 9,
-                                                           trailing: Theme.Spacing.gutter - sidebarMargin)
+    /// On iOS 16 `contentMargins` is unavailable so `.listStyle(.sidebar)`
+    /// keeps its ~16pt system margin; omit extra side insets there to avoid
+    /// shifting text ~8pt right of the search field.
+    fileprivate static var sidebarChatInsets: EdgeInsets {
+        if #available(iOS 17.0, *) {
+            EdgeInsets(top: 9, leading: Theme.Spacing.gutter - sidebarMargin, bottom: 9,
+                       trailing: Theme.Spacing.gutter - sidebarMargin)
+        } else {
+            EdgeInsets(top: 9, leading: 0, bottom: 9, trailing: 0)
+        }
+    }
     static let sidebarMargin: CGFloat = 8
     /// From the layout switch to the card on top of the list, the same in
     /// every layout: the card stays put when the list under it is swapped.

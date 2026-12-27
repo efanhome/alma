@@ -67,6 +67,10 @@ struct FeaturesSettings: View {
 
     @ViewBuilder
     var _observedBody: some View {
+        // Touch `app.settings` inside the outer `WithPerceptionTracking` scope:
+        // the nested `ForEach` closures below are `@escaping`, so reads inside
+        // them run outside `_observedBody`'s tracking scope on iOS 16.x.
+        let _ = app.settings
         Form {
             ForEach(Array(Feature.groups.enumerated()), id: \.offset) { _, group in
                 Section(group.title) {

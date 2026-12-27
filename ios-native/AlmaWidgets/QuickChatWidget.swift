@@ -436,27 +436,19 @@ private struct QuickChatWidgetView: View {
     }
 }
 
-/// `.containerBackground` is iOS 17+ and also provides default widget content margins;
-/// on iOS 16.2 apply matching padding for home screen sizes before painting the background.
+/// `.containerBackground` is iOS 17+. On iOS 14–16, WidgetKit already applies
+/// default widget content margins (~16pt), so do not add extra padding here.
 private struct WidgetBackgroundCompat: ViewModifier {
     let family: WidgetFamily
 
-    var isHomeScreen: Bool {
-        family == .systemSmall || family == .systemMedium
-    }
-
     var backgroundColor: Color {
-        isHomeScreen ? WidgetPalette.canvas : Color.clear
+        family == .systemSmall || family == .systemMedium ? WidgetPalette.canvas : Color.clear
     }
 
     @ViewBuilder
     func body(content: Content) -> some View {
         if #available(iOS 17.0, *) {
             content.containerBackground(for: .widget) { backgroundColor }
-        } else if isHomeScreen {
-            content
-                .padding(16)
-                .background(backgroundColor)
         } else {
             content.background(backgroundColor)
         }

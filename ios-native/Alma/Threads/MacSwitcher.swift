@@ -13,6 +13,9 @@ struct MacSwitcherItems: View {
 
     @ViewBuilder
     var _observedBody: some View {
+        // Touch `pairing`, `status` and `presence` outside the escaping `ForEach`
+        // so menu items stay tracked on iOS 16.x without adding wrapper views.
+        let _ = (app.pairing?.id, app.status, app.presence)
         // One checkable item per computer rather than an inline Picker: a
         // menu draws a Toggle's second Text as its subtitle, a Picker row's
         // not, and that line says whether the computer is online, so one

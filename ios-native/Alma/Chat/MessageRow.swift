@@ -1388,6 +1388,9 @@ private struct AssistantRow: View {
 
     @ViewBuilder
     private func workLogBody(_ groups: [Group]) -> some View {
+            // Touch `segmentFold` outside the escaping `ForEach` so foldBinding
+            // stays tracked on iOS 16.x when TurnFoldButton toggles all segments.
+            let _ = thread?.segmentFold
             if let voice = message.metadata.voice {
                 VoiceCapsule(voice: voice, tint: .primary, onTint: Color(uiColor: .systemBackground))
                     .transition(VoiceCapsule.arrivalTransition(reduceMotion: reduceMotion))

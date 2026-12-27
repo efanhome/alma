@@ -324,8 +324,13 @@ extension View {
     }
 }
 
-/// Clears the hosting controller's opaque background for `.fullScreenCover` / `.sheet`
+/// Clears the hosting controller's background for `.fullScreenCover` / `.sheet`
 /// on iOS 16.2–16.3 where `presentationBackground(.clear)` is unavailable.
+///
+/// Note: `.fullScreenCover` on iOS 16.x uses `UIModalPresentationFullScreen`,
+/// which removes the presenting view from the window once the transition ends,
+/// so clearing the hosting view only exposes the window backdrop rather than
+/// true live see-through (which would require a `.overFullScreen` UIKit bridge).
 private struct CompatClearPresentationBackground: UIViewRepresentable {
     func makeUIView(context: Context) -> ClearView { ClearView() }
     func updateUIView(_ uiView: ClearView, context: Context) { uiView.clearHostingBackground() }
@@ -333,6 +338,11 @@ private struct CompatClearPresentationBackground: UIViewRepresentable {
     final class ClearView: UIView {
         override func didMoveToWindow() {
             super.didMoveToWindow()
+            clearHostingBackground()
+        }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
             clearHostingBackground()
         }
 
