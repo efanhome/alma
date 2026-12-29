@@ -38,6 +38,8 @@ struct FilePreviewView: View {
     /// A temp copy under the file's own name, so the share sheet can hand
     /// it to another app (e.g. a `.conf` straight into Surge).
     @State private var shareURL: URL?
+    /// Same temp copy for images on `< iOS 17` so sharing keeps the original filename and bytes.
+    @State private var imageShareURL: URL?
     @Environment(Lightbox.self) private var lightbox: Lightbox?
     /// In the workspace sheet: an HTML page opens in the computer's browser.
     @Environment(\.openPageInBrowser) private var openPageInBrowser
@@ -82,8 +84,16 @@ struct FilePreviewView: View {
                     } description: {
                         Text(ByteCountFormatter.string(fromByteCount: Int64((try? document.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0), countStyle: .file))
                     } actions: {
-                        ShareLink(item: document) { Text("Share") }
+                        if #available(iOS 17.0, *) {
+                            ShareLink(item: document) { Text("Share") }
+                                .buttonStyle(.bordered)
+                        } else {
+                            Button("Share") {
+                                Haptics.selection()
+                                compatPresentShareSheet([document])
+                            }
                             .buttonStyle(.bordered)
+                        }
                     }
                     .id(documentRevision)
                 } else if FileKind.isPDF(name) {
@@ -177,10 +187,7 @@ struct FilePreviewView: View {
             }
             ToolbarItem(placement: .topBarTrailing) {
                 if let shareURL, content?.tooLarge == false || document != nil {
-                    ShareLink(item: shareURL) {
-                        Image(systemName: "square.and.arrow.up")
-                    }
-                    .accessibilityLabel("Share file")
+                    shareFileButton(url: shareURL)
                 }
             }
             ToolbarItem(placement: .topBarTrailing) {
@@ -194,9 +201,7 @@ struct FilePreviewView: View {
                     .compatSymbolReplaceTransition()
                     .accessibilityLabel("Copy contents")
                 } else if let image {
-                    ShareLink(item: Image(uiImage: image), preview: SharePreview(name, image: Image(uiImage: image))) {
-                        Image(systemName: "square.and.arrow.up")
-                    }
+                    shareImageButton(image: image)
                 }
             }
         }
@@ -212,6 +217,45 @@ struct FilePreviewView: View {
     }
 
     var body: some View { WithPerceptionTracking { _observedBody } }
+
+    @ViewBuilder
+    private func shareFileButton(url: URL) -> some View {
+        if #available(iOS 17.0, *) {
+            ShareLink(item: url) {
+                Image(systemName: "square.and.arrow.up")
+            }
+            .accessibilityLabel("Share file")
+        } else {
+            Button {
+                Haptics.selection()
+                compatPresentShareSheet([url])
+            } label: {
+                Image(systemName: "square.and.arrow.up")
+            }
+            .accessibilityLabel("Share file")
+        }
+    }
+
+    @ViewBuilder
+    private func shareImageButton(image: UIImage) -> some View {
+        if #available(iOS 17.0, *) {
+            ShareLink(item: Image(uiImage: image), preview: SharePreview(name, image: Image(uiImage: image))) {
+                Image(systemName: "square.and.arrow.up")
+            }
+        } else {
+            Button {
+                Haptics.selection()
+                if let url = imageShareURL {
+                    compatPresentShareSheet([url])
+                } else {
+                    compatPresentShareSheet([image])
+                }
+            } label: {
+                Image(systemName: "square.and.arrow.up")
+            }
+            .accessibilityLabel("Share image")
+        }
+    }
 
     private func imageBody(_ image: UIImage) -> some View {
         GeometryReader {geo in
@@ -232,14 +276,24 @@ struct FilePreviewView: View {
     }
 
     nonisolated private static func shareCopy(_ text: String, name: String) async -> URL? {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("share", isDirectory: true)
-        let url = dir.appendingPathComponent(name)
         do {
-            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            let dir = try FileExport.makeShareDirectory()
+            let url = dir.appendingPathComponent(name)
             try text.write(to: url, atomically: true, encoding: .utf8)
             return url
         } catch {
             // No share button rather than a broken one; copy still works.
+            return nil
+        }
+    }
+
+    nonisolated private static func shareDataCopy(_ data: Data, name: String) async -> URL? {
+        do {
+            let dir = try FileExport.makeShareDirectory()
+            let url = dir.appendingPathComponent(name)
+            try data.write(to: url, options: .atomic)
+            return url
+        } catch {
             return nil
         }
     }
@@ -262,6 +316,9 @@ struct FilePreviewView: View {
                 guard let img = UIImage(data: data) else { throw APIError(status: 0, message: String(localized: "Not a readable image.")) }
                 let screen = UIScreen.main.nativeBounds.size
                 shown = await Task.detached(priority: .userInitiated) { ImageCache.decode(data, box: screen, zoom: 1) }.value
+                if #unavailable(iOS 17.0) {
+                    imageShareURL = await Self.shareDataCopy(data, name: name)
+                }
                 image = img
             } else if isDocument || isMedia {
                 let data = try await ws.fileBytes(path)

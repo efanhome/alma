@@ -30,12 +30,17 @@ enum LogRange: String, CaseIterable, Identifiable {
 /// pasting a long log into a chat from a phone is hard).
 struct LogFile: Transferable {
     let text: String
+
+    func writeTempFile() throws -> URL {
+        let dir = try FileExport.makeShareDirectory()
+        let url = dir.appendingPathComponent("alma-connection-log.txt")
+        try text.write(to: url, atomically: true, encoding: .utf8)
+        return url
+    }
+
     static var transferRepresentation: some TransferRepresentation {
         FileRepresentation(exportedContentType: .plainText) { f in
-            let stamp = Date().formatted(.iso8601.year().month().day().time(includingFractionalSeconds: false)).replacingOccurrences(of: ":", with: "")
-            let url = FileManager.default.temporaryDirectory.appendingPathComponent("alma-connection-log-\(stamp).txt")
-            try f.text.write(to: url, atomically: true, encoding: .utf8)
-            return SentTransferredFile(url)
+            try SentTransferredFile(f.writeTempFile())
         }
     }
 }
@@ -45,6 +50,7 @@ struct ConnectionLogView: View {
     @State private var entries: [LogEntry] = []
     @State private var copied = false
     @State private var range: LogRange = .all
+    @State private var shareError: String?
 
     var body: some View {
         Group {
@@ -71,6 +77,15 @@ struct ConnectionLogView: View {
         .background(Theme.Surface.background)
         .navigationTitle("Connection log")
         .navigationBarTitleDisplayMode(.inline)
+        .alert("Couldn't export log", isPresented: Binding(get: { shareError != nil }, set: { if !$0 { shareError = nil } })) {
+            WithPerceptionTracking {
+                Button("OK", role: .cancel) {}
+            }
+        } message: {
+            WithPerceptionTracking {
+                Text(shareError ?? "")
+            }
+        }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
@@ -86,8 +101,22 @@ struct ConnectionLogView: View {
                     } label: {
                         Label("Copy", systemImage: "doc.on.doc")
                     }
-                    ShareLink(item: LogFile(text: exportText), preview: SharePreview("alma-connection-log.txt")) {
-                        Label("Share as File", systemImage: "square.and.arrow.up")
+                    if #available(iOS 17.0, *) {
+                        ShareLink(item: LogFile(text: exportText), preview: SharePreview("alma-connection-log.txt")) {
+                            Label("Share as File", systemImage: "square.and.arrow.up")
+                        }
+                    } else {
+                        Button {
+                            do {
+                                let url = try LogFile(text: exportText).writeTempFile()
+                                Haptics.selection()
+                                compatPresentShareSheet([url], afterMenuDismiss: true)
+                            } catch {
+                                shareError = error.localizedDescription
+                            }
+                        } label: {
+                            Label("Share as File", systemImage: "square.and.arrow.up")
+                        }
                     }
                 } label: {
                     Image(systemName: copied ? "checkmark" : "square.and.arrow.up")
