@@ -151,13 +151,13 @@ struct SendFlightLayer<Words: View>: View {
                     .id(launch.id)
             }
         }
-        .allowsHitTesting(false)
         .accessibilityHidden(true)
         .onGeometryChange(for: CGPoint.self) { $0.frame(in: .global).origin } action: { origin = $0 }
         .onDisappear { flight.land() }
+        .allowsHitTesting(false)
     }
 
-    var body: some View { WithPerceptionTracking { _observedBody } }
+    var body: some View { WithPerceptionTracking { _observedBody }.allowsHitTesting(false) }
 
 }
 

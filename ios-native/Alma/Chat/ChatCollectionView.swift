@@ -381,13 +381,13 @@ struct ChatCollectionView: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> ChatCollectionViewController {
         let vc = ChatCollectionViewController()
         controller.vc = vc
-        vc.apply(from: self)
+        _perceptionUnscanned { vc.apply(from: self) }
         return vc
     }
 
     func updateUIViewController(_ vc: ChatCollectionViewController, context: Context) {
         controller.vc = vc
-        vc.apply(from: self)
+        _perceptionUnscanned { vc.apply(from: self) }
     }
 
     static func dismantleUIViewController(_ vc: ChatCollectionViewController, coordinator: ()) {

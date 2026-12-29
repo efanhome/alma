@@ -1881,9 +1881,9 @@ private struct AgentChatView: View {
                 .animation(Motion.snappy, value: showsEndArrow)
             }
             .readableColumn()
-            .background { if #unavailable(iOS 26) { Rectangle().fill(.bar).ignoresSafeArea() } }
+            .background { if #unavailable(iOS 26) { Rectangle().fill(.bar).ignoresSafeArea().allowsHitTesting(false) } }
         }
-        .overlay { ChristmasSnow(greeted: model.greeting.said) }
+        .overlay { ChristmasSnow(greeted: model.greeting.said).allowsHitTesting(false) }
         // A send's words fly from the composer to their bubble, over both.
         .overlay {
             SendFlightLayer(flight: model.flight, bubble: SendFlightBubble(inset: CGSize(width: 14, height: 10), radius: Theme.Radius.bubble, fill: Theme.Bubble.user)) { words in
@@ -1893,6 +1893,7 @@ private struct AgentChatView: View {
                     .tint(Theme.Bubble.userText)
             }
             .ignoresSafeArea()
+            .allowsHitTesting(false)
         }
         // Sunk, the pane's safe area ends higher in the home indicator's
         // strip, and the band's bar rests on it, its frame reaching as low
@@ -2557,6 +2558,14 @@ private struct AgentChatView: View {
             sendPrompt: actions.onSendPrompt
         )
         let page = ZStack(alignment: .bottom) {
+            // What the header, the composer's band, the keyboard and a side
+            // bar take from the list, which runs under them all. Placed behind
+            // the list so it can never intercept touches on iOS 16; not itself
+            // ignoring the safe area: that would read as none.
+            Color.clear
+                .accessibilityHidden(true)
+                .onGeometryChange(for: EdgeInsets.self) { $0.safeAreaInsets } action: { list.safeArea = $0 }
+                .allowsHitTesting(false)
             AgentChatList(
                 handle: list,
                 content: rows,
@@ -2579,13 +2588,6 @@ private struct AgentChatView: View {
                 onRailReport: { railReading.report($0, top: $1, marks: marks, atEnd: atBottom, firstLoadedId: firstLoadedUserId) }
             )
             .ignoresSafeArea(.all)
-            // What the header, the composer's band, the keyboard and a side
-            // bar take from the list, which runs under them all. Not itself
-            // ignoring the safe area: that would read as none.
-            Color.clear
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-                .onGeometryChange(for: EdgeInsets.self) { $0.safeAreaInsets } action: { list.safeArea = $0 }
         }
         // A sent message's wave runs up through the rows from the composer.
         .sendRippleHost(ripple)

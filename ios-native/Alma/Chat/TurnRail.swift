@@ -650,7 +650,7 @@ struct TurnRail: View {
         }
         .onChangeCompat(of: marks) { _, _ in arm() }
         .onAppear { arm() }
-        .compatSensoryWarningFeedback(trigger: pick) { _, new in new != nil }
+        .compatSensorySelectionWhenNonNil(trigger: pick)
         #if DEBUG
         // ALMA_DEV_TURN_RAIL=<index>: the card open on that message;
         // ALMA_DEV_TURN_RAIL_JUMP=<index>: a moment in, a jump to it.
@@ -668,7 +668,7 @@ struct TurnRail: View {
         #endif
     }
 
-    var body: some View { WithPerceptionTracking { _observedBody } }
+    var body: some View { WithPerceptionTracking { _observedBody }.allowsHitTesting(false) }
 
     // MARK: Layout
 
@@ -1037,6 +1037,7 @@ extension View {
                     TurnRail(marks: marks, reading: reading, hold: hold, grip: grip, jump: jump)
                         .coordinateSpace(name: "turnRail")
                         .transition(.opacity)
+                        .allowsHitTesting(false)
                 }
             }
     }

@@ -818,7 +818,7 @@ struct ComposerView: View {
             guard !model.isGenerating, model.loaded, !modelID.isEmpty else { return }
             await model.fetchContextUsage(model: modelID)
         }
-        .background { if #unavailable(iOS 26) { Rectangle().fill(Theme.Personal.page).ignoresSafeArea() } }
+        .background { if #unavailable(iOS 26) { Rectangle().fill(Theme.Personal.page).ignoresSafeArea().allowsHitTesting(false) } }
         .onDrop(of: [.image, .fileURL, .item], isTargeted: $dropTargeted, perform: accept)
         .sheet(isPresented: $showModelPicker) {
             WithPerceptionTracking {

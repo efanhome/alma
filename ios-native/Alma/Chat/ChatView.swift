@@ -631,6 +631,17 @@ struct ChatView: View {
             sendRipple: ripple
         )
         ZStack(alignment: .bottom) {
+            // Measure SwiftUI's combined safe area (topBand, bottomBand, navBar, keyboard, Duo rail)
+            // behind the list so it can never intercept touches on iOS 16. Must NOT apply
+            // `.ignoresSafeArea(.all)`: doing so consumes the safe area insets before
+            // `.onGeometryChange` reads them, reporting zero insets and letting the bottom composer
+            // overlap the last message.
+            Color.clear
+                .accessibilityHidden(true)
+                .onGeometryChange(for: EdgeInsets.self) { $0.safeAreaInsets } action: { insets in
+                    listController.safeArea = insets
+                }
+                .allowsHitTesting(false)
             ChatListFeed(model: model) { messages, streamTick in
             ChatCollectionView(
                 controller: listController,
@@ -678,16 +689,6 @@ struct ChatView: View {
             )
             }
             .ignoresSafeArea(.all)
-            // Measure SwiftUI's combined safe area (topBand, bottomBand, navBar, keyboard, Duo rail)
-            // without blocking touches. Must NOT apply `.ignoresSafeArea(.all)`: doing so consumes
-            // the safe area insets before `.onGeometryChange` reads them, reporting zero insets and
-            // letting the bottom composer overlap the last message.
-            Color.clear
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-                .onGeometryChange(for: EdgeInsets.self) { $0.safeAreaInsets } action: { insets in
-                    listController.safeArea = insets
-                }
         }
         .background(Theme.Personal.page.ignoresSafeArea())
         .overlay {
@@ -907,7 +908,7 @@ struct ChatView: View {
             .overlay(alignment: .topTrailing) { toEndButton(inBand: true) }
             .overlay(alignment: .topLeading) { statusRow(inBand: true) }
         }
-        .overlay { ChristmasSnow(model: model) }
+        .overlay { ChristmasSnow(model: model).allowsHitTesting(false) }
         // A send's words fly from the composer to their bubble, over both.
         .overlay {
             SendFlightLayer(flight: model.flight, bubble: SendFlightBubble(inset: CGSize(width: 15, height: 10), radius: 20, fill: Theme.Personal.glassLight)) { words in
@@ -916,6 +917,7 @@ struct ChatView: View {
                     .foregroundStyle(Theme.Personal.ink)
             }
             .ignoresSafeArea()
+            .allowsHitTesting(false)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if DevFlags.keyboardInset > 0 || devKeyboard > 0 { Color.clear.frame(height: max(DevFlags.keyboardInset, devKeyboard)) }

@@ -239,7 +239,7 @@ struct ChristmasSnow: View {
             .accessibilityHidden(true)
     }
 
-    var body: some View { WithPerceptionTracking { _observedBody } }
+    var body: some View { WithPerceptionTracking { _observedBody }.allowsHitTesting(false) }
 
 }
 
@@ -274,7 +274,7 @@ struct ChristmasWhile<Content: View>: View {
         .animation(.easeOut(duration: 0.25), value: falls)
     }
 
-    var body: some View { WithPerceptionTracking { _observedBody } }
+    var body: some View { WithPerceptionTracking { _observedBody }.allowsHitTesting(false) }
 
 }
 

@@ -297,7 +297,11 @@ struct ChristmasEar: UIViewRepresentable {
     /// The chat has a stocking.
     var hears: Bool
 
-    func makeUIView(context: Context) -> Ear { Ear() }
+    func makeUIView(context: Context) -> Ear {
+        let v = Ear()
+        v.isUserInteractionEnabled = false
+        return v
+    }
     func updateUIView(_ view: Ear, context: Context) { view.hears = hears }
     static func dismantleUIView(_ view: Ear, coordinator: ()) { view.hears = false }
 

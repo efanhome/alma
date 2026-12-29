@@ -482,7 +482,10 @@ private struct BottomBand<Band: View>: ViewModifier {
         }
         return AnyView(content.safeAreaInset(edge: .bottom, spacing: 0) {
             band.background(alignment: .top) {
-                if let page { BottomPageFade(page: page) } else if plain { BottomPageFade(page: BottomGlassFade.page) } else { BottomGlassFade() }
+                Group {
+                    if let page { BottomPageFade(page: page) } else if plain { BottomPageFade(page: BottomGlassFade.page) } else { BottomGlassFade() }
+                }
+                .allowsHitTesting(false)
             }
         })
     }

@@ -143,6 +143,9 @@ extension View {
         if #available(iOS 17.0, *) { self.scrollClipDisabled() } else { self }
     }
 
+    // Keep all four `.safeAreaInset` wrappers unconditionally in place on < iOS 17
+    // so dynamic `length` (e.g. crossing 0 on keyboard dock/undock) or `edges` never
+    // flips `_ConditionalContent` structural identity and tears down the wrapped subtree.
     @ViewBuilder
     func compatSafeAreaPadding(_ edges: Edge.Set, _ length: CGFloat = 0) -> some View {
         if #available(iOS 17.0, *) {
